@@ -16,7 +16,7 @@
 - 打标签：    
   `git tag -a v1.0 -m "说明"` → 打标签    
   `git push origin v1.0` → 不推等于没打
-- `git ls-remote --tags origin` → 远端有没有这个标签
+- `git ls-remote --tags origin` → 远端有没有这个标签  
   中文标签名推到远端会被转义成八进制：`v1.0-练习` 在 `git ls-remote --tags` 里显示为 `refs/tags/v1.0-\347\273\203\344\271\240`，属正常现象
 - `git tag -l` → 本地有没有标签
 - 删除标签（先远端后本地）：  
@@ -40,7 +40,7 @@
   `git push origin :分支名` → 古老写法
 - 注意：
   1. 删分支前必须 `git switch main`
-  2. `-d` 的真实判据不是「合并进 main」，是「合并进 HEAD **或** HEAD 的 upstream」。squash
+  2. `-d` 的真实判据不是「合并进 main」，是「合并进 HEAD **或** HEAD 的 upstream」。`squash`
   合并过的分支不在 `git branch --merged` 列表里（squash 生成的是新提交，原分支不是它的祖先），但只要 `refs/remotes/origin/分支名` 这个远程跟踪引用还在，`-d` 就只打一条警告然后照删
   3. 真被拒绝的时机：`git fetch --prune`（或 `git remote prune origin`）把那个远程跟踪引用清掉之后再 `-d`，这时两条判据都不成立，才会 `error: The branch ... is not fully merged`
 - 恢复被删分支:   
