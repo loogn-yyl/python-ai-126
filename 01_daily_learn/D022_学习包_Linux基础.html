@@ -265,14 +265,11 @@ drwxr-xr-x   3 loogn  staff    96 Nov 22 18:02 src</pre></div>
 <div class="codebox"><button class="copy">复制</button><pre class="out">-rw-r--r--  1 loogn  staff  218 Nov 22 18:02 access.log</pre></div>
 <div class="note"><b><code class="inline">ls -l</code> 那一行从左到右是：权限 / 硬链接数 / 属主 / 属组 / 大小 / 修改时间 / 名字。</b>时间和小大随你的文件变，<b>但第一列的 10 个字符结构永远一样</b>：<code class="inline">d</code> 表示目录（<code class="inline">-</code> 是普通文件），之后 9 位是「属主 / 属组 / 其他人」各自的 <code class="inline">rwx</code>。<code class="inline">drwxr-xr-x</code> 读作：这是个目录，属主能读写进，其他人只能读和进。<b>D023 讲 chmod 就是改这 10 个字符里的后 9 位。</b><br>另外 <code class="inline">.</code> 和 <code class="inline">..</code> 也在列表里——它们就是「当前目录」和「上级目录」，是真实存在的条目，不是比喻。</div>
 <div class="codebox"><button class="copy">复制</button><pre>ls -la | wc -l
-ls -a ~/python-learn | head -n 5</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre class="out">       6
-.
-..
+ls -a ~/python-learn | grep '^\.git'</pre></div>
+<div class="codebox"><button class="copy">复制</button><pre class="out">      15
 .git
-.gitignore
-README.md</pre></div>
-<div class="note"><b><code class="inline">.git</code> 和 <code class="inline">.gitignore</code> 平时看不见，是因为 <code class="inline">ls</code> 默认跳过点开头的文件。</b>所以「我明明有 .git，为什么 ls 看不到」不是丢了，是藏着。<b>这条也是 .gitignore 生效范围容易搞错的原因之一。</b></div>
+.gitignore</pre></div>
+<div class="note"><b><code class="inline">.git</code> 和 <code class="inline">.gitignore</code> 平时看不见，是因为 <code class="inline">ls</code> 默认跳过点开头的文件。</b>所以「我明明有 .git，为什么 ls 看不到」不是丢了，是藏着。<b>这条也是 .gitignore 生效范围容易搞错的原因之一。</b><br><code class="inline">wc -l</code> 那个 <b>15</b> 包含 <code class="inline">total</code> 行和 <code class="inline">.</code> <code class="inline">..</code>，目录里条目变多它就跟着变——<b>重点不是这个数字，是「能把 ls 的输出接给下一个命令」</b>。真正稳定的判据是下面那条 <code class="inline">grep</code>：按名字挑，不看排第几。</div>
 
 <h3>第二组 · 增、删、改（5 条）</h3>
 <table>
