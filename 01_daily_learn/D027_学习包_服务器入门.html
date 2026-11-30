@@ -94,151 +94,252 @@
 <header>
   <div class="day">DAY 027 · 第 4 周收官</div>
   <h1>服务器入门：让别人也能打开你的页面</h1>
-  <p>前三天的 ssh、tar、权限、脚本，今天全部用上。<b>目标只有一个：一个网址，点开能看到你写的页面。</b></p>
+  <p>前三天的 ssh、tar、权限、脚本，今天全部用上。<b>目标只有一个：一个网址，点开能看到你写的页面。</b>走 A 路线，一分钱不花，就在你这台 Mac 上。</p>
   <div class="hmeta">
     <span>⏱ 4 小时</span>
-    <span>🌐 ssh 部署</span>
-    <span>📄 nginx 静态托管</span>
-    <span>📦 产出：可访问的页面</span>
+    <span>📦 OrbStack：容器 → 虚拟机</span>
+    <span>🌐 ssh 部署 · nginx 托管</span>
+    <span>✅ 产出：能打开的页面 + 自检脚本</span>
   </div>
 </header>
 
 <section>
-  <h2><span class="n">0</span>先决定路线：零成本也能走完全流程</h2>
-<p><b>今天要练的六件事：连上 Linux、传文件、装软件、配 nginx、开端口、验证访问。</b>其中只有「公网 IP」这一项必须花钱，其余全都能在本地完成。<b>所以你有两条路，先选一条再动手。</b></p>
-<table>
-<tr><th></th><th>路线 A · 本地容器（零成本）</th><th>路线 B · 云服务器</th></tr>
-<tr><td>需要什么</td><td>你的 Mac + OrbStack（已装）</td><td>一台云主机 + 一点预算</td></tr>
-<tr><td>能得到什么</td><td><b>localhost:8080 和局域网 IP 能访问</b></td><td><b>公网 IP / 域名能访问</b></td></tr>
-<tr><td>练不到的</td><td>ssh 登录、systemd 服务管理、安全组</td><td>—</td></tr>
-<tr><td>适合</td><td><b>先把 nginx 和页面跑通</b></td><td>真的要给别人一个链接</td></tr>
-</table>
-<div class="ok"><b>建议：目标先定成「局域网能访问」。</b>原因很实际——<b>你今天要学的是 nginx 和文件权限，不是买机器。</b>容器路线能把这两件事完整练一遍，而且失败了删掉重来零成本。<b>等页面在局域网能打开、你自己觉得拿得出手了，再花钱买公网 IP 那一层。</b></div>
-<div class="warn"><b>关于价格，我不给具体数字。</b>云厂商的学生优惠、新用户首年价、活动价每年都在变，我报了也是过时的。<b>你需要自己去官网看「轻量应用服务器」的最低配</b>——今天这套 nginx 静态站，<b>最低配完全够</b>，不需要高配。真要买，<b>按年买比按月划算，但先按月试一个月</b>，确认自己会持续用再续。</div>
-<h3>路线 A：用 OrbStack 起一个带 nginx 的 Linux</h3>
-<p>OrbStack 能跑 Docker。下面这条命令起一个 nginx 容器，<b>把容器里的 80 端口映射到你 Mac 的 8080</b>，再把你的本地目录挂进去当网站根目录。</p>
-<div class="codebox"><button class="copy">复制</button><pre>mkdir -p ~/site
-cat &gt; ~/site/index.html &lt;&lt;'EOF'
-&lt;!DOCTYPE html&gt;
-&lt;html lang="zh-CN"&gt;
-&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;title&gt;我的第一台服务器&lt;/title&gt;&lt;/head&gt;
-&lt;body&gt;
-  &lt;h1&gt;上线成功&lt;/h1&gt;
-  &lt;p&gt;这个页面由 nginx 提供，文件放在 Mac 上。&lt;/p&gt;
-&lt;/body&gt;
-&lt;/html&gt;
-EOF
+  <h2><span class="n">0</span>今天只走 A：20 分钟容器 + 3 小时虚拟机</h2>
+  <p>今天要练六件事：连上 Linux、传文件、装软件、配 nginx、开端口、验证访问。其中只有「公网 IP」这一项必须花钱，其余全都能在本机完成。所以 A 和 B 的差别只在最后一跳。</p>
+  <p><b>A 内部还分两段，不是二选一，是先看再练：</b></p>
+  <table>
+    <tr><th>段</th><th>用多久</th><th>干什么</th><th>为什么不跳过</th></tr>
+    <tr><td>第一段 · OrbStack 容器</td><td>20 分钟</td><td>一条 <code>docker run</code> 把页面跑起来</td><td>最快看见「文件 → nginx → 端口 → 浏览器」这条链，并且<b>亲手摸到容器的三个限制</b>，比看文字有用</td></tr>
+    <tr><td>第二段 · OrbStack Linux 虚拟机</td><td>3 小时</td><td>一台有 systemd、有 sshd、有 apt 的真 Linux</td><td>八道题里五道要靠 <code>ssh</code> / <code>systemctl</code> / <code>apt</code>，容器做不了</td></tr>
+  </table>
+  <div class="timeline">
+    <div class="tl"><b>0:00 – 0:20</b><span>容器起 nginx，看通链路</span></div>
+    <div class="tl"><b>0:20 – 1:00</b><span>建虚拟机，ssh 进去</span></div>
+    <div class="tl"><b>1:00 – 1:40</b><span>传文件、装 nginx、上线</span></div>
+    <div class="tl"><b>1:40 – 2:20</b><span>加站点、按顺序排错</span></div>
+    <div class="tl"><b>2:20 – 3:20</b><span>八道练习</span></div>
+    <div class="tl"><b>3:20 – 4:00</b><span>自检脚本 + 笔记</span></div>
+  </div>
+  <div class="note">
+    <b>为什么第二段才叫「服务器」。</b>容器只是「一个被隔离起来的进程」，它没有开机过程、没有服务管理器、没有登录入口。虚拟机是一台完整的机器：有 init 系统管服务、有 sshd 让你远程登录、有 apt 装软件、能重启。<br>
+    你今天真正要学的是「运维一台机器」，不是「跑一个容器」——所以第一段是热身，第二段才是正题。
+  </div>
+  <p>路线 B（云服务器）今天不碰。<b>但今天这套命令和云服务器一字不差</b>：同样 <code>apt install nginx</code>、同样 <code>systemctl enable --now</code>、同样改 <code>/etc/nginx/sites-available/</code>。哪天你真要给别人一个公网链接，照第 8 节的说明补上「买机器 + 开安全组」两件事就行，技术部分不用重学。</p>
+  <p><b>粘代码之前的两个习惯</b>：① <b>整块粘，别只粘半截</b>——多行命令被压成一行时行为会变（第 1 节改用一行 <code>printf</code> 就是为此）；② 如果你的 zsh 里以 <code>#</code> 开头的行报 <code>command not found: #</code>，那是「交互式注释」没开，先跑一次 <code>setopt interactive_comments</code>，或者跳过 <code>#</code> 开头的那几行，命令照样成立。</p>
+</section>
 
-docker run -d --name web -p 8080:80 \
-  -v ~/site:/usr/share/nginx/html:ro \
-  nginx:alpine
+<section>
+  <h2><span class="n">1</span>第一段：Docker 容器，20 分钟把链路看通</h2>
+  <p>OrbStack 能跑 Docker。下面这条命令起一个 nginx 容器，把容器里的 80 端口映射到你 Mac 的 8080，再把本地目录挂进去当网站根目录。</p>
+  <div class="codebox"><button class="copy">复制</button><pre>mkdir -p ~/site
+printf '&lt;!DOCTYPE html&gt;\n&lt;html lang="zh-CN"&gt;\n&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;title&gt;我的第一台服务器&lt;/title&gt;&lt;/head&gt;\n&lt;body&gt;\n  &lt;h1&gt;上线成功&lt;/h1&gt;\n  &lt;p&gt;这个页面由 nginx 提供，文件放在 Mac 上。&lt;/p&gt;\n&lt;/body&gt;\n&lt;/html&gt;\n' &gt; ~/site/index.html
+wc -c ~/site/index.html
+
+docker run -d --name web -p 8080:80 -v ~/site:/usr/share/nginx/html:ro docker.m.daocloud.io/library/nginx:alpine
 
 curl -I http://localhost:8080</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 200 OK
-Server: nginx/1.27.x
+  <div class="warn">
+    <b>这两个地方和最直觉的写法不一样，都是踩过才改的：</b><br>
+    ① <b>写文件用一行 <code>printf</code>，不用 heredoc。</b>heredoc 要求 <code>cat &gt; 文件</code> 和 <code>mkdir</code> 各占一行、<code>EOF</code> 单独顶格；粘贴时只要行被压掉，<code>&gt;</code> 就会把 <code>index.html</code> 截成 <b>0 字节</b>，而 nginx 对空文件照样返回 <code>200 OK</code>——你会看到「状态码对了、页面是白的」。<code>wc -c</code> 就是为了在起容器之前先确认文件里真有东西。<br>
+    ② <b>镜像名带 <code>docker.m.daocloud.io/</code> 前缀。</b>Docker Hub（<code>registry-1.docker.io</code>）在国内网络常常连不上，报 <code>Bad Gateway</code>；前缀就是「去哪儿拿」。写 <code>nginx:alpine</code> 会去 Docker Hub，写全名会去 daocloud，同一个镜像两条路。
+  </div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 200 OK
+Server: nginx/1.31.x
 Content-Type: text/html
-Content-Length: 186
+Content-Length: 219
 Last-Modified: ...
 Connection: keep-alive
 ETag: "..."
 Accept-Ranges: bytes</pre></div>
-<div class="note"><b><code class="inline">-p 8080:80</code> 的读法是「宿主机端口 : 容器端口」。</b>左边是你访问的、右边是 nginx 听的。<b>为什么不用 80 直接映射</b>：Mac 上 80 端口常被系统或其他软件占着，而且小于 1024 的端口需要 root 权限。<b>用 8080 起步，稳定了再考虑 80。</b><br><code class="inline">-v ~/site:/usr/share/nginx/html:ro</code> 是把本地目录挂进去，<b><code class="inline">:ro</code> 表示容器只能读</b>——这样容器出问题也改不了你的文件。<b>改完 <code class="inline">~/site/index.html</code>，刷新浏览器就生效，不用重启容器。</b></div>
-<div class="codebox"><button class="copy">复制</button><pre># 看 Mac 的局域网 IP（Wi-Fi 一般是 en0）
-ipconfig getifaddr en0
+  <p><code>Content-Length: 219</code> 应该正好等于你 <code>wc -c</code> 看到的字节数——<b>这个数字对得上，比 <code>200</code> 更能说明 nginx 真读到了你那份文件</b>。</p>
+  <p><code>-p 8080:80</code> 的读法是「宿主机端口 : 容器端口」。左边是你访问的、右边是 nginx 听的。为什么不用 80 直接映射：Mac 上 80 端口常被系统或其他软件占着，而且小于 1024 的端口需要 root 权限。用 8080 起步，稳定了再考虑 80。</p>
+  <p><code>-v ~/site:/usr/share/nginx/html:ro</code> 是把本地目录挂进去，<code>:ro</code> 表示容器只能读——这样容器出问题也改不了你的文件。改完 <code>~/site/index.html</code>，刷新浏览器就生效，不用重启容器。</p>
 
-# 手机/平板连同一个 Wi-Fi，浏览器打开 http://刚才那个IP:8080</pre></div>
-<div class="ok"><b>手机能打开，今天就算完成一半。</b>因为它证明了完整链路：<b>文件在磁盘上 → 通过挂载进了容器 → nginx 读到它 → 端口映射出来 → 局域网可达。</b>换成云服务器，这条链只差「最后一跳是公网」。<b>后面所有排错，都是在这条链上找断点。</b></div>
-<div class="warn"><b>容器路线的三个限制，先知道，别到时候以为是自己配错了：</b><br>① <b>没有 systemd</b>：<code class="inline">systemctl</code> 在容器里不工作，起停服务要用 <code class="inline">nginx -s reload</code> 或者直接重启容器；<br>② <b>没有 ssh</b>：容器里没有 sshd，进容器用 <code class="inline">docker exec -it web sh</code>；<br>③ <b>进程一退容器就停</b>：nginx 是容器的主进程，它挂了容器就结束了，用 <code class="inline">docker logs web</code> 看原因。<br><b>想练 ssh 和 systemctl，用云服务器，或者 OrbStack 里的「Linux 虚拟机」功能（不是容器，有完整 init 系统）。</b></div>
+  <h3>先记下这条链，后面所有排错都在它上面找断点</h3>
+  <p>文件在磁盘上 → 通过挂载进了容器 → nginx 读到它 → 端口映射出来 → 浏览器可达。换成云服务器，这条链只差「最后一跳是公网」。<b>换成虚拟机，这条链会少一环（不需要端口映射）</b>，你马上就能看到。</p>
+
+  <h3>亲手确认三个限制，然后把它删掉</h3>
+  <div class="codebox"><button class="copy">复制</button><pre># ① 没有 systemd
+docker exec web systemctl status nginx
+
+# ② 没有 sshd
+docker exec web which sshd
+
+# ③ nginx 是容器的主进程，进容器用的是 sh 不是 bash
+docker exec -it web sh -c 'nginx -v; ps aux | head -n 3'</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">OCI runtime exec failed: exec failed: unable to start container process:
+exec: "systemctl": executable file not found in $PATH
+
+（which sshd 无输出，退出码 1）
+
+nginx version: nginx/1.31.x
+PID   USER     TIME  COMMAND
+    1 root      0:00 nginx: master process nginx -g daemon off;
+   29 nginx     0:00 nginx: worker process</pre></div>
+  <div class="warn">
+    三条限制看清楚，别到时候以为是自己配错了：<br>
+    ① <b>没有 systemd</b>：注意这条报的是 <code>executable file not found in $PATH</code>——<b><code>nginx:alpine</code> 里连 <code>systemctl</code> 这个程序都没有</b>。换成 <code>ubuntu</code> 镜像会有相反的表现：程序在，但 PID 1 不是 systemd，于是报 <code>System has not been booted with systemd as init system</code>。<b>两种报错、同一个意思：容器里没有服务管理器。</b>所以在容器里起停 nginx 只能 <code>nginx -s reload</code> 或重启容器，<code>systemctl enable --now nginx</code> 这种写法在这里不成立；<br>
+    ② <b>没有 sshd</b>：<code>which sshd</code> 无输出（退出码 1），容器里没有 ssh 服务端，进容器只能 <code>docker exec</code>；<br>
+    ③ <b>进程一退容器就停</b>：PID 1 是 <code>nginx: master process</code> 而不是 init，nginx 挂了容器就结束，用 <code>docker logs web</code> 看原因。worker 那个 PID 数字每次都不一样，要看的是「<b>PID 1 是不是 nginx</b>」。<br>
+    还有一条不算限制但很坑：<b>你在 Mac 上访问的是 8080，容器里是 80</b>——这个映射关系一旦忘了，看到「容器里 curl 通了、浏览器打不开」就会怀疑人生。
+  </div>
+  <div class="codebox"><button class="copy">复制</button><pre>docker rm -f web</pre></div>
+  <p><b>删掉它。</b>第一段的价值就是让你在 20 分钟里看见「一条命令就能起一个网站」，以及它为什么不够用。接下来做的那台机器，才是今天要练的东西。</p>
 </section>
 
 <section>
-  <h2><span class="n">1</span>路线 B：买机器与开安全组</h2>
-<p><b>买之前先搞清楚一件事：云服务器默认是「什么端口都不通」的。</b>不是机器没开，是云厂商在<b>安全组 / 防火墙</b>那一层把流量挡了。<b>这是「我明明按教程配好了，为什么打不开」的第一大原因。</b></p>
-<h3>买入时只改三件事</h3>
-<ol>
-<li><b>镜像选 Ubuntu LTS</b>（不要选 CentOS 老版本、不要选带面板的镜像）。<b>LTS 的意思是长期支持，文档最多、教程最多。</b></li>
-<li><b>Login 方式选「SSH 密钥」</b>，如果只能选密码，就选一个强密码，<b>登进去第一件事改掉</b>（第 2 节）。</li>
-<li><b>不要勾「自动创建快照/备份」之外的花钱项</b>，尤其带宽——<b>按流量计费在被人扫到时会悄悄烧钱</b>，选固定带宽。</li>
-</ol>
-<h3>安全组要开三个端口</h3>
-<table>
-<tr><th>端口</th><th>协议</th><th>给谁</th><th>不开会怎样</th></tr>
-<tr><td><b>22</b></td><td>TCP</td><td><b>只给你的 IP</b>（能限定就限定）</td><td>连不上，ssh 超时</td></tr>
-<tr><td><b>80</b></td><td>TCP</td><td>所有人 <code>0.0.0.0/0</code></td><td>网页打不开</td></tr>
-<tr><td><b>443</b></td><td>TCP</td><td>所有人</td><td>HTTPS 打不开（今天可选）</td></tr>
-</table>
-<div class="danger"><b>不要把 22 端口开给 <code class="inline">0.0.0.0/0</code> 然后继续用密码登录。</b>公网 IP 上的 22 端口<b>几分钟内就会被扫到</b>，然后是一整天的暴力破解。两件事必须做其一：<b>① 安全组里 22 只放你当前的出口 IP；② 关掉密码登录，只认密钥</b>（下一节）。<b>两个都做最稳。</b><br>顺带：<b>3306（MySQL）、6379（Redis）永远不要开到公网</b>。D029 之后你会用到这两个端口，<b>它们只能在服务器内部或 ssh 隧道里访问</b>。</div>
+  <h2><span class="n">2</span>第二段：起一台真的 Linux</h2>
+  <p>OrbStack 除了跑容器，还能跑<b>完整的 Linux 虚拟机</b>——官方叫 Linux machine，底层是 Apple 的虚拟化框架，接近原生速度，空闲时几乎不占资源。一条命令建一台：</p>
+  <div class="codebox"><button class="copy">复制</button><pre>orb create ubuntu dev
+orb list</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">NAME   STATE    DISTRO    VERSION
+dev    running  ubuntu    24.04</pre></div>
+  <p>不到一分钟就建好，镜像都是预置的，不用下载几个 G。<code>orb list</code> 后面再查它就够了。名字用 <code>dev</code>，因为你以后可能建第二台（<code>orb create debian test</code>），名字好懂比什么都重要。</p>
+
+  <div class="note">
+    <b>这台机器和你 Mac 的关系，比你想的近得多。</b>OrbStack 把 Mac 的家目录直接挂进了虚拟机：在 Linux 里访问 <code>/Users/loogn/site</code> 就是 Mac 上的 <code>~/site</code>，加不加 <code>/mnt/mac</code> 前缀都行（<code>/mnt/mac/Users/loogn/site</code> 是同一个地方）。反过来，虚拟机里的文件在 Mac 上能看到，位置是 <code>~/OrbStack</code>。<br>
+    这意味着<b>「传文件」这件事在 A 路线里本来不需要做</b>——但今天还得练，因为换成云服务器就没有这条通道了。
+  </div>
+
+  <h3>进机器的三种方式</h3>
+  <table>
+    <tr><th>命令</th><th>干什么</th><th>什么时候用</th></tr>
+    <tr><td><code>orb -m dev</code></td><td>以你的用户身份登进 <code>dev</code></td><td>日常最快，像本地终端一样，<code>cd</code> <code>vim</code> 都顺手</td></tr>
+    <tr><td><code>orb -m dev sudo apt update</code></td><td>不进去，直接在里面跑一条命令</td><td>一次性的操作，不用开交互</td></tr>
+    <tr><td><code>ssh dev@orb</code></td><td>走真正的 SSH 协议登进去</td><td>练 ssh、跑 scp/rsync、以后接 VS Code 远程</td></tr>
+  </table>
+  <div class="codebox"><button class="copy">复制</button><pre>orb -m dev uname -a
+orb -m dev head -n 3 /etc/os-release</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">Linux dev 6.x.x-orbstack ... aarch64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.x LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"</pre></div>
+
+  <h3>一个反直觉的地方：<code>ssh dev@orb</code> 里的 <code>dev</code> 是机器名</h3>
+  <p>正常写法是 <code>ssh 用户@主机</code>，这里的主机永远叫 <code>orb</code>，<code>@</code> 前面那个位置放的是<b>机器名</b>，不是用户名。要同时指定用户名和机器名，得写三个部分：</p>
+  <div class="codebox"><button class="copy">复制</button><pre>ssh dev@orb              # 登进 dev 机器，用户是你的 macOS 用户名
+ssh loogn@dev@orb        # 登进 dev 机器，用户指定为 loogn
+ssh orb                  # 登进「默认机器」</pre></div>
+  <p>为什么会这样：OrbStack 装了一个<b>统一的 SSH 服务端</b>，用端口 32222 接所有机器的连接，靠名字把连接转发到对应机器。它启动时会自动往你的 <code>~/.ssh/config</code> 里写一个 <code>Host orb</code>，所以你不用填 IP、不用填端口、不用管密钥。</p>
+  <div class="codebox"><button class="copy">复制</button><pre>grep -A 5 -i 'host orb' ~/.ssh/config</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">Host orb
+    HostName localhost
+    Port 32222
+    User default
+    IdentityFile ~/.orbstack/ssh/id_ed25519</pre></div>
+  <div class="note">
+    <b>这几行几乎就是 D023 手工做的事的自动化版本</b>：指定主机、指定端口、指定私钥。区别在于密钥是 OrbStack 自己生成的（<code>~/.orbstack/ssh/id_ed25519</code>），密码认证<b>默认就是关的</b>——你没法用密码登进去，只能靠这把钥匙。<br>
+    想看它为什么关着、以及「关掉密码登录」在真实服务器上怎么做，第 10 节第 6 题会让你亲手验证一遍。
+  </div>
 </section>
 
 <section>
-  <h2><span class="n">2</span>首次登录：十分钟内把安全底子打好</h2>
-<div class="codebox"><button class="copy">复制</button><pre># ① 用 root 登进去（云厂商给你的默认用户可能是 root 或 ubuntu）
-ssh root@你的公网IP
+  <h2><span class="n">3</span>首次登录：把底子打好</h2>
+  <p>云服务器第一次登录要做四件事：改密码、建普通用户、给 sudo、装公钥。A 路线里这四件 OrbStack 已经替你做好了，但<b>你得知道它做了什么</b>，否则换成 B 路线你会两眼一抹黑。</p>
+  <div class="codebox"><button class="copy">复制</button><pre>orb -m dev whoami
+orb -m dev id
+orb -m dev sudo whoami</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">loogn
+uid=501(loogn) gid=501(loogn) groups=501(loogn),27(sudo)
+root</pre></div>
+  <p>三行读出来的信息：<b>用户和你的 Mac 同名</b>（<code>loogn</code>）、<b>已经在 sudo 组里</b>、<b><code>sudo</code> 不用输密码</b>。这就是「建普通用户 + 给 sudo 权限 + 配免密」三步的成品。</p>
+  <table>
+    <tr><th>云服务器（B）要做的</th><th>A 路线里谁做了</th></tr>
+    <tr><td>用 root 首次登录</td><td>OrbStack 直接给你普通用户，<code>sudo</code> 就是 root</td></tr>
+    <tr><td><code>adduser loogn</code> + <code>usermod -aG sudo</code></td><td>建机器时自动创建，用户名跟 macOS 用户一致</td></tr>
+    <tr><td><code>ssh-copy-id</code> 装公钥</td><td>OrbStack 生成了专用密钥并写进 ssh config</td></tr>
+    <tr><td>关密码登录</td><td>默认就是关的（只认密钥，且只允许本机连接）</td></tr>
+    <tr><td>改 sshd 端口</td><td>统一走 32222，不用改</td></tr>
+  </table>
+  <div class="warn">
+    <b>但「安全」这件事不能只靠默认值。</b>默认安全是因为环境封闭（只有你这台 Mac 能连），不是因为配置最优。等你哪天把服务暴露出去，或者接手一台真实服务器，下面那套「改配置前先备份、改完先查语法、reload 后另开终端验证」的动作就是保命的。
+  </div>
 
-# ② 看看系统版本和时间
-lsb_release -a
-date
-timedatectl | head -n 5</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre># ③ 建一个自己的普通用户，并给 sudo 权限
-adduser loogn
-usermod -aG sudo loogn
+  <h3>改 sshd 配置的三个保命动作</h3>
+  <p>记住这套流程，它和云服务器上的操作完全一样。改配置把自己锁在门外，是新手最经典的一次事故——云服务器上出事只能去控制台开 VNC 救援，虚拟机里至少还能 <code>orb -m dev</code> 从后门进去。</p>
+  <div class="codebox"><button class="copy">复制</button><pre># ① 改之前先备份
+sudo cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak
 
-# ④ 把自己的公钥装给这个用户（在本地 Mac 上执行）
-ssh-copy-id loogn@你的公网IP
+# ② 改完先查语法，没输出才是对的
+sudo sshd -t
 
-# ⑤ 用新用户登录，确认能 sudo
-ssh loogn@你的公网IP
-sudo whoami</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre class="out">root</pre></div>
-<div class="note"><b><code class="inline">sudo whoami</code> 输出 <code class="inline">root</code>，说明 sudo 权限生效了。</b>这是验证权限最省事的一条命令——<b>比去看 <code class="inline">/etc/sudoers</code> 快一百倍</b>。<br><b>为什么一定要建普通用户、不用 root 日常操作</b>：root 敲错一条 <code class="inline">rm -rf</code> 就是系统级的；普通用户加 sudo，至少每个危险操作都要再输一次密码，<b>那两秒就是你的最后一道防线</b>。</div>
-<h3>关掉密码登录，只认密钥</h3>
-<div class="codebox"><button class="copy">复制</button><pre>sudo vim /etc/ssh/sshd_config</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre># 找到并改成（前面的 # 要去掉）
-PubkeyAuthentication yes
-PasswordAuthentication no
-PermitRootLogin no
-
-# 顺手改端口（可选，能减少一大半扫描噪音）
-Port 2222</pre></div>
-<div class="danger"><b>改 <code class="inline">sshd_config</code> 有个著名的事故：改完 <code class="inline">reload</code>，然后自己再也连不上，只能去云控制台用 VNC 救援。</b><br><b>三个保命动作，一个都不能省：</b><br>① <b>改之前先备份</b>：<code class="inline">sudo cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak</code>；<br>② <b>改完先检查语法</b>：<code class="inline">sudo sshd -t</code>，没输出才是对的；<br>③ <b>reload 之后，<u>另开一个终端</u>试登录</b>，<b>确认新连接能进，再关掉旧的那个</b>。<b>永远不要在当前会话里 reload 完就退出——那等于把门锁上再确认钥匙对不对。</b><br>另外改了 <code class="inline">Port 2222</code> 就必须同步改安全组，否则新端口不通。</div>
-<div class="codebox"><button class="copy">复制</button><pre>sudo sshd -t                    # 检查语法，无输出才是对的
-sudo systemctl reload ssh       # Ubuntu 上服务名是 ssh，不是 sshd
-# 另开终端确认：
-ssh -p 2222 loogn@你的公网IP</pre></div>
-<div class="note"><b><code class="inline">reload</code> 和 <code class="inline">restart</code> 的区别，在服务器上很重要：</b><code class="inline">reload</code> 让服务<b>重新读配置但不断已有连接</b>；<code class="inline">restart</code> 是<b>停掉再起，所有连接瞬断</b>。<b>改 nginx 配置、改 sshd 配置都用 reload</b>；只有升级了软件版本才需要 restart。<b>你要是对 sshd 用 restart，等于自己把脚下的地板抽掉。</b></div>
+# ③ reload 之后另开一个终端试登录，确认能进再关掉旧的
+sudo systemctl reload ssh</pre></div>
+  <div class="note">
+    <b>reload 和 restart 的区别，在服务器上很重要。</b><code>reload</code> 让服务重新读配置但不断已有连接；<code>restart</code> 是停掉再起，所有连接瞬断。改 nginx 配置、改 sshd 配置都用 <code>reload</code>；只有升级了软件版本才需要 <code>restart</code>。你要是对 sshd 用 <code>restart</code>，等于自己把脚下的地板抽掉。
+  </div>
 </section>
 
 <section>
-  <h2><span class="n">3</span>把页面传上去</h2>
-<p>D023 的组合 5 今天直接用上。<b>传文件有两个层次：偶尔传一次用 <code class="inline">scp</code>，反复同步用 <code class="inline">rsync</code>。</b></p>
-<div class="codebox"><button class="copy">复制</button><pre># 先在服务器上建好目录（用你自己的用户，不要 root）
-ssh myserver "mkdir -p ~/site"
+  <h2><span class="n">4</span>传文件：A 路线白送一条捷径，但今天还是要练 scp</h2>
+  <p>D023 的组合 5 今天直接用上。传文件有两个层次：偶尔传一次用 <code>scp</code>，反复同步用 <code>rsync</code>。这两条命令在 A 和 B 里<b>一模一样</b>，因为都走 SSH。</p>
+  <div class="codebox"><button class="copy">复制</button><pre># 先在机器上建好目录
+ssh dev@orb "mkdir -p ~/site"
 
 # 传单个文件
-scp ~/site/index.html myserver:~/site/
+scp ~/site/index.html dev@orb:~/site/
 
 # 传整个目录
-scp -r ~/site/. myserver:~/site/
+scp -r ~/site/. dev@orb:~/site/
 
 # 反复同步用 rsync（只传改动过的）
-rsync -avz --delete ~/site/ myserver:~/site/</pre></div>
-<div class="warn"><b><code class="inline">rsync --delete</code> 会删掉目标目录里「源目录没有的文件」。</b>这是它的价值（保证两边一致），也是它的风险（<b>路径少写一个 <code class="inline">/</code>，可能删错地方</b>）。<br><b>源路径末尾的斜杠很关键</b>：<code class="inline">~/site/</code> 是「site 里的内容」，<code class="inline">~/site</code> 是「site 这个目录本身」。<b>写 <code class="inline">rsync -avz --delete ~/site myserver:~/</code> 的后果和你想的可能不一样</b>。第一次用先不加 <code class="inline">--delete</code>，跑通了再加。</div>
-<div class="note"><b>为什么传到自己家目录 <code class="inline">~/site</code> 而不是直接传到 <code class="inline">/var/www/html</code>：</b>因为 <code class="inline">/var/www</code> 属主是 root，<code class="inline">scp</code> 没有权限写。<b>标准做法是「传到有权限的地方，再用 sudo 搬过去」</b>——下一步就这么做。<b>另一种做法是改 <code class="inline">/var/www</code> 的属主给你自己</b>，省掉每次 sudo，但安全性差一点（D023 第 1 节讲过 chown）。<b>先用 sudo 搬，稳。</b></div>
+rsync -avz --delete ~/site/ dev@orb:~/site/</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">sending incremental file list
+index.html
+
+sent 1,024 bytes  received 45 bytes  713.00 bytes/sec
+total size is 612  speedup is 0.57</pre></div>
+  <p><code>rsync --delete</code> 会删掉目标目录里「源目录没有的文件」。这是它的价值（保证两边一致），也是它的风险（路径少写一个 /，可能删错地方）。<b>第一次用先不加 <code>--delete</code>，跑通了再加。</b></p>
+  <p>源路径末尾的斜杠很关键：<code>~/site/</code> 是「site 里的内容」，<code>~/site</code> 是「site 这个目录本身」。写 <code>rsync -avz ~/site dev@orb:~/</code> 的后果和你想的不一样——它会在远端建一个 <code>~/site/</code> 目录再把内容放进去，看上去差不多，但加上 <code>--delete</code> 就从「同步内容」变成「用 site 覆盖整个家目录」，这个差别足够毁掉一台机器。</p>
+
+  <h3>捷径：A 路线独有的，不用钱</h3>
+  <p>因为 Mac 的家目录已经挂在虚拟机里，你可以完全不传文件，直接在 Linux 里读 Mac 上的东西：</p>
+  <div class="codebox"><button class="copy">复制</button><pre>orb -m dev ls ~/site
+orb -m dev head -n 3 /Users/loogn/site/index.html
+
+# 直接搬进网站根目录，不需要先传
+orb -m dev sudo cp -r ~/site/. /var/www/html/</pre></div>
+  <p>OrbStack 还有自己的 <code>orb push</code> / <code>orb pull</code>，比 <code>scp</code> 少写主机和路径：</p>
+  <div class="codebox"><button class="copy">复制</button><pre>orb push -m dev ~/site/index.html /home/loogn/site/
+orb pull -m dev /etc/nginx/sites-available/mysite ~/</pre></div>
+  <div class="warn">
+    <b>这条捷径很方便，但它会掩盖「传文件」这个技能。</b>真实服务器上不存在「同一个目录」，你不 <code>scp</code> 或者 <code>rsync</code> 就是没有。<br>
+    今天的规矩：<b>先用 scp 传一遍，再用共享目录那条路走一遍</b>，两遍都做过，你才知道 A 帮你省掉了什么。
+  </div>
+  <p>为什么传到自己家目录 <code>~/site</code> 而不是直接传到 <code>/var/www/html</code>：<code>/var/www</code> 属主是 root，<code>scp</code> 没有权限写。标准做法是「传到有权限的地方，再用 sudo 搬过去」——下一步就这么做。另一种做法是改 <code>/var/www</code> 的属主给你自己，省掉每次 sudo，但安全性差一点（D023 第 1 节讲过 <code>chown</code>）。先用 sudo 搬，稳。</p>
 </section>
 
 <section>
-  <h2><span class="n">4</span>装 nginx，托管你的页面</h2>
-<div class="codebox"><button class="copy">复制</button><pre>sudo apt update
+  <h2><span class="n">5</span>装 nginx，托管你的页面</h2>
+  <p>这一步 A 和 B <b>一字不差</b>，因为都是 Ubuntu + apt。</p>
+  <div class="codebox"><button class="copy">复制</button><pre>sudo apt update
 sudo apt install -y nginx
 sudo systemctl enable --now nginx
 systemctl status nginx | head -n 5</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre class="out">● nginx.service - A high performance web server and a reverse proxy server
+  <div class="codebox"><button class="copy">复制</button><pre class="out">● nginx.service - A high performance web server and a reverse proxy server
      Loaded: loaded (/lib/systemd/system/nginx.service; enabled; vendor preset: enabled)
      Active: active (running) since ...
        Docs: man:nginx(8)</pre></div>
-<div class="note"><b><code class="inline">enable --now</code> 是两个动作合一</b>：<code class="inline">enable</code> 让它<b>开机自启</b>，<code class="inline">--now</code> 顺手<b>现在启动</b>。<b>只 start 不 enable，重启服务器之后网站就没了</b>——这是「昨天还好好的，今天打不开」的经典原因。<b>Linux 上没有 macOS 的 <code class="inline">brew services</code>，用的是 <code class="inline">systemctl</code>。</b></div>
-<h3>看懂 nginx 的目录结构</h3>
-<div class="tree">/etc/nginx/
+  <p><code>enable --now</code> 是两个动作合一：<code>enable</code> 让它开机自启，<code>--now</code> 顺手现在启动。只 <code>start</code> 不 <code>enable</code>，重启机器之后网站就没了——这是「昨天还好好的，今天打不开」的经典原因。Linux 上没有 macOS 的 <code>brew services</code>，用的是 <code>systemctl</code>。</p>
+
+  <h3>这里和第一段最大的不同：不用端口映射</h3>
+  <p>OrbStack 会把虚拟机里监听的端口直接映射到 Mac 上。所以 nginx 在机器里听 80，你在 Mac 上访问的就是<b>80</b>，不是 8080，也没有 <code>-p</code> 参数：</p>
+  <div class="codebox"><button class="copy">复制</button><pre>curl -I http://localhost</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Content-Type: text/html
+Content-Length: 612
+Last-Modified: ...
+Connection: keep-alive
+ETag: "..."
+Accept-Ranges: bytes</pre></div>
+  <div class="note">
+    <b>对比一下就很清楚：</b>容器是「一个进程在自己的网络命名空间里」，所以必须 <code>-p 8080:80</code> 打通；虚拟机是「一台独立机器接在同一张虚拟网络上」，OrbStack 直接把它转出来。云服务器同理不需要映射——<b>需要端口映射的只有容器</b>。这也是为什么第 1 节那三个限制值得亲眼看一下。
+  </div>
+  <p>如果 <code>curl http://localhost</code> 返回的不是 nginx 而是别的东西（比如 Apache 的欢迎页），说明你 Mac 上本来就有服务占着 80。查一下是谁：<code>sudo lsof -i :80</code>。这种情况改虚拟机里 nginx 的端口即可，不用动 Mac 上的服务。</p>
+
+  <h3>看懂 nginx 的目录结构</h3>
+  <div class="tree">/etc/nginx/
 ├── nginx.conf                  ← 主配置，一般不用改
 ├── sites-available/            ← 「可用的站点」定义都放这
 │   └── default
@@ -251,9 +352,8 @@ systemctl status nginx | head -n 5</pre></div>
 /var/log/nginx/
 ├── access.log                  ← 访问日志
 └── error.log                   ← 错误日志（排错看这个）</div>
-<div class="codebox"><button class="copy">复制</button><pre># 看看默认站点怎么配的
-cat /etc/nginx/sites-available/default</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre>server {
+  <div class="codebox"><button class="copy">复制</button><pre>cat /etc/nginx/sites-available/default</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">server {
     listen 80 default_server;
     listen [::]:80 default_server;
 
@@ -266,8 +366,9 @@ cat /etc/nginx/sites-available/default</pre></div>
         try_files $uri $uri/ =404;
     }
 }</pre></div>
-<div class="note"><b>这五行是全部要害：</b><code class="inline">listen 80</code> 听哪个端口、<code class="inline">root</code> 网站文件在哪、<code class="inline">index</code> 默认打开哪个文件、<code class="inline">server_name</code> 匹配哪个域名（<code class="inline">_</code> 表示「兜底，谁访问都行」）、<code class="inline">try_files</code> 先找文件再找目录，都没有就 404。<br><b>要做的事只有一件：把文件放进 <code class="inline">/var/www/html/</code>。</b>配置一行都不用改。</div>
-<div class="codebox"><button class="copy">复制</button><pre># 搬文件 + 设属主 + 设权限（三步都要）
+  <p>这五行是全部要害：<code>listen 80</code> 听哪个端口、<code>root</code> 网站文件在哪、<code>index</code> 默认打开哪个文件、<code>server_name</code> 匹配哪个域名（<code>_</code> 表示「兜底，谁访问都行」）、<code>try_files</code> 先找文件再找目录，都没有就 404。</p>
+  <p><b>要做的事只有一件：把文件放进 <code>/var/www/html/</code>。配置一行都不用改。</b></p>
+  <div class="codebox"><button class="copy">复制</button><pre># 搬文件 + 设属主 + 设权限（三步都要）
 sudo cp -r ~/site/. /var/www/html/
 sudo chown -R www-data:www-data /var/www/html
 sudo chmod -R 755 /var/www/html
@@ -276,25 +377,29 @@ sudo chmod -R 755 /var/www/html
 sudo nginx -t
 sudo systemctl reload nginx
 
-# 在本机验证
 curl -I http://localhost</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre class="out">nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+  <div class="codebox"><button class="copy">复制</button><pre class="out">nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
 nginx: configuration file /etc/nginx/nginx.conf test is successful
 
 HTTP/1.1 200 OK
 Server: nginx/1.24.0 (Ubuntu)
-Date: ...
 Content-Type: text/html
-Content-Length: 186
-Last-Modified: ...
-Connection: keep-alive
-ETag: "..."
-Accept-Ranges: bytes</pre></div>
-<div class="danger"><b>为什么必须 <code class="inline">chown www-data</code>：nginx 的工作进程以 <code class="inline">www-data</code> 用户运行，不是 root。</b>文件属主是 root 且权限 644 时，nginx 能<b>读</b>（其他人有 r）；<b>但如果你把权限写成 600，nginx 就读不了，返回 403</b>。<br><b>403 Forbidden 在 nginx 里 90% 是这两个原因：</b>① 文件权限里「其他人」没有 r；② <code class="inline">index.html</code> 根本不在那个目录。<b>看到 403 先 <code class="inline">ls -l /var/www/html</code>，不要先改配置。</b></div>
-<div class="warn"><b><code class="inline">sudo nginx -t</code> 这一步不能省。</b>配置写错时 <code class="inline">reload</code> 会失败，<b>而失败的表现是「网站还开着，但用的是旧配置」</b>——你会以为改动没生效，其实是根本没加载。<b><code class="inline">nginx -t</code> 会明确指出哪一行错了，包括行号。</b></div>
-<h3>加一个自己的站点（不改 default）</h3>
-<div class="codebox"><button class="copy">复制</button><pre>sudo vim /etc/nginx/sites-available/mysite</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre>server {
+Content-Length: 219</pre></div>
+  <p>为什么必须 <code>chown www-data</code>：nginx 的工作进程以 <code>www-data</code> 用户运行，不是 root。文件属主是 root 且权限 644 时，nginx 能读（其他人有 r）；但如果你把权限写成 600，nginx 就读不了，返回 403。</p>
+  <div class="danger">
+    <b>403 Forbidden 在 nginx 里 90% 是这两个原因：</b>① 文件权限里「其他人」没有 r；② <code>index.html</code> 根本不在那个目录。<br>
+    看到 403 先 <code>ls -l /var/www/html</code>，不要先改配置。
+  </div>
+  <div class="warn">
+    <b><code>sudo nginx -t</code> 这一步不能省。</b>配置写错时 <code>reload</code> 会失败，而失败的表现是「网站还开着，但用的是旧配置」——你会以为改动没生效，其实是根本没加载。<code>nginx -t</code> 会明确指出哪一行错了，包括行号。
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>加一个自己的站点（不改 default）</h2>
+  <p>默认站点只能放一个网站。想在同一个 80 端口上跑第二个站点，靠 <code>server_name</code> 区分——这就是「虚拟主机」，一台机器挂多个域名。</p>
+  <div class="codebox"><button class="copy">复制</button><pre>sudo vim /etc/nginx/sites-available/mysite</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">server {
     listen 80;
     server_name mysite.local;      # 有域名就写域名，没有就写 _
 
@@ -310,7 +415,7 @@ Accept-Ranges: bytes</pre></div>
         expires 7d;
     }
 }</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre>sudo mkdir -p /var/www/mysite
+  <div class="codebox"><button class="copy">复制</button><pre>sudo mkdir -p /var/www/mysite
 sudo cp ~/site/index.html /var/www/mysite/
 sudo chown -R www-data:www-data /var/www/mysite
 
@@ -318,73 +423,104 @@ sudo chown -R www-data:www-data /var/www/mysite
 sudo ln -s /etc/nginx/sites-available/mysite /etc/nginx/sites-enabled/
 
 sudo nginx -t &amp;&amp; sudo systemctl reload nginx</pre></div>
-<div class="note"><b><code class="inline">sites-available</code> 和 <code class="inline">sites-enabled</code> 的分工，就是 D023 讲过的软链接：</b>配置写在 available 里，<b>启不启用看 enabled 里有没有那个链接</b>。<b>「停用一个站点」= 删掉 enabled 里的软链接</b>（<code class="inline">sudo rm /etc/nginx/sites-enabled/mysite</code>），配置本身还在，随时能再启用。<b>这比注释掉配置块干净得多。</b></div>
+  <p><code>sites-available</code> 和 <code>sites-enabled</code> 的分工，就是 D023 讲过的软链接：配置写在 available 里，启不启用看 enabled 里有没有那个链接。「停用一个站点」= 删掉 enabled 里的软链接（<code>sudo rm /etc/nginx/sites-enabled/mysite</code>），配置本身还在，随时能再启用。这比注释掉配置块干净得多。</p>
+
+  <h3>A 路线怎么验证「两个站点真的分开了」</h3>
+  <p>没有真域名也能测：<b>HTTP 请求头里的 Host 字段就是 nginx 用来选站点的依据</b>，用 <code>curl -H</code> 自己造一个就行。</p>
+  <div class="codebox"><button class="copy">复制</button><pre># 不带 Host → 落到 default_server
+curl -s http://localhost | head -n 5
+
+# 带 Host: mysite.local → 落到 mysite
+curl -s -H "Host: mysite.local" http://localhost | head -n 5</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">（第一次：default 站点的欢迎页内容，含 "Welcome to nginx"）
+（第二次：mysite 的内容，和你 ~/site/index.html 一样）</pre></div>
+  <p>两次输出不一样，就说明虚拟主机生效了。这个方法在云服务器上同样好用——DNS 还没生效、或者域名还没买的时候，靠 <code>-H "Host: ..."</code> 就能提前验证配置对不对，不用等解析。</p>
+  <div class="note">
+    <b>A 路线还白送一个域名：</b>OrbStack 给每台机器一个 <code>机器名.orb.local</code> 的本地域名，所以 <code>http://dev.orb.local</code> 直接能打开你这台机器的 80 端口，不用改 hosts。它是本地 DNS，只有你这台 Mac 能解析——<b>手机大概率解析不了，别在这上面纠结</b>。
+  </div>
 </section>
 
 <section>
-  <h2><span class="n">5</span>打不开的时候，按这个顺序查</h2>
-<p><b>「网页打不开」有五个不同的断点，从外往内一层层查，不要跳。</b>跳过任何一层，你都会在错误的地方浪费半小时。</p>
-<div class="tree">① 网络通不通         ping / 安全组
-② 端口通不通         nc -vz IP 80（本机没有 nc 就用 curl -v）
-③ nginx 在不在跑     systemctl status nginx
-④ nginx 有没有报错   tail /var/log/nginx/error.log
+  <h2><span class="n">7</span>打不开的时候，按这个顺序查</h2>
+  <p>「网页打不开」有五个完全不同的断点，从外往内一层层查，不要跳。跳过任何一层，你都会在错误的地方浪费半小时。</p>
+  <div class="tree">① 机器在不在跑        orb status / orb list / orb logs dev
+② 端口通不通          nc -vz localhost 80（没有 nc 就用 curl -v）
+③ nginx 在不在跑      systemctl status nginx
+④ nginx 有没有报错    tail /var/log/nginx/error.log
 ⑤ 文件在不在、权限对不对  ls -l /var/www/html</div>
-<div class="codebox"><button class="copy">复制</button><pre># ① 网络
-ping -c 3 你的公网IP
+  <div class="codebox"><button class="copy">复制</button><pre># ① 机器状态（在 Mac 上跑）
+orb status
+orb list
+orb logs dev | tail -n 20
 
-# ② 端口（在本地 Mac 上跑）
-nc -vz 你的公网IP 80
+# ② 端口（在 Mac 上跑）
+nc -vz localhost 80
 
 # ③ 服务
 systemctl is-active nginx
 
-# ④ 日志（在服务器上跑，-f 可以实时看）
+# ④ 日志（-f 可以实时看）
 sudo tail -n 30 /var/log/nginx/error.log
 
 # ⑤ 文件
 ls -l /var/www/html
 curl -I http://127.0.0.1</pre></div>
-<table>
-<tr><th>现象</th><th>断点</th><th>动作</th></tr>
-<tr><td>浏览器转圈到超时</td><td><b>① 或 ②</b></td><td>安全组没开 80；或者服务没起</td></tr>
-<tr><td>连接被拒绝（Connection refused）</td><td><b>③</b></td><td>nginx 没跑，<code>systemctl status nginx</code> 看原因</td></tr>
-<tr><td><b>403 Forbidden</b></td><td><b>⑤</b></td><td>权限里没有 r，或 index.html 不在</td></tr>
-<tr><td><b>404 Not Found</b></td><td><b>⑤</b></td><td>路径对不上：<code>root</code> 指的目录里没有这个文件</td></tr>
-<tr><td>502 Bad Gateway</td><td>—</td><td>nginx 在，但后面的程序挂了（今天没有后端，不会遇到）</td></tr>
-<tr><td>还是旧页面</td><td>—</td><td>浏览器缓存；或者 reload 失败用了旧配置</td></tr>
-</table>
-<div class="ok"><b>最有用的一条：先在服务器上 <code class="inline">curl -I http://127.0.0.1</code>。</b>如果本机能拿到 200，说明 nginx 和文件都没问题，<b>问题百分之百在外面（安全组、端口映射、DNS）</b>；如果本机都不行，<b>就别在外层浪费时间</b>。<b>这一步把「五个断点」一刀切成两半。</b></div>
-<div class="warn"><b>容器路线遇到 403，多半是挂载的目录权限问题。</b>容器里的 nginx 以 <code class="inline">nginx</code> 用户（UID 101）运行，<b>而你 Mac 上的文件是 UID 501</b>。<b>目录权限是 700 时，容器读不进去。</b>解法：给目录加「其他人可读执行」，<code class="inline">chmod -R a+rX ~/site</code>（<code class="inline">X</code> 大写 = 只给目录加 x，不给文件加）。</div>
+  <table>
+    <tr><th>现象</th><th>断点</th><th>动作</th></tr>
+    <tr><td>浏览器转圈到超时</td><td>① 或 ②</td><td>机器没起来（<code>orb list</code> 看状态）；或 nginx 没监听 80</td></tr>
+    <tr><td>连接被拒绝（Connection refused）</td><td>③</td><td>nginx 没跑，<code>systemctl status nginx</code> 看原因</td></tr>
+    <tr><td>403 Forbidden</td><td>⑤</td><td>权限里没有 r，或 index.html 不在</td></tr>
+    <tr><td>404 Not Found</td><td>⑤</td><td>路径对不上：root 指的目录里没有这个文件</td></tr>
+    <tr><td>502 Bad Gateway</td><td>—</td><td>nginx 在，但后面的程序挂了（今天没有后端，不会遇到）</td></tr>
+    <tr><td>还是旧页面</td><td>—</td><td>浏览器缓存；或者 reload 失败用了旧配置</td></tr>
+    <tr><td>Mac 上通、手机打不开</td><td>②</td><td>OrbStack 设置里「Expose ports to LAN」被关了，或手机没连同一个 Wi-Fi</td></tr>
+  </table>
+  <div class="ok">
+    <b>最有用的一条：先在机器里 <code>curl -I http://127.0.0.1</code>。</b><br>
+    如果机器里能拿到 200，说明 nginx 和文件都没问题，问题百分之百在外面（OrbStack 转发、防火墙、DNS）；如果机器里都不行，就别在外层浪费时间。<b>这一步把「五个断点」一刀切成两半。</b>
+  </div>
+  <div class="purple">
+    <b>A 路线特有的两个坑，遇到先想这里：</b><br>
+    ① <b>OrbStack 没在运行。</b>菜单栏图标退出之后，虚拟机里的服务全都访问不到，但 <code>orb list</code> 会告诉你机器状态是 <code>stopped</code>。<code>orb start dev</code> 就回来。<br>
+    ② <b>把容器那套习惯带过来了。</b>问自己：我刚才访问的是 8080 还是 80？虚拟机不需要端口映射，写 8080 一定不通。
+  </div>
 </section>
 
 <section>
-  <h2><span class="n">6</span>域名与 HTTPS（可选，但值得知道）</h2>
-<p><b>如果只是自己练，公网 IP 直接访问就够了，这一节可以跳过。</b>但如果你要把链接发给别人，<b>一个 IP 加一个 http 的网址，说服力远不如一个域名加 HTTPS。</b></p>
-<h3>域名：一条 A 记录的事</h3>
-<ol>
-<li>买一个域名（便宜的几块到几十块一年，价格各平台浮动，自己比）。</li>
-<li>在域名的 DNS 里加一条 <b>A 记录</b>：<code class="inline">@</code> 或 <code class="inline">www</code> 指向你的<b>公网 IP</b>。</li>
-<li>等生效（几分钟到几小时），用 <code class="inline">dig 你的域名 +short</code> 确认解析到了那个 IP。</li>
-<li><b>国内服务器的域名需要备案</b>，这一步比技术麻烦得多——<b>没有备案的国内服务器，80 端口用域名访问会被拦。</b></li>
-</ol>
-<div class="danger"><b>「国内服务器必须备案」这一条是硬规定，不是建议。</b>如果你不想折腾备案，两条路：<b>① 用 IP 访问（个人练习完全够）</b>；② 用境外服务器（速度慢，且要注意合规）。<b>先别碰备案，你现在的目标是把 nginx 跑通。</b></div>
-<h3>HTTPS：certbot 一条命令</h3>
-<div class="codebox"><button class="copy">复制</button><pre>sudo apt install -y certbot python3-certbot-nginx
+  <h2><span class="n">8</span>域名与 HTTPS：A 路线做不了，但要知道为什么</h2>
+  <div class="danger">
+    <b>先把结论说清楚：A 路线拿不到真的 HTTPS 证书，也不用试。</b><br>
+    Let's Encrypt 签证书前会从<b>公网</b>访问 <code>http://你的域名/.well-known/acme-challenge/...</code> 验证域名确实指向你。<code>dev.orb.local</code> 是只在你这台 Mac 里有效的本地域名，公网上的验证服务器解析不到，所以 certbot 一定失败。这不说明你配错了，是这套机制的前提不成立。
+  </div>
+  <p>但这一节不算白读。等哪天换成 B 路线，或者接手一台真服务器，这三步就是你缺的全部：</p>
+  <table>
+    <tr><th>要做的事</th><th>具体动作</th><th>A 路线为什么做不了</th></tr>
+    <tr><td>① 域名指向你的机器</td><td>DNS 里加一条 A 记录，<code>@</code> 或 <code>www</code> 指向公网 IP</td><td>虚拟机没有公网 IP</td></tr>
+    <tr><td>② 放行 80 和 443</td><td>安全组 / 防火墙开端口，443 用于 HTTPS</td><td>没有安全组这一层</td></tr>
+    <tr><td>③ 申请证书</td><td><code>sudo certbot --nginx -d 你的域名</code></td><td>ACME 验证要从公网进来</td></tr>
+  </table>
+  <div class="codebox"><button class="copy">复制</button><pre># B 路线上的样子，今天不用跑，看懂就行
+sudo apt install -y certbot python3-certbot-nginx
 sudo certbot --nginx -d 你的域名
 
 # 它会自动改 nginx 配置、申请证书、设好自动续期
 sudo certbot renew --dry-run</pre></div>
-<div class="note"><b><code class="inline">certbot --nginx</code> 会自动帮你做三件事</b>：申请证书、写进 nginx 配置、加一条「http 跳 https」的重写规则。<b>证书 90 天到期，certbot 装的时候已经加了自动续期的定时任务</b>，用 <code class="inline">--dry-run</code> 验证续期流程能不能跑通——<b>这一步别省，不然三个月后证书过期、网站报警，你早忘了当时怎么配的。</b></div>
+  <p><code>certbot --nginx</code> 会自动做三件事：申请证书、写进 nginx 配置、加一条「http 跳 https」的重写规则。证书 90 天到期，装的时候已经加了自动续期的定时任务，用 <code>--dry-run</code> 验证续期流程能不能跑通——这一步别省，不然三个月后证书过期、网站报警，你早忘了当时怎么配的。</p>
+  <div class="warn">
+    <b>国内服务器还有个前置条件：域名必须备案。</b>没有备案的域名指向国内服务器，80 端口访问会被拦。这是硬规定，不是建议，而且比技术部分麻烦得多。<b>今天不碰备案</b>——你的目标是把 nginx 跑通，不是上线运营。
+  </div>
+  <div class="purple">
+    <b>想在本地玩 HTTPS，有别的办法：</b>用 <code>mkcert</code> 生一张本地信任的证书，浏览器不会报警。<code>brew install mkcert</code> 之后 <code>mkcert -install</code>，再把证书配进 nginx 的 443。<b>今天不做</b>——它练的是「nginx 怎么配 TLS」，和「证书怎么来的」是两件事，明天复盘时想加再加。
+  </div>
 </section>
 
 <section>
-  <h2><span class="n">7</span>部署自检脚本：把上面所有检查写成一条命令</h2>
-<p>D024 第 7 题那个 <code class="inline">check()</code> 函数，今天正好用。部署完跑一次，比手点五遍可靠。</p>
-<div class="codebox"><button class="copy">复制</button><pre>cat &gt; ~/deploy-check.sh &lt;&lt;'EOF'
+  <h2><span class="n">9</span>部署自检脚本：把上面所有检查写成一条命令</h2>
+  <p>D024 第 7 题那个 <code>check()</code> 函数，今天正好用。部署完跑一次，比手点五遍可靠。</p>
+  <div class="codebox"><button class="copy">复制</button><pre>cat &gt; ~/deploy-check.sh &lt;&lt;'EOF'
 #!/bin/bash
 set -uo pipefail      # 不加 -e：要跑完所有检查再汇总
 
-HOST="${1:-127.0.0.1}"
 fail=0
 
 check() {
@@ -396,9 +532,9 @@ check() {
   fi
 }
 
-echo "检查目标：$HOST"
+echo "检查目标：本机 nginx"
 check "nginx 服务在跑"      systemctl is-active --quiet nginx
-check "配置语法正确"        nginx -t
+check "配置语法正确"        sudo nginx -t
 check "80 端口在监听"       bash -c "ss -lnt | grep -q ':80 '"
 check "站点根目录存在"      test -d /var/www/html
 check "首页文件存在"        test -f /var/www/html/index.html
@@ -409,15 +545,16 @@ check "错误日志近 10 行无 error" bash -c "! sudo tail -n 10 /var/log/ngin
 if [[ $fail -eq 0 ]]; then
   echo "全部通过"
 else
-  echo "有检查未通过，按第 5 节的顺序往下查"
+  echo "有检查未通过，按第 7 节的顺序往下查"
   exit 1
 fi
 EOF
-chmod 755 ~/deploy-check.sh
-~/deploy-check.sh</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre class="out">检查目标：127.0.0.1
+chmod 755 ~/deploy-check.sh</pre></div>
+  <p>脚本写在你 Mac 的家目录，但要<b>在机器里跑</b>（因为 <code>systemctl</code>、<code>ss</code>、<code>/var/www</code> 都在机器里）。家目录是共享的，所以不用传：</p>
+  <div class="codebox"><button class="copy">复制</button><pre>orb -m dev bash ~/deploy-check.sh</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">检查目标：本机 nginx
   OK    nginx 服务在跑
-  OK   配置语法正确
+  OK    配置语法正确
   OK    80 端口在监听
   OK    站点根目录存在
   OK    首页文件存在
@@ -425,86 +562,114 @@ chmod 755 ~/deploy-check.sh
   OK    本机 HTTP 返回 200
   OK    错误日志近 10 行无 error
 全部通过</pre></div>
-<div class="note"><b>这个脚本的价值不在「跑一次」，在「以后每次部署完都跑一次」。</b>它会替你记住上次踩过的每一个坑：<b>服务忘了 enable、权限忘了给 www-data、首页名字写成了 index.htm</b>。<b>把踩过的坑写成检查项，是不重复踩同一个坑的唯一有效办法。</b></div>
-<div class="warn"><b>脚本里用了 <code class="inline">sudo -u www-data test -r</code>，这是「以那个用户的身份试读」。</b>它比看权限位更准——<b>因为权限位只能告诉你 644，不能告诉你上级目录有没有 x 位</b>。<b>排查 403 时这一条最好用。</b>注意脚本需要 sudo，所以要 <code class="inline">sudo ~/deploy-check.sh</code> 或者允许免密。</div>
+  <div class="note">
+    <b>脚本的力量在于「共享家目录」这个细节。</b>你把脚本写在 Mac 上，机器里立刻能看到——A 路线的便利在这里体现得最明显。换成云服务器，这一步要先 <code>scp ~/deploy-check.sh dev@你的IP:~/</code>，然后 <code>ssh dev@你的IP "bash ~/deploy-check.sh"</code>。<b>命令多了一步，逻辑一模一样。</b>
+  </div>
+  <p>这个脚本的价值不在「跑一次」，在「以后每次部署完都跑一次」。它会替你记住上次踩过的每一个坑：服务忘了 <code>enable</code>、权限忘了给 <code>www-data</code>、首页名字写成了 <code>index.htm</code>。<b>把踩过的坑写成检查项，是不重复踩同一个坑的唯一有效办法。</b></p>
+  <p>脚本里用了 <code>sudo -u www-data test -r</code>，这是「以那个用户的身份试读」。它比看权限位更准——因为权限位只能告诉你 644，不能告诉你上级目录有没有 x 位。排查 403 时这一条最好用。注意脚本需要 sudo，OrbStack 的机器默认免密，所以直接跑就行；真实服务器上要么输密码，要么配 NOPASSWD。</p>
 </section>
 
 <section>
-  <h2><span class="n">8</span>练习八道</h2>
-<p>1–3 两条路线都能做，4–8 需要服务器（容器路线部分做不了，已标注）。</p>
+  <h2><span class="n">10</span>练习八道</h2>
+  <p>全部在<b>虚拟机</b>上做，八道都能完成——这是第二段存在的理由。</p>
 
-<h3>第 1 题 · 把页面换成一个带样式的版本，确认改动不用重启就生效</h3>
-<details><summary>答案</summary>
-<div class="codebox"><button class="copy">复制</button><pre># 容器路线：直接改 Mac 上的文件（挂载是实时的）
+  <details>
+    <summary>第 1 题 · 把页面换成一个带样式的版本，确认改动不用重启就生效</summary>
+    <div class="codebox"><button class="copy">复制</button><pre># 在 Mac 上改，改的是同一个文件
 vim ~/site/index.html
-curl -s http://localhost:8080 | head -n 5
 
-# 云服务器路线：改完要重新同步
-vim ~/site/index.html
-rsync -avz ~/site/ myserver:~/site/
-ssh myserver "sudo cp -r ~/site/. /var/www/html/ &amp;&amp; sudo chown -R www-data:www-data /var/www/html"
-curl -s http://你的IP | head -n 5</pre></div>
-<p><b>差别在挂载和复制：容器是「同一个目录」，改了就变；服务器是「两份文件」，必须再传一次。</b><br><b>这就是为什么真实项目会用 CI/CD 或者 <code class="inline">rsync</code> 一键同步</b>——手工 <code class="inline">scp</code> 十几次之后一定会漏一次，然后你会对着旧页面怀疑人生。</p>
-</details>
+# 容器那一段是「挂载即生效」；虚拟机这段要「传 + 搬」
+rsync -avz ~/site/ dev@orb:~/site/
+ssh dev@orb "sudo cp -r ~/site/. /var/www/html/ &amp;&amp; sudo chown -R www-data:www-data /var/www/html"
 
-<h3>第 2 题 · 故意把首页改名，看错误码怎么变</h3>
-<details><summary>答案</summary>
-<div class="codebox"><button class="copy">复制</button><pre>sudo mv /var/www/html/index.html /var/www/html/index.html.bak
+curl -s http://localhost | head -n 8</pre></div>
+    <p>两段的差别在「同一个目录」和「两份文件」：<b>容器是挂载，改了就变；虚拟机是复制，必须再传一次。</b>这就是为什么真实项目会用 CI/CD 或者 rsync 一键同步——手工 <code>scp</code> 十几次之后一定会漏一次，然后你会对着旧页面怀疑人生。</p>
+    <p>顺手验证第 4 节那条捷径：<code>orb -m dev sudo cp -r ~/site/. /var/www/html/</code> 一行就够，因为家目录是共享的。两种都试一次，你就知道 A 帮你省了什么。</p>
+  </details>
+
+  <details>
+    <summary>第 2 题 · 故意把首页改名，看错误码怎么变</summary>
+    <div class="codebox"><button class="copy">复制</button><pre>sudo mv /var/www/html/index.html /var/www/html/index.html.bak
 curl -I http://127.0.0.1
 sudo mv /var/www/html/index.html.bak /var/www/html/index.html</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 403 Forbidden</pre></div>
-<p><b>为什么是 403 不是 404：</b>因为 <code class="inline">try_files $uri $uri/ =404</code> 里，<code class="inline">$uri/</code> 匹配到了 <b>目录本身</b>，nginx 尝试列目录但没开 <code class="inline">autoindex</code>，于是拒绝。<b>如果目录里连文件都没有，就会走 <code class="inline">=404</code>。</b><br><b>这个区别在排错时很有用</b>：<b>看到 403 说明路径是对的、文件不见了；看到 404 说明路径本身就不对。</b></p>
-</details>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 403 Forbidden</pre></div>
+    <p>为什么是 403 不是 404：因为 <code>try_files $uri $uri/ =404</code> 里，<code>$uri/</code> 匹配到了<b>目录本身</b>，nginx 尝试列目录但没开 <code>autoindex</code>，于是拒绝。如果目录里连文件都没有，就会走 <code>=404</code>。</p>
+    <p>这个区别在排错时很有用：<b>看到 403 说明路径是对的、文件不见了；看到 404 说明路径本身就不对。</b></p>
+  </details>
 
-<h3>第 3 题 · 让浏览器不缓存，看到最新文件</h3>
-<details><summary>答案</summary>
-<div class="codebox"><button class="copy">复制</button><pre>curl -I http://127.0.0.1/index.html
+  <details>
+    <summary>第 3 题 · 让浏览器不缓存，看到最新文件</summary>
+    <div class="codebox"><button class="copy">复制</button><pre>curl -I http://127.0.0.1/index.html
 # 浏览器里：强制刷新 Cmd+Shift+R（Mac）
 
 # 或者在 nginx 里对 html 关掉缓存
 location ~* \.html$ {
     add_header Cache-Control "no-cache";
 }</pre></div>
-<p><b>先分清是「服务器没更新」还是「浏览器缓存」</b>：用 <code class="inline">curl</code> 直接取，看到的是服务器真实内容；<b>curl 是新内容而浏览器是旧内容 = 纯缓存问题</b>。<b>这一步能把「我明明改了」的怀疑消掉一半。</b></p>
-</details>
+    <p>先分清是「服务器没更新」还是「浏览器缓存」：用 <code>curl</code> 直接取，看到的是服务器真实内容；<b>curl 是新内容而浏览器是旧内容 = 纯缓存问题。</b>这一步能把「我明明改了」的怀疑消掉一半。</p>
+  </details>
 
-<h3>第 4 题 · 用 systemd 查看 nginx 最近发生了什么</h3>
-<details><summary>答案</summary>
-<div class="codebox"><button class="copy">复制</button><pre>systemctl status nginx
+  <details>
+    <summary>第 4 题 · 用 systemd 查看 nginx 最近发生了什么</summary>
+    <div class="codebox"><button class="copy">复制</button><pre>systemctl status nginx
 journalctl -u nginx -n 30 --no-pager
 
 # 只看今天的
 journalctl -u nginx --since today --no-pager | tail -n 20</pre></div>
-<p><b><code class="inline">journalctl -u 服务名</code> 是 systemd 的日志，记录「服务被启动、停止、失败」这类事件；<code class="inline">/var/log/nginx/error.log</code> 记录「请求处理出了什么问题」。</b>两者是不同的东西——<b>服务起不来查 journalctl，页面 403/404 查 error.log。</b></p>
-</details>
+    <p><code>journalctl -u 服务名</code> 是 systemd 的日志，记录「服务被启动、停止、失败」这类事件；<code>/var/log/nginx/error.log</code> 记录「请求处理出了什么问题」。<b>两者是不同的东西——服务起不来查 journalctl，页面 403/404 查 error.log。</b></p>
+    <p>这一题在容器里做不了，因为它依赖 PID 1 是 systemd。<code>journalctl -u nginx</code> 能出内容，就证明你确实在一台「完整的机器」上。</p>
+  </details>
 
-<h3>第 5 题 · 把它配置成开机自启，并验证「真的会自启」</h3>
-<details><summary>答案</summary>
-<div class="codebox"><button class="copy">复制</button><pre>sudo systemctl enable nginx
+  <details>
+    <summary>第 5 题 · 配置成开机自启，并验证「真的会自启」</summary>
+    <div class="codebox"><button class="copy">复制</button><pre>sudo systemctl enable nginx
 systemctl is-enabled nginx
-
-# 验证：重启（谨慎，会断 ssh 几十秒）
-sudo reboot
-# 等 30 秒后重新 ssh 进去
 systemctl is-active nginx</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre class="out">enabled
+    <div class="codebox"><button class="copy">复制</button><pre class="out">enabled
 active</pre></div>
-<p><b><code class="inline">is-enabled</code> 只说「配置里写了开机启动」，<code class="inline">is-active</code> 说「现在在跑」。</b>两个都要是肯定答案。<b>不过重启验证是最可靠的</b>——很多「设置了但没生效」的情况，只有真重启才暴露。<b>在云服务器上重启不会丢数据，但会中断几十秒，别在有用的时候做。</b></p>
-</details>
+    <p><code>is-enabled</code> 只说「配置里写了开机启动」，<code>is-active</code> 说「现在在跑」。两个都要是肯定答案，但这还不算验证过。</p>
+    <p><b>A 路线的验证方式比云服务器安全得多：</b>不用 <code>sudo reboot</code>（那会断你几十秒 ssh），直接开关整台机器：</p>
+    <div class="codebox"><button class="copy">复制</button><pre>orb stop dev
+orb start dev
+orb -m dev systemctl is-active nginx</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">active</pre></div>
+    <p><code>orb stop</code> 等于把这台机器的电源拔了，<code>orb start</code> 等于重新开机。<b>只有真重启过还 active，才算「开机自启」验证成功。</b>很多「设置了但没生效」的情况，只有真重启才暴露。</p>
+  </details>
 
-<h3>第 6 题 · 只允许你的 IP ssh，其他人连 22 都摸不到</h3>
-<details><summary>答案</summary>
-<div class="codebox"><button class="copy">复制</button><pre># ① 先查自己的出口 IP（在本地 Mac 上）
-curl -s https://api.ipify.org
+  <details>
+    <summary>第 6 题 · 弄清「为什么这里不需要密码」，并亲手关一次密码登录</summary>
+    <p>这题在 A 路线里分两半：先读懂默认值，再自己动手改一遍。</p>
+    <div class="codebox"><button class="copy">复制</button><pre># ① 默认值：OrbStack 的 SSH 只认密钥
+grep -A 5 -i 'host orb' ~/.ssh/config
+ls -l ~/.orbstack/ssh/id_ed25519
+ls -l ~/.ssh/id_ed25519 2&gt;/dev/null || echo "你还没有自己的密钥"</pre></div>
+    <p>看到 <code>IdentityFile ~/.orbstack/ssh/id_ed25519</code> 就明白了：连接时 ssh 直接拿这把钥匙，服务器也只接受钥匙。<b>密码这条路从一开始就不存在，所以「暴力破解密码」这条路也不存在。</b></p>
+    <div class="codebox"><button class="copy">复制</button><pre># ② 自己装一个 sshd，按真实服务器的规矩配一遍
+sudo apt install -y openssh-server
+sudo cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak
 
-# ② 云控制台 → 安全组 → 把 22 的源地址从 0.0.0.0/0 改成本地 IP/32
-# ③ 验证：换手机热点（不同出口 IP）ssh 一下，应该连不上</pre></div>
-<p><b><code class="inline">/32</code> 表示「只有这一个 IP」。</b>安全组的规则是「允许」，所以要显式写来源。<b>验证一定要换一个网络试</b>——从同一个网络试，无论规则对不对都能连上，等于没验证。<br><b>副作用要知道：你的家庭宽带 IP 会变</b>，某天突然连不上，先想到这一条。</p>
-</details>
+# 先故意打开密码登录，看一眼「开着的状态」长什么样
+sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+sudo sshd -t
+sudo systemctl restart ssh
+sudo sshd -T | grep -E 'passwordauthentication|pubkeyauthentication'</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">passwordauthentication yes
+pubkeyauthentication yes</pre></div>
+    <p>然后再关掉，并确认真的关掉了：</p>
+    <div class="codebox"><button class="copy">复制</button><pre>sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo sshd -t
+sudo systemctl restart ssh
+sudo sshd -T | grep passwordauthentication</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">passwordauthentication no</pre></div>
+    <div class="note">
+      <b>为什么用 <code>sshd -T</code> 而不是 <code>cat</code> 配置文件：</b><code>sshd -T</code> 打印的是<b>真正生效的配置</b>，它把 include、默认值、注释规则全都算完了。配置文件里写着 <code>no</code>，不代表生效值是 <code>no</code>——中间可能被 <code>Match</code> 块或 <code>Include</code> 覆盖。<b>「文件里怎么写」和「程序实际怎么跑」是两件事，这是运维里最常见的一类误判。</b>
+    </div>
+    <p>最后补一句真实服务器的做法：<code>Port</code> 改成 2222 能减少扫描噪音，改完<b>必须同步改安全组</b>，否则新端口不通——这条 A 路线用不上（统一走 32222），但换 B 的时候会想起来。</p>
+  </details>
 
-<h3>第 7 题 · 加一个 404 页面</h3>
-<details><summary>答案</summary>
-<div class="codebox"><button class="copy">复制</button><pre>sudo vim /etc/nginx/sites-available/mysite
+  <details>
+    <summary>第 7 题 · 加一个 404 页面</summary>
+    <div class="codebox"><button class="copy">复制</button><pre>sudo vim /etc/nginx/sites-available/mysite
 # 在 server 块里加：
 #   error_page 404 /404.html;
 #   location = /404.html { internal; }
@@ -515,46 +680,71 @@ sudo tee /var/www/mysite/404.html &gt;/dev/null &lt;&lt;'EOF'
 EOF
 sudo chown www-data:www-data /var/www/mysite/404.html
 sudo nginx -t &amp;&amp; sudo systemctl reload nginx
-curl -I http://127.0.0.1/nope</pre></div>
-<div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 404 Not Found
+curl -I -H "Host: mysite.local" http://127.0.0.1/nope</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 404 Not Found
 Server: nginx/1.24.0 (Ubuntu)
-Content-Type: text/html</pre></div>
-<p><b><code class="inline">location = /404.html { internal; }</code> 里的 <code class="inline">=</code> 是精确匹配，<code class="inline">internal</code> 表示「只能被 nginx 内部跳转，外部不能直接访问这个地址」。</b>不加 <code class="inline">internal</code> 也能用，但别人可以手动打开 <code class="inline">/404.html</code>，看着很怪。</p>
-</details>
+Content-Type: text/html
 
-<h3>第 8 题 · 用一条命令把「部署 + 自检」连起来</h3>
-<details><summary>答案</summary>
-<div class="codebox"><button class="copy">复制</button><pre>cat &gt; ~/deploy.sh &lt;&lt;'EOF'
+（用浏览器打开时，看到的是「这个页面不存在」而不是 nginx 默认页）</pre></div>
+    <p><code>location = /404.html { internal; }</code> 里的 <code>=</code> 是精确匹配，<code>internal</code> 表示「只能被 nginx 内部跳转，外部不能直接访问这个地址」。不加 <code>internal</code> 也能用，但别人可以手动打开 <code>/404.html</code>，看着很怪。</p>
+    <p>注意 <code>curl</code> 那行加了 <code>-H "Host: mysite.local"</code>——因为 404 页面配在 <code>mysite</code> 这个 server 块里，不带 Host 会落到 default 站点，看到的还是默认 404。</p>
+  </details>
+
+  <details>
+    <summary>第 8 题 · 用一条命令把「部署 + 自检」连起来</summary>
+    <div class="codebox"><button class="copy">复制</button><pre>cat &gt; ~/deploy.sh &lt;&lt;'EOF'
 #!/bin/bash
 set -euo pipefail
-HOST="${1:?用法: deploy.sh 服务器别名}"
+HOST="${1:-dev@orb}"
 SITE="${2:-$HOME/site}"
 
 echo "== 同步文件 =="
 rsync -avz --delete "$SITE/" "$HOST":~/site/
 
 echo "== 上线 =="
-ssh "$HOST" "sudo cp -r ~/site/. /var/www/html/ && \
-             sudo chown -R www-data:www-data /var/www/html && \
-             sudo nginx -t && sudo systemctl reload nginx"
+ssh "$HOST" "sudo cp -r ~/site/. /var/www/html/ &amp;&amp; \
+             sudo chown -R www-data:www-data /var/www/html &amp;&amp; \
+             sudo nginx -t &amp;&amp; sudo systemctl reload nginx"
 
 echo "== 自检 =="
 ssh "$HOST" "bash ~/deploy-check.sh"
 EOF
 chmod 755 ~/deploy.sh
-~/deploy.sh myserver</pre></div>
-<p><b>这个脚本就三行有效内容，但它把「传文件、搬位置、改属主、查语法、重载、自检」六件事固定成了一条命令。</b>以后每次改页面只要 <code class="inline">./deploy.sh myserver</code>——<b>手动步骤越少，漏步骤的可能越小。</b><br><b>注意它用 <code class="inline">set -euo pipefail</code></b>：任何一步失败就停，<b>不会出现「文件没传上去但 nginx 已经 reload 了」这种半吊子状态。</b></p>
-</details>
-<div class="ok"><b>八题里 2、4、5 是排错的基本功。</b>真上线之后你会遇到的全部问题，几乎都能用「看错误码 → 看 error.log → 看服务状态」这三步定位。<b>今天练的是流程，不是配置记忆。</b></div>
+
+# 今天跑这个
+~/deploy.sh dev@orb</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">== 同步文件 ==
+sending incremental file list
+index.html
+
+sent 1,024 bytes  received 45 bytes  713.00 bytes/sec
+total size is 612  speedup is 0.57
+
+== 上线 ==
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+
+== 自检 ==
+检查目标：本机 nginx
+  OK    nginx 服务在跑
+  OK    ...
+全部通过</pre></div>
+    <p>这个脚本就三行有效内容，但它把「传文件、搬位置、改属主、查语法、重载、自检」六件事固定成了一条命令。<b>以后每次改页面只要 <code>~/deploy.sh</code></b>——手动步骤越少，漏步骤的可能越小。</p>
+    <p>注意它用 <code>set -euo pipefail</code>：任何一步失败就停，不会出现「文件没传上去但 nginx 已经 reload 了」这种半吊子状态。也注意 <code>HOST</code> 的默认值写成了 <code>dev@orb</code>——<b>换成云服务器时，这个脚本一个字都不用改</b>，只要 <code>~/deploy.sh loogn@你的IP</code>。这就是「A 和 B 技术部分一致」最直接的证据。</p>
+  </details>
+
+  <div class="warn">
+    八题里 <b>2、4、5</b> 是排错的基本功。真上线之后你会遇到的全部问题，几乎都能用「看错误码 → 看 error.log → 看服务状态」这三步定位。<b>今天练的是流程，不是配置记忆。</b>
+  </div>
 </section>
 
 <section>
-  <h2><span class="n">9</span>笔记与必做三件事</h2>
-<div class="codebox"><button class="copy">复制</button><pre># D027 部署笔记
+  <h2><span class="n">✎</span>笔记与必做三件事</h2>
+  <div class="codebox"><button class="copy">复制</button><pre># D027 部署笔记
 
 ## 一、我的路线
-选了：（容器 / 云服务器）
-访问地址：
+选了：A（OrbStack 容器 → Linux 虚拟机 dev）
+访问地址：http://localhost（本地域名 dev.orb.local）
+第一段的三个限制：没有 systemd / 没有 sshd / 进程一退容器就停
 踩到的第一个问题：
 
 ## 二、nginx 五个关键位置
@@ -565,36 +755,44 @@ chmod 755 ~/deploy.sh
 - 属主：www-data:www-data，权限 755
 
 ## 三、排错顺序（背下来）
-ping → nc -vz IP 80 → systemctl status nginx
+orb list → nc -vz localhost 80 → systemctl status nginx
 → tail error.log → ls -l /var/www/html
-先在本机 curl -I http://127.0.0.1，能拿到 200 就说明问题在外面
+先在机器里 curl -I http://127.0.0.1，能拿到 200 就说明问题在外面
 
 ## 四、错误码对照
 403 → 权限没 r / 首页文件不在
 404 → root 路径对不上
-超时 → 安全组没开端口
-Connection refused → 服务没跑
+超时 → 机器没起来 / 服务没监听
+Connection refused → nginx 没跑
 
-## 五、今天犯的错
+## 五、容器和虚拟机到底差在哪
+1.
+2.
+
+## 六、今天犯的错
 1.
 
-## 六、还没弄明白的
+## 七、还没弄明白的
 1.</pre></div>
-<ol class="task">
-<li><b>走通至少一条路线</b>，让页面能被另一个设备打开（手机连同一 Wi-Fi 也算）。<b>截图存进 <code class="inline">day27/</code></b>，这是今天唯一的硬证据。</li>
-<li><b>把 <code class="inline">deploy-check.sh</code> 跑通</b>，八项全绿。有一项红了就顺着第 5 节查——<b>检查项红了不是脚本写错，是真有问题。</b></li>
-<li><b>写下你的访问地址和「我是怎么把它弄上线的」三条步骤</b>，放进笔记。<b>下周如果你要重做一次，这三条能让你十分钟完成，而不是重新摸索一遍。</b></li>
-</ol>
-<div class="warn"><b>今天不碰：</b>后端程序部署（D033 之后才做）、数据库（D029）、Docker 的深入用法（今天只把它当一次性工具）、域名备案。<b>目标锁定在「静态页面能访问」，多一样都不要加。</b></div>
-<div class="ok"><b>四小时后你应该能：</b>把一堆静态文件变成一个网址；看到 403/404/超时知道往哪查；用一条命令完成部署加自检。<b>从今天起，「我做了个东西」可以附带一个链接——这比任何说明都直接。</b></div>
+  <ul class="task">
+    <li><b>让页面在另一台设备上打开。</b>在 Mac 上跑 <code>ipconfig getifaddr en0</code> 拿局域网 IP，手机连同一个 Wi-Fi，浏览器打开 <code>http://那个IP</code>（80 端口，不带 :8080）。打得开就截图存进 <code>day27/</code>——这是今天唯一的硬证据。<br>打不开先查两处：OrbStack 设置里 <b>Expose ports to LAN</b> 是不是开着；手机是不是真的在同一个 Wi-Fi（有些路由器开了「访客网络隔离」，设备之间互相看不见）。</li>
+    <li><b>把 deploy-check.sh 跑通，八项全绿。</b>有一项红了就顺着第 7 节查——检查项红了不是脚本写错，是真有问题。</li>
+    <li><b>写下「我是怎么把它弄上线的」三条步骤。</b>下周如果你要重做一次，这三条能让你十分钟完成，而不是重新摸索一遍。</li>
+  </ul>
+  <div class="note">
+    <b>今天不碰：</b>后端程序部署（D033 之后才做）、数据库（D029）、Docker 的深入用法（今天只把它当对照组）、域名与备案、真公网 IP。<b>目标锁定在「静态页面能被另一台设备打开」，多一样都不要加。</b>
+  </div>
+  <div class="ok">
+    <b>四小时后你应该能：</b>把一堆静态文件变成一个网址；说清楚容器和虚拟机差在哪、为什么一个要端口映射一个不要；看到 403/404/超时知道往哪查；用一条命令完成部署加自检。<br>
+    从今天起，「我做了个东西」可以附带一个链接——这比任何说明都直接。
+  </div>
 </section>
 
 <footer>
-  <p>📌 D027 的产出是 <b>一个能被其他设备打开的页面 + <code>deploy-check.sh</code> + 部署笔记</b>。</p>
-  <p>明天 D028：<b>第 4 周复盘</b>——Linux 与 Git 两份速查表，把这四天真正用得上的东西收成一页。</p>
+  📌 D027 的产出是 一个能被其他设备打开的页面 + deploy-check.sh + 部署笔记<br>
+  明天 D028：第 4 周复盘——Linux 与 Git 两份速查表，把这四天真正用得上的东西收成一页
 </footer>
 
-</div>
 <script>
 document.querySelectorAll('.copy').forEach(btn=>{
   btn.addEventListener('click',()=>{
@@ -607,5 +805,5 @@ document.querySelectorAll('.copy').forEach(btn=>{
   });
 });
 </script>
-</body>
+</div></body>
 </html>
