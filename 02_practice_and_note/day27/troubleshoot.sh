@@ -8,12 +8,24 @@ onecho() { orb -m "$M" bash -c "$1" 2>/dev/null; }
 say() { printf '%s %-12s %-5s %s\n' "$1" "$2" "$3" "$4"; }
 stop() { echo "  下一步："; for c in "$@"; do echo "     $c"; done; exit 1; }
 
+# 日志是累积的：一条历史 error 会让「tail 里有没有 error」永远为真。
+# 所以只统计「发一次正常请求之后新增的行」。
+no_new_error() {
+  local b a
+  b=$(onecho "sudo wc -l /var/log/nginx/error.log" | awk '{print $1}')
+  curl -m 3 -s -o /dev/null -H "Host: mysite.local" http://localhost/
+  a=$(onecho "sudo wc -l /var/log/nginx/error.log" | awk '{print $1}')
+  [ -n "$b" ] && [ -n "$a" ] || return 1
+  [ "$a" -gt "$b" ] || return 0
+  ! onecho "sudo tail -n +$((b + 1)) /var/log/nginx/error.log" | grep -qF '[error]'
+}
+
 echo "五层排查：$M"
 echo
 
-if ondev true; then 
+if ondev true; then
   say ① 机器状态 OK "能执行命令"
-else 
+else
   say ① 机器状态 FAIL "机器没起来"
   stop "orb list" "orb start $M"
 fi
@@ -29,18 +41,8 @@ if nc -z -w 2 localhost 80 2>/dev/null; then
   say ③ 端口连通 OK "localhost:80 可连"
 else
   say ③ 端口连通 FAIL "80 没通"
-  stop "orb -m $M ss -lnt | grep ':80'" "没监听 -> orb -m $M sudo nginx -T | grep listen" "有监听 -> Orbstack 端口转发没开"
+  stop "orb -m $M ss -lnt | grep ':80'" "没监听 -> orb -m $M sudo nginx -T | grep listen" "有监听 -> OrbStack 端口转发没开"
 fi
-
-no_new_error() {
-  local b a
-  b=$(onecho "sudo wc -l /var/log/nginx/error.log" | awk '{print $1}')
-  curl -m 3 -s -o /dev/null -H "Host: mysite.local" http://localhost/
-  a=$(onecho "sudo wc -l /var/log/nginx/error.log" | awk '{print $1}')
-  [ -n "$b" ] && [ -n "$a" ] || return 0
-  [ "$a" -gt "$b" ] || return 0
-  ! onecho "sudo tail -n +$((b + 1)) /var/log/nginx/error.log" | grep -q '$$error$$'
-}
 
 if no_new_error; then
   say ④ 错误日志 OK "本次请求无新 error"

@@ -2,7 +2,8 @@
 set -euo pipefail
 HOST="${1:-dev@orb}"
 SITE="${2:-$HOME/site}"
-SCRIPT="$HOME/python-learn/day27/deploy-check.sh"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT="$HERE/deploy-check.sh"
 
 echo "== 同步文件 =="
 rsync -avz --delete "$SITE/" "$HOST":~/site/
