@@ -33,7 +33,7 @@ echo "检查目标：本机 nginx"
 check "nginx 服务在跑"                    systemctl is-active --quiet nginx
 check "配置语法正确"                      sudo nginx -t
 check "80 在监听 IPv4"                    bash -c "ss -lnt | grep -q ':80 '"
-check "80 在监听 IPv6"                    bash -c "ss -lnt | grep -q '$$::$$:80'"
+check "80 在监听 IPv6"                    bash -c "ss -lnt | grep -qF '[::]:80'"
 check "站点根目录存在"                    test -d /var/www/html
 check "首页文件存在"                      test -f /var/www/html/index.html
 check "首页可被 www-data 读"              sudo -u www-data test -r /var/www/html/index.html

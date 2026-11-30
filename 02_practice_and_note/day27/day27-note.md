@@ -1,10 +1,10 @@
 # D027 部署笔记
 
 ## 一、我的路线
-选了：A（OrbStack 容器 → Linux 虚拟机 dev）
-访问地址：http://localhost（本地域名 dev.orb.local）
-第一段的三个限制：没有 systemd / 没有 sshd / 进程一退容器就停
-踩到的第一个问题：heredoc 被终端粘成一行。`mkdir -p ~/site` 和 `cat > ~/site/index.html <<'XEOF'` 挤在同一行后，`>` 先把文件截成 0 字节，`cat` 变成一个多余的目录名，整段 HTML 成了 `mkdir` 的标准输入被丢掉。更坑的是 nginx 照样返回 200——**空文件也是文件，HTTP 200 不代表有内容**，`wc -c` 才算数。
+- 选了：A（OrbStack 容器 → Linux 虚拟机 dev）
+- 访问地址：http://localhost（本地域名 dev.orb.local）
+- 第一段的三个限制：没有 systemd / 没有 sshd / 进程一退容器就停
+- 踩到的第一个问题：heredoc 被终端粘成一行。`mkdir -p ~/site` 和 `cat > ~/site/index.html <<'XEOF'` 挤在同一行后，`>` 先把文件截成 0 字节，`cat` 变成一个多余的目录名，整段 HTML 成了 `mkdir` 的标准输入被丢掉。更坑的是 nginx 照样返回 200——**空文件也是文件，HTTP 200 不代表有内容**，`wc -c` 才算数。
 
 ## 二、nginx 五个关键位置
 - 配置：/etc/nginx/sites-available/ + sites-enabled/ 软链接
@@ -14,16 +14,16 @@
 - 属主：www-data:www-data，权限 755
 
 ## 三、排错顺序（背下来）
-orb list → systemctl status nginx → nc -vz localhost 80
-→ tail error.log → ls -l /var/www/html
-先在机器里 curl -I http://127.0.0.1，能拿到 200 就说明问题在外面
-注意「服务」在「端口」前面：端口不通最常见的原因就是服务没起来
+- orb list → systemctl status nginx → nc -vz localhost 80 → tail error.log → ls -l /var/www/html
+- 先在机器里 curl -I http://127.0.0.1，能拿到 200 就说明问题在外面
+- 注意「服务」在「端口」前面：端口不通最常见的原因就是服务没起来
+- 或者执行脚本 `bash trouble.sh`
 
 ## 四、错误码对照
-403 → 权限没 r / index 的候选名一个都不在
-404 → root 路径对不上
-超时 → 机器没起来 / 服务没监听
-Connection refused → nginx 没跑
+- 403 → 权限没 r / index 的候选名一个都不在
+- 404 → root 路径对不上
+- 超时 → 机器没起来 / 服务没监听
+- Connection refused → nginx 没跑
 
 ## 五、容器和虚拟机到底差在哪
 1. PID 1 不一样。容器里 PID 1 就是 nginx 本身，没有 systemd，`systemctl` 这个命令根本不存在；虚拟机里有 systemd，`systemctl status nginx` 能用。
