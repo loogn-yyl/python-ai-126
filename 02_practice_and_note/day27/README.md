@@ -1,4 +1,4 @@
-# 1. troubeshoot.sh 在 Mac 终端运行
+# 1. troubleshoot.sh 在 Mac 终端运行
 - 在 Mac 终端运行 `bash ~/python-learn/day27/troubleshoot.sh`  
   要判断成败 `bash ~/python-learn/day27/troubleshoot.sh > log 2>&1; echo $?`
 - 用于检查「网页打不开」，「网页打不开」有五个完全不同的断点，从外往内一层层查，不要跳。跳过任何一层，你都会在错误的地方浪费半小时。   

@@ -47,6 +47,14 @@
         font-size:11.5px;cursor:pointer;font-family:inherit}
   .copy:hover{background:rgba(255,255,255,.28);color:#fff}
 
+  .codebox.run{margin-top:22px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-10px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.mix::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+
   table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
   th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
   th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
@@ -121,6 +129,14 @@
     <div class="tl"><b>3:20 – 4:00</b><span>自检脚本 + 笔记</span></div>
   </div>
   <div class="note">
+    <b>先记住这件事：今天你要在两个终端之间来回切，同一条命令放错地方就全错。</b>本页每个代码块上方都贴了标签，颜色决定在哪敲：<br>
+    <b style="color:#075985">蓝色 · Mac 终端 · %</b>——<code>orb …</code>、<code>docker …</code>、<code>ssh dev@orb …</code>、<code>scp</code>、<code>rsync</code> 全在这一侧；<br>
+    <b style="color:#166534">绿色 · dev 虚拟机 · $</b>——先 <code>ssh dev@orb</code> 进去，<code>sudo apt</code>、<code>systemctl</code>、<code>nginx -t</code>、<code>/var/www/…</code> 全在这一侧；<br>
+    <b style="color:#92400e">黄色 · 两种混在一个块里</b>，按块内 ①②③ 的编号分着跑；<b style="color:#64748b">灰色 · 示意或模板</b>，今天不用在终端跑。<br>
+    <b>最快的判别法是看提示符</b>：<code>%</code> 是 Mac 的 zsh，<code>$</code> 是 dev 的 bash。反过来也能用——<b>如果一条 <code>sudo apt</code> 报了 <code>command not found</code>，先看提示符，八成是还在 Mac 上</b>。<br>
+    绿色那些块<b>也可以不进去</b>，在 Mac 上写成 <code>orb -m dev &lt;同一条命令&gt;</code> 效果一样（前面几节就是这么示范的）。但今天这一节的重点是练 <code>ssh</code>，能进去就进去。
+  </div>
+  <div class="note">
     <b>为什么第二段才叫「服务器」。</b>容器只是「一个被隔离起来的进程」，它没有开机过程、没有服务管理器、没有登录入口。虚拟机是一台完整的机器：有 init 系统管服务、有 sshd 让你远程登录、有 apt 装软件、能重启。<br>
     你今天真正要学的是「运维一台机器」，不是「跑一个容器」——所以第一段是热身，第二段才是正题。
   </div>
@@ -131,7 +147,7 @@
 <section>
   <h2><span class="n">1</span>第一段：Docker 容器，20 分钟把链路看通</h2>
   <p>OrbStack 能跑 Docker。下面这条命令起一个 nginx 容器，把容器里的 80 端口映射到你 Mac 的 8080，再把本地目录挂进去当网站根目录。</p>
-  <div class="codebox"><button class="copy">复制</button><pre>mkdir -p ~/site
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>mkdir -p ~/site
 printf '&lt;!DOCTYPE html&gt;\n&lt;html lang="zh-CN"&gt;\n&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;title&gt;我的第一台服务器&lt;/title&gt;&lt;/head&gt;\n&lt;body&gt;\n  &lt;h1&gt;上线成功&lt;/h1&gt;\n  &lt;p&gt;这个页面由 nginx 提供，文件放在 Mac 上。&lt;/p&gt;\n&lt;/body&gt;\n&lt;/html&gt;\n' &gt; ~/site/index.html
 wc -c ~/site/index.html
 
@@ -159,7 +175,7 @@ Accept-Ranges: bytes</pre></div>
   <p>文件在磁盘上 → 通过挂载进了容器 → nginx 读到它 → 端口映射出来 → 浏览器可达。换成云服务器，这条链只差「最后一跳是公网」。<b>换成虚拟机，这条链会少一环（不需要端口映射）</b>，你马上就能看到。</p>
 
   <h3>亲手确认三个限制，然后把它删掉</h3>
-  <div class="codebox"><button class="copy">复制</button><pre># ① 没有 systemd
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre># ① 没有 systemd
 docker exec web systemctl status nginx
 
 # ② 没有 sshd
@@ -183,18 +199,20 @@ PID   USER     TIME  COMMAND
     ③ <b>进程一退容器就停</b>：PID 1 是 <code>nginx: master process</code> 而不是 init，nginx 挂了容器就结束，用 <code>docker logs web</code> 看原因。worker 那个 PID 数字每次都不一样，要看的是「<b>PID 1 是不是 nginx</b>」。<br>
     还有一条不算限制但很坑：<b>你在 Mac 上访问的是 8080，容器里是 80</b>——这个映射关系一旦忘了，看到「容器里 curl 通了、浏览器打不开」就会怀疑人生。
   </div>
-  <div class="codebox"><button class="copy">复制</button><pre>docker rm -f web</pre></div>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>docker rm -f web</pre></div>
   <p><b>删掉它。</b>第一段的价值就是让你在 20 分钟里看见「一条命令就能起一个网站」，以及它为什么不够用。接下来做的那台机器，才是今天要练的东西。</p>
 </section>
 
 <section>
   <h2><span class="n">2</span>第二段：起一台真的 Linux</h2>
   <p>OrbStack 除了跑容器，还能跑<b>完整的 Linux 虚拟机</b>——官方叫 Linux machine，底层是 Apple 的虚拟化框架，接近原生速度，空闲时几乎不占资源。一条命令建一台：</p>
-  <div class="codebox"><button class="copy">复制</button><pre>orb create ubuntu dev
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>orb create ubuntu dev
 orb list</pre></div>
-  <div class="codebox"><button class="copy">复制</button><pre class="out">NAME   STATE    DISTRO    VERSION
-dev    running  ubuntu    24.04</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">NAME  STATE    DISTRO  VERSION   ARCH   SIZE      IP
+----  -----    ------  -------   ----   ----      --
+dev   running  ubuntu  resolute  arm64  621.9 MB  192.168.139.56</pre></div>
   <p>不到一分钟就建好，镜像都是预置的，不用下载几个 G。<code>orb list</code> 后面再查它就够了。名字用 <code>dev</code>，因为你以后可能建第二台（<code>orb create debian test</code>），名字好懂比什么都重要。</p>
+  <p>两列容易看错：<b><code>VERSION</code> 显示的是代号，不是版本号</b>——<code>resolute</code> 就是 Ubuntu 26.04 LTS（<code>orb create ubuntu</code> 永远给你当前最新的 LTS，所以过一两年这里会变成别的代号，属正常）；<b><code>IP</code> 是这台机器在 OrbStack 内网里的地址</b>，Mac 之外到不了，手机访问走的是 Mac 的局域网 IP（第 7 节会验证）。</p>
 
   <div class="note">
     <b>这台机器和你 Mac 的关系，比你想的近得多。</b>OrbStack 把 Mac 的家目录直接挂进了虚拟机：在 Linux 里访问 <code>/Users/loogn/site</code> 就是 Mac 上的 <code>~/site</code>，加不加 <code>/mnt/mac</code> 前缀都行（<code>/mnt/mac/Users/loogn/site</code> 是同一个地方）。反过来，虚拟机里的文件在 Mac 上能看到，位置是 <code>~/OrbStack</code>。<br>
@@ -208,25 +226,59 @@ dev    running  ubuntu    24.04</pre></div>
     <tr><td><code>orb -m dev sudo apt update</code></td><td>不进去，直接在里面跑一条命令</td><td>一次性的操作，不用开交互</td></tr>
     <tr><td><code>ssh dev@orb</code></td><td>走真正的 SSH 协议登进去</td><td>练 ssh、跑 scp/rsync、以后接 VS Code 远程</td></tr>
   </table>
-  <div class="codebox"><button class="copy">复制</button><pre>orb -m dev uname -a
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>orb -m dev uname -a
 orb -m dev head -n 3 /etc/os-release</pre></div>
-  <div class="codebox"><button class="copy">复制</button><pre class="out">Linux dev 6.x.x-orbstack ... aarch64 GNU/Linux
-PRETTY_NAME="Ubuntu 24.04.x LTS"
+  <div class="codebox"><button class="copy">复制</button><pre class="out">Linux dev 7.x.x-orbstack-... aarch64 GNU/Linux
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
 NAME="Ubuntu"
-VERSION_ID="24.04"</pre></div>
+VERSION_ID="26.04"</pre></div>
+  <p>内核版本那串数字会随 OrbStack 升级变，要认的是两个后缀：<code>aarch64</code>（Apple Silicon，不是 x86）和 <code>-orbstack</code>（它自己编的定制内核）。<b>三个版本号别搞混</b>：<code>resolute</code> 是发行版代号、<code>26.04</code> 是版本号、<code>7.x.x-orbstack</code> 是内核版本，三个层次互不相干。</p>
 
   <h3>一个反直觉的地方：<code>ssh dev@orb</code> 里的 <code>dev</code> 是机器名</h3>
   <p>正常写法是 <code>ssh 用户@主机</code>，这里的主机永远叫 <code>orb</code>，<code>@</code> 前面那个位置放的是<b>机器名</b>，不是用户名。要同时指定用户名和机器名，得写三个部分：</p>
-  <div class="codebox"><button class="copy">复制</button><pre>ssh dev@orb              # 登进 dev 机器，用户是你的 macOS 用户名
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>ssh dev@orb              # 登进 dev 机器，用户是你的 macOS 用户名
 ssh loogn@dev@orb        # 登进 dev 机器，用户指定为 loogn
 ssh orb                  # 登进「默认机器」</pre></div>
-  <p>为什么会这样：OrbStack 装了一个<b>统一的 SSH 服务端</b>，用端口 32222 接所有机器的连接，靠名字把连接转发到对应机器。它启动时会自动往你的 <code>~/.ssh/config</code> 里写一个 <code>Host orb</code>，所以你不用填 IP、不用填端口、不用管密钥。</p>
-  <div class="codebox"><button class="copy">复制</button><pre>grep -A 5 -i 'host orb' ~/.ssh/config</pre></div>
+  <p>为什么会这样：OrbStack 装了一个<b>统一的 SSH 服务端</b>，用端口 32222 接所有机器的连接，靠名字把连接转发到对应机器。它<b>没有把条目写进 <code>~/.ssh/config</code> 本体</b>，而是在文件最上面加了一行 <code>Include</code>，真正的内容在那个被包含的文件里：</p>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>cat ~/.ssh/config</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out"># Added by OrbStack: 'orb' SSH host for Linux machines
+# This only works if it's at the top of ssh_config (before any Host blocks).
+# This won't be added again if you remove it.
+Include ~/.orbstack/ssh/config
+Host github.com
+HostName ssh.github.com
+Port 443
+User git</pre></div>
+  <p><b>这就是 <code>grep 'host orb' ~/.ssh/config</code> 搜不到的原因</b>——顶层只有一行 include，名字在另一个文件里（<code>cat ~/.orbstack/ssh/config</code> 能看到真身）。<code>Include</code> 的作用是「配置可以拆开放」，而 OpenSSH 的规则是<b>按顺序展开、同一个选项先命中者生效</b>，所以它必须待在最上面，否则会被后面某个 <code>Host *</code> 盖掉——注释里那句 <code>This only works if it's at the top</code> 说的就是这个。</p>
+  <p><b>但别用 <code>grep</code> 判断它在不在。</b><code>grep 'host orb' ~/.ssh/config</code> 查的是「文件里怎么写」——对方写的是 <code>Host orb</code>、<code>Host   orb</code> 还是放进一个 <code>Include</code> 的文件里，一点差别就搜不到。查「实际生效」用 <code>ssh -G</code>，它把 include、默认值、匹配块全算完再打印：</p>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>ssh -G orb | grep -E '^(hostname|port|user|identityfile)[[:space:]]'</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">hostname 127.0.0.1
+port 32222
+user default
+identityfile ~/.orbstack/ssh/id_ed25519</pre></div>
+  <p>注意正则结尾那个 <code>[[:space:]]</code>：<b><code>^user</code> 是前缀匹配，会把 <code>userknownhostsfile</code> 一起捞进来</b>，所以不加它你会多看到一行 <code>userknownhostsfile /Users/loogn/.orbstack/ssh/known_hosts</code>。这也是「判据不够精确」的一种——不影响结论，但会让输出比你以为的多一行。另外 <code>HostName</code> 是 <code>127.0.0.1</code> 而不是 <code>localhost</code>，两者等价，前者少一次名字解析。</p>
+  <p>把那个文件整个打出来（<code>cat ~/.orbstack/ssh/config</code>），除了上面四行还有四行要注意：</p>
   <div class="codebox"><button class="copy">复制</button><pre class="out">Host orb
-    HostName localhost
-    Port 32222
-    User default
-    IdentityFile ~/.orbstack/ssh/id_ed25519</pre></div>
+Hostname 127.0.0.1
+Port 32222
+User default
+IdentityFile ~/.orbstack/ssh/id_ed25519
+IdentitiesOnly yes
+UserKnownHostsFile ~/.orbstack/ssh/known_hosts
+ProxyCommand '/Applications/OrbStack.app/Contents/Frameworks/OrbStack Helper.app/Contents/MacOS/OrbStack Helper' ssh-proxy-fdpass 501 /Users/loogn</pre></div>
+  <div class="note">
+    ① <code>IdentitiesOnly yes</code>：<b>只用这一把钥匙</b>，不拿 ssh-agent 里的其他钥匙挨个试。真服务器上也该这么写，钥匙一多会撞 <code>Too many authentication failures</code>；<br>
+    ② <code>UserKnownHostsFile ~/.orbstack/ssh/known_hosts</code>：<b>首次连接的指纹不写进 <code>~/.ssh/known_hosts</code></b>，所以你在这个文件里找不到这台机器——它记在 OrbStack 自己那份里；<br>
+    ③ <b><code>ProxyCommand</code> 是最容易漏看的一行</b>：连接其实由 OrbStack 的辅助进程转发（末尾的 <code>501</code> 就是你的 uid，跟 <code>id</code> 里的 <code>uid=501</code> 对得上），<code>HostName 127.0.0.1</code> 和 <code>Port 32222</code> 只是名义值。<b>这也解释了为什么「SSH 服务端只允许 localhost 连接」还能用——它压根不是普通 TCP。</b><br>
+    ④ 文件头两句 <code>AUTO-GENERATED BY ORBSTACK. DO NOT EDIT.</code> / <code>To make changes, add or override hosts at the top of ~/.ssh/config</code>：<b>改这个文件会被覆盖</b>，要覆盖就在主 config 的最上面写。
+  </div>
+  <p>这四行就是「<b>不填 IP、不填端口、不用管密钥</b>」的全部秘密。<b>如果 <code>ssh -G</code> 也打不出这几行</b>，说明这台 Mac 上确实没有那条配置（<code>grep 'host orb' ~/.ssh/config</code> 无输出就是这种情况），手动补上即可——写的内容和 D023 里给真实服务器写 <code>Host</code> 块一模一样：</p>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>mkdir -p ~/.ssh
+printf 'Host orb\n  HostName localhost\n  Port 32222\n  User default\n  IdentityFile ~/.orbstack/ssh/id_ed25519\n' &gt;&gt; ~/.ssh/config
+ssh -G orb | grep -E '^(hostname|port)'</pre></div>
+  <div class="note">
+    <b>「文件里怎么写」和「程序实际怎么跑」是两件事</b>——<code>grep</code> 看前者，<code>ssh -G</code> 看后者。第 5 节改 sshd 配置时那个 <code>sshd -T</code> 是同一个道理，只是换了个程序。<b>运维里最常见的一类误判，就是查了文件没查生效值。</b>
+  </div>
   <div class="note">
     <b>这几行几乎就是 D023 手工做的事的自动化版本</b>：指定主机、指定端口、指定私钥。区别在于密钥是 OrbStack 自己生成的（<code>~/.orbstack/ssh/id_ed25519</code>），密码认证<b>默认就是关的</b>——你没法用密码登进去，只能靠这把钥匙。<br>
     想看它为什么关着、以及「关掉密码登录」在真实服务器上怎么做，第 10 节第 6 题会让你亲手验证一遍。
@@ -236,7 +288,7 @@ ssh orb                  # 登进「默认机器」</pre></div>
 <section>
   <h2><span class="n">3</span>首次登录：把底子打好</h2>
   <p>云服务器第一次登录要做四件事：改密码、建普通用户、给 sudo、装公钥。A 路线里这四件 OrbStack 已经替你做好了，但<b>你得知道它做了什么</b>，否则换成 B 路线你会两眼一抹黑。</p>
-  <div class="codebox"><button class="copy">复制</button><pre>orb -m dev whoami
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>orb -m dev whoami
 orb -m dev id
 orb -m dev sudo whoami</pre></div>
   <div class="codebox"><button class="copy">复制</button><pre class="out">loogn
@@ -257,7 +309,7 @@ root</pre></div>
 
   <h3>改 sshd 配置的三个保命动作</h3>
   <p>记住这套流程，它和云服务器上的操作完全一样。改配置把自己锁在门外，是新手最经典的一次事故——云服务器上出事只能去控制台开 VNC 救援，虚拟机里至少还能 <code>orb -m dev</code> 从后门进去。</p>
-  <div class="codebox"><button class="copy">复制</button><pre># ① 改之前先备份
+  <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre># ① 改之前先备份
 sudo cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak
 
 # ② 改完先查语法，没输出才是对的
@@ -265,6 +317,9 @@ sudo sshd -t
 
 # ③ reload 之后另开一个终端试登录，确认能进再关掉旧的
 sudo systemctl reload ssh</pre></div>
+  <div class="warn">
+    <b>这一块要在 dev 里跑；如果第一条就报 <code>cp: cannot stat '/etc/ssh/sshd_config'</code>，说明这台 dev 根本没装 sshd</b>——它连进来走的是 OrbStack 自己的服务端，不是机器里的 sshd。先补一句 <code>sudo apt install -y openssh-server</code> 再跑。第 10 节第 6 题会要求你自己装一个并按真实服务器的规矩配一遍，所以这一步迟早要做。
+  </div>
   <div class="note">
     <b>reload 和 restart 的区别，在服务器上很重要。</b><code>reload</code> 让服务重新读配置但不断已有连接；<code>restart</code> 是停掉再起，所有连接瞬断。改 nginx 配置、改 sshd 配置都用 <code>reload</code>；只有升级了软件版本才需要 <code>restart</code>。你要是对 sshd 用 <code>restart</code>，等于自己把脚下的地板抽掉。
   </div>
@@ -273,7 +328,7 @@ sudo systemctl reload ssh</pre></div>
 <section>
   <h2><span class="n">4</span>传文件：A 路线白送一条捷径，但今天还是要练 scp</h2>
   <p>D023 的组合 5 今天直接用上。传文件有两个层次：偶尔传一次用 <code>scp</code>，反复同步用 <code>rsync</code>。这两条命令在 A 和 B 里<b>一模一样</b>，因为都走 SSH。</p>
-  <div class="codebox"><button class="copy">复制</button><pre># 先在机器上建好目录
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre># 先在机器上建好目录
 ssh dev@orb "mkdir -p ~/site"
 
 # 传单个文件
@@ -284,23 +339,46 @@ scp -r ~/site/. dev@orb:~/site/
 
 # 反复同步用 rsync（只传改动过的）
 rsync -avz --delete ~/site/ dev@orb:~/site/</pre></div>
-  <div class="codebox"><button class="copy">复制</button><pre class="out">sending incremental file list
+  <div class="codebox"><button class="copy">复制</button><pre class="out">Transfer starting: 2 files
+deleting extra.txt
+./
 index.html
-
-sent 1,024 bytes  received 45 bytes  713.00 bytes/sec
-total size is 612  speedup is 0.57</pre></div>
+sent 365 bytes  received 54 bytes  380909 bytes/sec
+total size is 219  speedup is 0.52</pre></div>
+  <p>这份输出是 <b>openrsync</b> 的格式：<code>Transfer starting: 2 files</code> 位置上是 GNU 版的 <code>sending incremental file list</code>。看两行就够——<code>deleting extra.txt</code> 表示真的删了多余文件，<code>total size is 219</code> 就是 <code>index.html</code> 的字节数。<b>格式不同不代表行为不同，判据要看语义那几行，别记格式。</b></p>
   <p><code>rsync --delete</code> 会删掉目标目录里「源目录没有的文件」。这是它的价值（保证两边一致），也是它的风险（路径少写一个 /，可能删错地方）。<b>第一次用先不加 <code>--delete</code>，跑通了再加。</b></p>
   <p>源路径末尾的斜杠很关键：<code>~/site/</code> 是「site 里的内容」，<code>~/site</code> 是「site 这个目录本身」。写 <code>rsync -avz ~/site dev@orb:~/</code> 的后果和你想的不一样——它会在远端建一个 <code>~/site/</code> 目录再把内容放进去，看上去差不多，但加上 <code>--delete</code> 就从「同步内容」变成「用 site 覆盖整个家目录」，这个差别足够毁掉一台机器。</p>
+  <div class="warn">
+    <b><code>rsync</code> 最容易踩的一点：它要求两端都装着 rsync。</b><code>scp</code> 只靠远端的 <code>sftp-server</code>（OpenSSH 自带），所以有 ssh 就能用；<b><code>rsync</code> 是「本地跑一个 rsync、远端也跑一个 rsync，两个进程互相对话」</b>，远端没装就必定失败。而 Ubuntu 的最小镜像里恰好没有它，实测报错长这样：
+  </div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">-bash: line 1: rsync: command not found
+rsync(39206): error: unexpected end of file
+rsync(39206): error: io_read_nonblocking
+rsync(39206): error: io_read_buf
+rsync(39206): error: io_read_int
+rsync(39206): warning: child 39207 exited with status 127</pre></div>
+  <p>四层信息，逐层读：<b>第一行是远端说的</b>（<code>-bash</code> 这个前缀说明命令在机器里跑，也顺带告诉你远端默认 shell 是 bash 而不是 alpine 的 sh）；<b>后面四行是本地的连锁反应</b>——它以为对面会说话，对面直接挂了，于是「读到文件末尾」「非阻塞读失败」一连串报下去，<b>真正的病因只有第一行</b>；<b><code>status 127</code> 是「命令找不到」的标准退出码</b>，以后看到 127 就往这上面想。装一下就通：</p>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>orb -m dev sudo apt-get update
+orb -m dev sudo apt-get install -y rsync</pre></div>
+  <div class="note">
+    <b>再确认一下本地是哪种 rsync。</b>macOS 15 起 Apple 把自带的 <code>/usr/bin/rsync</code> 换成了 <b>openrsync</b>，参数支持和 GNU 版并不完全一致（<code>--delete</code> 这类要单独确认）。<code>rsync --version | head -n 3</code>：写着 openrsync 就是 Apple 那个；要完整功能就 <code>brew install rsync</code>，Homebrew 的版本会排在 <code>/usr/bin</code> 前面。
+  </div>
+  <p><b>而且「参数被接受」不等于「参数生效」。</b>想确认 <code>--delete</code> 真的在删东西，做一个三行的对照实验——先在远端造一个多余文件，同步一次，再看它还在不在：</p>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>ssh dev@orb "touch ~/site/extra.txt"
+rsync -avz --delete ~/site/ dev@orb:~/site/
+ssh dev@orb "ls ~/site"</pre></div>
+  <p><code>extra.txt</code> <b>消失</b>= <code>--delete</code> 生效；<b>还在</b>= 参数被收下但没执行（静默失效，比报错危险得多）。<b>实测结论：在 openrsync 上是生效的</b>，输出里会多一行 <code>deleting extra.txt</code>。<b>但这个方法留着</b>——这次生效不代表每个选项都生效，openrsync 有一批选项的支持晚于 GNU 版（<code>-E</code>、<code>--progress</code>、<code>--exclude</code> 这类），遇到就照这个套路验一遍。真要完整功能：<code>brew install rsync</code>。</p>
 
   <h3>捷径：A 路线独有的，不用钱</h3>
   <p>因为 Mac 的家目录已经挂在虚拟机里，你可以完全不传文件，直接在 Linux 里读 Mac 上的东西：</p>
-  <div class="codebox"><button class="copy">复制</button><pre>orb -m dev ls ~/site
-orb -m dev head -n 3 /Users/loogn/site/index.html
-
-# 直接搬进网站根目录，不需要先传
-orb -m dev sudo cp -r ~/site/. /var/www/html/</pre></div>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>orb -m dev ls ~/site
+orb -m dev head -n 3 /Users/loogn/site/index.html</pre></div>
+  <p>「直接搬进网站根目录」也能做到，但<b>要等第 5 节装完 nginx 之后</b>——因为 <code>/var/www/html</code> 这个目录<b>本身是 nginx 包创建出来的，不是系统自带</b>。提前跑会报这个：</p>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">cp: cannot create directory '/var/www/html/': No such file or directory</pre></div>
+  <p>这行读起来像「目标文件不存在」，实际是<b>父目录不存在</b>——<code>cp -r</code> 不会替你建中间层级（<code>-r</code> 是「递归复制目录里的内容」，不是「递归创建路径」）。要么先 <code>mkdir -p</code>，要么按正确顺序来。装完 nginx 再搬：</p>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>orb -m dev sudo cp -r ~/site/. /var/www/html/</pre></div>
   <p>OrbStack 还有自己的 <code>orb push</code> / <code>orb pull</code>，比 <code>scp</code> 少写主机和路径：</p>
-  <div class="codebox"><button class="copy">复制</button><pre>orb push -m dev ~/site/index.html /home/loogn/site/
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>orb push -m dev ~/site/index.html /home/loogn/site/
 orb pull -m dev /etc/nginx/sites-available/mysite ~/</pre></div>
   <div class="warn">
     <b>这条捷径很方便，但它会掩盖「传文件」这个技能。</b>真实服务器上不存在「同一个目录」，你不 <code>scp</code> 或者 <code>rsync</code> 就是没有。<br>
@@ -312,7 +390,7 @@ orb pull -m dev /etc/nginx/sites-available/mysite ~/</pre></div>
 <section>
   <h2><span class="n">5</span>装 nginx，托管你的页面</h2>
   <p>这一步 A 和 B <b>一字不差</b>，因为都是 Ubuntu + apt。</p>
-  <div class="codebox"><button class="copy">复制</button><pre>sudo apt update
+  <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo apt update
 sudo apt install -y nginx
 sudo systemctl enable --now nginx
 systemctl status nginx | head -n 5</pre></div>
@@ -324,9 +402,9 @@ systemctl status nginx | head -n 5</pre></div>
 
   <h3>这里和第一段最大的不同：不用端口映射</h3>
   <p>OrbStack 会把虚拟机里监听的端口直接映射到 Mac 上。所以 nginx 在机器里听 80，你在 Mac 上访问的就是<b>80</b>，不是 8080，也没有 <code>-p</code> 参数：</p>
-  <div class="codebox"><button class="copy">复制</button><pre>curl -I http://localhost</pre></div>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>curl -I http://localhost</pre></div>
   <div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 200 OK
-Server: nginx/1.24.0 (Ubuntu)
+Server: nginx/1.28.3 (Ubuntu)
 Content-Type: text/html
 Content-Length: 612
 Last-Modified: ...
@@ -352,13 +430,13 @@ Accept-Ranges: bytes</pre></div>
 /var/log/nginx/
 ├── access.log                  ← 访问日志
 └── error.log                   ← 错误日志（排错看这个）</div>
-  <div class="codebox"><button class="copy">复制</button><pre>cat /etc/nginx/sites-available/default</pre></div>
+  <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>cat /etc/nginx/sites-available/default</pre></div>
   <div class="codebox"><button class="copy">复制</button><pre class="out">server {
     listen 80 default_server;
     listen [::]:80 default_server;
 
     root /var/www/html;
-    index index.html index.htm;
+    index index.html index.htm index.nginx-debian.html;
 
     server_name _;
 
@@ -366,9 +444,21 @@ Accept-Ranges: bytes</pre></div>
         try_files $uri $uri/ =404;
     }
 }</pre></div>
-  <p>这五行是全部要害：<code>listen 80</code> 听哪个端口、<code>root</code> 网站文件在哪、<code>index</code> 默认打开哪个文件、<code>server_name</code> 匹配哪个域名（<code>_</code> 表示「兜底，谁访问都行」）、<code>try_files</code> 先找文件再找目录，都没有就 404。</p>
+  <p>真实文件有六十多行，<b>绝大部分是注释</b>，上面这段是把它剥干净之后剩下的骨架。五行是全部要害：<code>listen 80</code> 听哪个端口、<code>root</code> 网站文件在哪、<code>index</code> 按顺序找哪个首页文件、<code>server_name</code> 匹配哪个域名、<code>try_files</code> 先找文件、再找目录、都没有就 404。</p>
+  <table>
+    <tr><th>指令</th><th>实际含义</th><th>改它会发生什么</th></tr>
+    <tr><td><code>listen 80 default_server</code></td><td>听 80 端口，并当「兜底站点」</td><td><b><code>default_server</code> 全机器只能有一个</b>，第二个站点再写就是 <code>duplicate default server</code> 启动失败</td></tr>
+    <tr><td><code>root /var/www/html</code></td><td>网站文件根目录</td><td>改这里，同一份配置就能指向别的目录——不用改 <code>cp</code> 的目标</td></tr>
+    <tr><td><code>index index.html index.htm index.nginx-debian.html</code></td><td>按<b>顺序</b>找首页</td><td>所以 <code>index.html</code> 一放进去，默认欢迎页就自动让位；<b>但删掉它不会 404，会退回欢迎页</b>——排错时容易误判成「我的改动没生效」</td></tr>
+    <tr><td><code>server_name _</code></td><td><b>不是通配符</b>，是一个永远不匹配任何域名的占位串</td><td>它能接住所有请求，靠的是前面那个 <code>default_server</code>，不是靠 <code>_</code>。<b>把 <code>_</code> 抄到第二个站点里，那个站点就永远不会被选中</b></td></tr>
+    <tr><td><code>try_files $uri $uri/ =404</code></td><td>先当文件找，再当目录找，都失败返回 404</td><td>删掉这行，nginx 会对不存在的路径返回 403 而不是 404</td></tr>
+  </table>
+  <div class="warn">
+    <b><code>server_name _;</code> 是这份配置里最容易抄错的一行。</b>网上常见说法是「<code>_</code> 表示任意域名」，<b>错的</b>——它只是一个语法上合法、却永远不会匹配的字符串。请求之所以能落到这个站点，是因为 <code>listen 80 default_server</code> 把它设成了兜底。所以第 6 节新建 <code>mysite</code> 时<b>不能写 <code>_</code></b>，写了就等于「配了一个谁都不认识的域名」，<code>curl -H "Host: mysite.local"</code> 会照样落到 default 站点，你会以为虚拟主机没生效。<br>
+    <b>这条有实测：</b>双栈修好之后，<code>curl -sI -H "Host: whatever.invalid" http://localhost</code> 依然返回 <b><code>200</code> + <code>Content-Length: 219</code></b>——<code>whatever.invalid</code> 是个根本不存在的域名，<code>_</code> 更不可能匹配它，能进来纯粹是 <code>default_server</code> 兜住的。<b>所以判断「某站点有没有被选中」，永远不要看「页面能不能打开」，要看响应头里那个只有你能造出来的标记（<code>X-Site</code>）。</b>
+  </div>
   <p><b>要做的事只有一件：把文件放进 <code>/var/www/html/</code>。配置一行都不用改。</b></p>
-  <div class="codebox"><button class="copy">复制</button><pre># 搬文件 + 设属主 + 设权限（三步都要）
+  <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre># 搬文件 + 设属主 + 设权限（三步都要）
 sudo cp -r ~/site/. /var/www/html/
 sudo chown -R www-data:www-data /var/www/html
 sudo chmod -R 755 /var/www/html
@@ -382,7 +472,7 @@ curl -I http://localhost</pre></div>
 nginx: configuration file /etc/nginx/nginx.conf test is successful
 
 HTTP/1.1 200 OK
-Server: nginx/1.24.0 (Ubuntu)
+Server: nginx/1.28.3 (Ubuntu)
 Content-Type: text/html
 Content-Length: 219</pre></div>
   <p>为什么必须 <code>chown www-data</code>：nginx 的工作进程以 <code>www-data</code> 用户运行，不是 root。文件属主是 root 且权限 644 时，nginx 能读（其他人有 r）；但如果你把权限写成 600，nginx 就读不了，返回 403。</p>
@@ -398,10 +488,19 @@ Content-Length: 219</pre></div>
 <section>
   <h2><span class="n">6</span>加一个自己的站点（不改 default）</h2>
   <p>默认站点只能放一个网站。想在同一个 80 端口上跑第二个站点，靠 <code>server_name</code> 区分——这就是「虚拟主机」，一台机器挂多个域名。</p>
-  <div class="codebox"><button class="copy">复制</button><pre>sudo vim /etc/nginx/sites-available/mysite</pre></div>
-  <div class="codebox"><button class="copy">复制</button><pre class="out">server {
+  <div class="note">
+    <b>模板就在你刚才 <code>cat</code> 的那份文件里。</b><code>/etc/nginx/sites-available/default</code> 末尾有一整段被注释掉的 <code># Virtual Host configuration for example.com</code>，注释里自己写着：<i>「You can move that to a different file under sites-available/ and symlink that to sites-enabled/ to enable it.」</i>——<b>接下来要做的三步，官方配置文件的注释里已经写完了</b>。改的时候把它当模板抄，比凭记忆写可靠。
+  </div>
+  <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo vim /etc/nginx/sites-available/mysite</pre></div>
+  <div class="note">
+    <b>打开是空的，这不是出错。</b>nginx 装完只有 <code>default</code> 一个站点文件，<code>mysite</code> 是你<b>新建</b>的——vim 显示的是一个还没落盘的缓冲区，第一次 <code>:wq</code> 才真正创建这个文件。<b>以后凡是 <code>vim</code> 打开一个「应该不存在」的文件时，空 = 正常</b>；反过来，如果你以为在改 <code>default</code> 却看到空白，那才是敲错了路径。<br>
+    想先退出：<code>Esc</code> 然后输入 <code>:q</code> 回车（没改东西，不会提示保存）。
+  </div>
+  <p>下面这段是<b>要写进文件的内容</b>（不是「应该看到」的输出），点右上角复制，再按后面的方式写进去：</p>
+  <div class="codebox"><button class="copy">复制</button><pre>server {
     listen 80;
-    server_name mysite.local;      # 有域名就写域名，没有就写 _
+    listen [::]:80;                # 双栈：少了这行，IPv6 请求全落到 default
+    server_name mysite.local;      # 必须写具体名字，绝不能写 _
 
     root /var/www/mysite;
     index index.html;
@@ -415,26 +514,86 @@ Content-Length: 219</pre></div>
         expires 7d;
     }
 }</pre></div>
-  <div class="codebox"><button class="copy">复制</button><pre>sudo mkdir -p /var/www/mysite
-sudo cp ~/site/index.html /var/www/mysite/
+  <div class="note">
+    <b>两条写入路径，选一条就够。</b><br>
+    ① <b>就在 vim 里粘</b>：按 <code>i</code> 进插入模式前，先敲 <code>:set paste</code> 回车（<b>不做这一步，粘进去会变成阶梯状</b>——vim 的自动缩进会对每一行再叠一层），然后 <code>Cmd+V</code>，完事 <code>Esc</code> → <code>:wq</code>；<br>
+    ② <b>绕开 vim，一条命令写完</b>。这个环境里多行内容随时可能被粘成一行，<code>printf</code> 天生就是一行，最不容易出事。
+  </div>
+  <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>printf 'server {\n    listen 80;\n    listen [::]:80;\n    server_name mysite.local;\n    root /var/www/mysite;\n    index index.html;\n\n    location / {\n        try_files $uri $uri/ =404;\n    }\n\n    location ~* \\.(css|js|png|jpg|svg)$ {\n        expires 7d;\n    }\n}\n' | sudo tee /etc/nginx/sites-available/mysite &gt; /dev/null</pre></div>
+  <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo cat /etc/nginx/sites-available/mysite</pre></div>
+  <div class="warn">
+    <b>这时候跑 <code>sudo nginx -t</code> 是查不到 mysite 的</b>——<code>nginx -t</code> 只读 <code>/etc/nginx/nginx.conf</code> 里 <code>include</code> 进来的那份，也就是 <code>sites-enabled/*</code>。<b>文件躺在 <code>sites-available/</code> 里还没建软链接，就不算被加载</b>，语法错误它一个字都不会报。这是最容易「<code>-t</code> 通过就以为没问题」的地方；真正有效的那次 <code>-t</code>，在下面建完软链接之后。
+  </div>
+  <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo mkdir -p /var/www/mysite
+printf '&lt;!DOCTYPE html&gt;\n&lt;html lang="zh-CN"&gt;\n&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;title&gt;第二站点&lt;/title&gt;&lt;/head&gt;\n&lt;body&gt;\n  &lt;h1&gt;这是第二个站点&lt;/h1&gt;\n  &lt;p&gt;mysite.local 命中了我，不是 default。&lt;/p&gt;\n&lt;/body&gt;\n&lt;/html&gt;\n' | sudo tee /var/www/mysite/index.html &gt; /dev/null
 sudo chown -R www-data:www-data /var/www/mysite
 
 # 启用：在 sites-enabled 里建软链接（这就是「启用」的全部含义）
 sudo ln -s /etc/nginx/sites-available/mysite /etc/nginx/sites-enabled/
 
 sudo nginx -t &amp;&amp; sudo systemctl reload nginx</pre></div>
+  <div class="note">
+    <b>这里的内容必须和第 5 节那个页面不一样。</b>如果两个站点放同一份 <code>index.html</code>，验证时两次 <code>curl</code> 输出一模一样，你就没法判断「是虚拟主机生效了」还是「两个请求都落到了 default」——<b>造一个可观测的差异</b>，跟第 4 节验证 <code>--delete</code> 是同一个套路。另外 <code>printf ... | sudo tee 文件 &gt; /dev/null</code> 是「用 sudo 写文件」的标准写法——这一条今天一定会撞上：<br>
+    <code>cat &gt; /var/www/mysite/index.html</code> 会报 <b><code>Permission denied</code></b>，因为 <code>/var/www/mysite</code> 是 <code>sudo mkdir</code> 建的，属主 <code>root</code>，普通用户写不进去；<br>
+    而<b>加上 sudo 也没用</b>——<code>sudo cat &gt; 文件</code> 里的 <code>&gt;</code> 是<b>你的 shell 在执行 <code>cat</code> 之前就打开的</b>，那一刻还没有 root 权限，照样拒绝。<b>sudo 提权的是命令，不是重定向。</b>所以要么 <code>| sudo tee</code>（由 root 写，shell 只连管道），要么先 <code>sudo -i</code> 进 root shell 再写。
+  </div>
   <p><code>sites-available</code> 和 <code>sites-enabled</code> 的分工，就是 D023 讲过的软链接：配置写在 available 里，启不启用看 enabled 里有没有那个链接。「停用一个站点」= 删掉 enabled 里的软链接（<code>sudo rm /etc/nginx/sites-enabled/mysite</code>），配置本身还在，随时能再启用。这比注释掉配置块干净得多。</p>
 
   <h3>A 路线怎么验证「两个站点真的分开了」</h3>
   <p>没有真域名也能测：<b>HTTP 请求头里的 Host 字段就是 nginx 用来选站点的依据</b>，用 <code>curl -H</code> 自己造一个就行。</p>
-  <div class="codebox"><button class="copy">复制</button><pre># 不带 Host → 落到 default_server
-curl -s http://localhost | head -n 5
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre># 不带 Host → 落到 default_server
+curl -s http://localhost | grep '&lt;h1&gt;'
 
 # 带 Host: mysite.local → 落到 mysite
-curl -s -H "Host: mysite.local" http://localhost | head -n 5</pre></div>
-  <div class="codebox"><button class="copy">复制</button><pre class="out">（第一次：default 站点的欢迎页内容，含 "Welcome to nginx"）
-（第二次：mysite 的内容，和你 ~/site/index.html 一样）</pre></div>
-  <p>两次输出不一样，就说明虚拟主机生效了。这个方法在云服务器上同样好用——DNS 还没生效、或者域名还没买的时候，靠 <code>-H "Host: ..."</code> 就能提前验证配置对不对，不用等解析。</p>
+curl -s -H "Host: mysite.local" http://localhost | grep '&lt;h1&gt;'</pre></div>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">  &lt;h1&gt;上线成功&lt;/h1&gt;
+  &lt;h1&gt;这是第二个站点&lt;/h1&gt;</pre></div>
+  <p>两行不一样，就说明虚拟主机生效了。<b>判据只要 <code>h1</code> 那一行</b>——比 <code>head -n 5</code> 稳，因为两个页面的 <code>DOCTYPE</code>、<code>head</code>、<code>meta</code> 全都一样，前五行根本看不出区别。这个方法在云服务器上同样好用——DNS 还没生效、或者域名还没买的时候，靠 <code>-H "Host: ..."</code> 就能提前验证配置对不对，不用等解析。</p>
+  <div class="warn">
+    <b>如果两行一模一样（都是 <code>上线成功</code>），说明 <code>mysite</code> 根本没被选中</b>，按这个顺序查，三步就能定位：<br>
+    <b>① 文件里到底有没有内容</b>：<code>sudo wc -c /etc/nginx/sites-available/mysite</code>。<b>0 字节是最常见的原因</b>——空文件不报语法错，<code>nginx -t</code> 照样通过，但里面一个 <code>server</code> 块都没有。<br>
+    <b>② 软链接建了没</b>：<code>ls -l /etc/nginx/sites-enabled/</code>。只看到 <code>default</code> 就说明 <code>ln -s</code> 没跑或跑错了目录。<br>
+    <b>③ nginx 真的加载了它吗</b>：<code>sudo nginx -T | grep -n 'server_name'</code>。<b><code>-T</code> 会把 include 展开后把整份生效配置打出来</b>，输出里应该有 <code>_</code> 和 <code>mysite.local</code> 两行。只有一个 <code>_</code>，说明即便文件写对了也没进加载范围（漏了软链接，或改完没 <code>reload</code>）。<br>
+    顺带一条判断口径：<b><code>nginx -t</code> 通过 ≠ 你的站点被加载</b>——它只证明「加载到的部分没语法错」。这和第 6 题用 <code>sshd -T</code> 查生效值是同一种思路：<b>别信文件，信展开后的结果。</b><br>
+    <b>④ 三条都对、两行还是一样，那就是「没重载」。</b>这是最隐蔽的一种：<b><code>nginx -T</code> 读的是磁盘上的文件，不是正在跑的那个进程</b>——它每次都会重新解析一遍配置再打印，所以文件写对了它就显示对，哪怕正在服务的还是改之前的配置。<br>
+    <b>但别拿 master 的启动时间来比，那是错的。</b><code>reload</code> 的做法是给 master 发 HUP 信号，让它<b>重读配置并 fork 新的 worker</b>——<b>master 自己不重启，启动时间一辈子不变</b>。所以 <code>ps -p "$(cat /run/nginx.pid)" -o lstart=</code> 永远显示最初启动的时刻，比不比都说明不了问题。要看的是 <b>worker</b>：
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>ps -o pid=,lstart=,cmd= -C nginx</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">   1201 Mon Nov 30 10:33:53 2026 nginx: master process /usr/sbin/nginx ...
+   1203 Mon Nov 30 11:29:41 2026 nginx: worker process</pre></div>
+    <b>带 <code>master process</code> 的那行是最老的；<code>worker process</code> 的启动时间就是「上一次重载的时刻」。</b>worker 比配置文件的 mtime 还早，就说明它没读过这份配置。<br>
+    最省事的办法是记下 worker 的 PID 再 reload 一次——<b>PID 变了就是重载成功</b>，一个都没变说明 reload 根本没跑到（或者被 systemd 拒了）：
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+ps -o pid=,lstart=,cmd= -C nginx</pre></div>
+    <code>&amp;&amp;</code> 不是装饰：<b>语法错时 reload 会失败，但旧配置继续在跑</b>，页面「没变化」得毫无线索，比报错难查得多。<br>
+    <b>⑤ 重载也生效了、结果还是不对，那就是「命中的 root 不对」。</b>最常见的手写错误是把 <code>root /var/www/mysite</code> 敲成了 <code>root /var/www/html</code>——站点确实被选中了，但读的还是上一个目录里的文件，于是两个域名返回同一个页面，且<b>看不出任何异常</b>。用 <code>-T</code> 展开后直接看这个 server 块的 root：
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo nginx -T | grep -n -A 8 'server_name mysite.local'
+ls -l /var/www/mysite/</pre></div>
+    <b>还有个更快的判据：比响应体大小。</b>两个 Host 回来的字节数一样，说明物理上就是同一个文件；不一样，才说明真的命中不同目录：
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>curl -s -o /dev/null -w 'default: %{size_download}\n' http://localhost
+curl -s -o /dev/null -w 'mysite : %{size_download}\n' -H "Host: mysite.local" http://localhost</pre></div><br>
+    <b>⑥ 还想一步定性「到底命中了哪个 server」，给自己的站点打个标记。</b>在两个 <code>server</code> 块里各加一行响应头，然后看 <code>curl -I</code> 吐出来的那一行——<b>这是最硬的证据，比猜内容可靠得多</b>：
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre># 在 mysite 的 server 块里加一行（default 里换成 X-Site default）
+add_header X-Site mysite always;
+
+# 改完必然要 reload，然后看响应头
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+curl -sI -H "Host: mysite.local" http://localhost | grep -i x-site</pre></div>
+    <code>always</code> 这个参数别省——<b>不加它，4xx/5xx 响应里就不带这个头</b>，正好是你最需要判定的场景（404 时看不出命中谁）。这套「<b>先在目标处造一个可观测的差异，再跑命令看差异消没消失</b>」的做法，跟第 4 节验证 <code>rsync --delete</code> 是同一个套路：<b>光看命令没报错，永远证明不了它干了该干的事。</b>
+  </div>
+  <div class="warn">
+    <b>⑦ 「配置一个字都不错、就是命中不了」——八成是 IPv6 这一脚。</b>Ubuntu 的 <code>/etc/hosts</code> 里 <code>localhost</code> 有<b>两行</b>：<code>127.0.0.1 localhost</code> 和 <code>::1 localhost</code>，而 <b>curl 常常先试 IPv6 的 <code>::1</code></b>。你的 <code>mysite</code> 只写了 <code>listen 80;</code>（只管 IPv4），<b>IPv6 那边一个 server 块都没有，只有 default 的 <code>listen [::]:80 default_server;</code></b>——于是不管 Host 写什么，全都落到 default，页面上一丁点异常都看不出来。<br>
+    <b>判据就两条命令，一个走 IPv4、一个走 IPv6：</b>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>curl -4 -s -o /dev/null -w 'IPv4: %{size_download}\n' -H "Host: mysite.local" http://localhost
+curl -6 -s -o /dev/null -w 'IPv6: %{size_download}\n' -H "Host: mysite.local" http://localhost</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">IPv4: 207
+IPv6: 219</pre></div>
+    <b>207 是 <code>mysite</code> 那个页面，219 是 <code>default</code> 那个</b>——同一个 Host、同一个域名、同一条命令，只换了协议栈，命中的站点就变了。<b>这就是本机实测的样子</b>：两个数字一模一样才叫「配置没生效」，一大一小就是在告诉你「其中一个地址上根本没有这个站点」。<br>
+    <b>补完 <code>listen [::]:80;</code> 之后再看响应头，会同时出现这两行：</b>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">Content-Length: 207
+X-Site: mysite</pre></div>
+    修法二选一：<b>① 每个站点补一行 <code>listen [::]:80;</code></b>（推荐，双栈才是服务器的常态，手机上访问走 IPv6 的情况越来越常见）；<b>② 测试时直接写 <code>http://127.0.0.1</code></b>——但那只是绕过，浏览器里输 <code>localhost</code> 还会踩同一脚。<br>
+    顺带一句：<b>这不是 nginx 的坑，是「同一个名字指向两个地址」的坑</b>。凡是 <code>localhost</code> 连不上而 <code>127.0.0.1</code> 能通，第一时间想到 IPv6。
+  </div>
   <div class="note">
     <b>A 路线还白送一个域名：</b>OrbStack 给每台机器一个 <code>机器名.orb.local</code> 的本地域名，所以 <code>http://dev.orb.local</code> 直接能打开你这台机器的 80 端口，不用改 hosts。它是本地 DNS，只有你这台 Mac 能解析——<b>手机大概率解析不了，别在这上面纠结</b>。
   </div>
@@ -448,7 +607,7 @@ curl -s -H "Host: mysite.local" http://localhost | head -n 5</pre></div>
 ③ nginx 在不在跑      systemctl status nginx
 ④ nginx 有没有报错    tail /var/log/nginx/error.log
 ⑤ 文件在不在、权限对不对  ls -l /var/www/html</div>
-  <div class="codebox"><button class="copy">复制</button><pre># ① 机器状态（在 Mac 上跑）
+  <div class="codebox run mix" data-run="混合：① ② 在 Mac，③ ④ ⑤ 在 dev"><button class="copy">复制</button><pre># ① 机器状态（在 Mac 上跑）
 orb status
 orb list
 orb logs dev | tail -n 20
@@ -479,6 +638,93 @@ curl -I http://127.0.0.1</pre></div>
     <b>最有用的一条：先在机器里 <code>curl -I http://127.0.0.1</code>。</b><br>
     如果机器里能拿到 200，说明 nginx 和文件都没问题，问题百分之百在外面（OrbStack 转发、防火墙、DNS）；如果机器里都不行，就别在外层浪费时间。<b>这一步把「五个断点」一刀切成两半。</b>
   </div>
+  <h3>把五层写成一条命令：命中即停</h3>
+  <p>第 9 节那个自检脚本会把所有项跑完再汇总，它要的是「交付前体检」。排错脚本反过来：<b>命中第一个断点就停</b>，并把这一层的下一步命令直接打出来。因为第 ① 层挂了，后面四层查了也没意义——机器没起的时候 <code>systemctl</code> 会等到超时，你反而更容易误判成「nginx 挂了」。</p>
+  <div class="warn">
+    <b>脚本里的 ② ③ 和上面手查的顺序调了个头，这是故意的。</b>手查时你先跑 <code>nc</code> 测端口最省事，但写进脚本必须让<b>服务排在端口前面</b>——端口不通最常见的原因就是服务没起。端口若排在前面，你只会拿到一条「80 没通」，还得回头查服务，白绕一圈。<b>排查顺序按因果排，不按直觉排。</b>
+  </div>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>cat &gt; ~/troubleshoot.sh &lt;&lt;'SH'
+#!/bin/bash
+set -u
+M=dev
+ondev(){ orb -m "$M" bash -c "$1" &gt;/dev/null 2&gt;&amp;1; }
+onecho(){ orb -m "$M" bash -c "$1" 2&gt;/dev/null; }
+say()  { printf '%s %-12s %-5s %s\n' "$1" "$2" "$3" "$4"; }
+stop() { echo "   下一步："; for c in "$@"; do echo "     $c"; done; exit 1; }
+
+# 日志是累积的：一条历史 error 会让「tail 里有没有 error」永远为真。
+# 所以只统计「发一次正常请求之后新增的行」，历史一律不算。
+no_new_error(){
+  local b a
+  b=$(onecho "sudo wc -l /var/log/nginx/error.log" | awk '{print $1}')
+  curl -m 3 -s -o /dev/null -H "Host: mysite.local" http://localhost/
+  a=$(onecho "sudo wc -l /var/log/nginx/error.log" | awk '{print $1}')
+  [ -n "$b" ] &amp;&amp; [ -n "$a" ] || return 0
+  [ "$a" -gt "$b" ] || return 0
+  ! onecho "sudo tail -n +$((b + 1)) /var/log/nginx/error.log" | grep -q '\[error\]'
+}
+
+echo "五层排查：$M"
+echo
+
+if ondev true; then say no.1 机器状态 OK "能执行命令"
+else say no.1 机器状态 FAIL "机器没起来"; stop "orb list" "orb start $M"; fi
+
+if ondev 'systemctl is-active --quiet nginx'; then say no.2 服务进程 OK "active"
+else say no.2 服务进程 FAIL "nginx 没在跑"; stop "orb -m $M sudo systemctl status nginx" "orb -m $M sudo journalctl -u nginx -n 20"; fi
+
+if nc -z -w 2 localhost 80 2&gt;/dev/null; then say no.3 端口连通 OK "localhost:80 可连"
+else say no.3 端口连通 FAIL "80 没通"; stop "orb -m $M ss -lnt | grep ':80'" "没监听 → orb -m $M sudo nginx -T | grep listen" "有监听 → OrbStack 端口转发没开"; fi
+
+if no_new_error; then say no.4 错误日志 OK "本次请求无新 error"
+else say no.4 错误日志 FAIL "本次请求产生了 error"; stop "orb -m $M sudo tail -n 30 /var/log/nginx/error.log"; fi
+
+code=$(curl -m 3 -s -o /dev/null -w '%{http_code}' http://localhost)
+if [ "$code" = "200" ] &amp;&amp; ondev 'test -f /var/www/html/index.html'; then say no.5 文件响应 OK "HTTP 200"
+else say no.5 文件响应 FAIL "HTTP $code"; stop "orb -m $M ls -l /var/www/html" "orb -m $M sudo -u www-data test -r /var/www/html/index.html &amp;&amp; echo 可读"; fi
+
+echo
+echo "五层全通：问题不在这台机器上"
+echo "  往外查：浏览器缓存 / 手机没连同一个 Wi-Fi / Host 头不对"
+SH</pre></div>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>bash -n ~/troubleshoot.sh &amp;&amp; echo "语法 OK"
+wc -l ~/troubleshoot.sh</pre></div>
+  <p>行数应该是 <b>42</b>。对不上就是粘贴压行或丢行，<code>cat</code> 那条重来。</p>
+  <div class="warn">
+    <b>第 ④ 层为什么不写「<code>tail</code> 里有没有 error」：日志是累积的，一条历史 error 会让它永远红。</b>实测撞过：第 2 题做「把 index 全改名、看 403」那个实验时，nginx 在 15:27:27 记了一条 <code>directory index of "/var/www/html/" is forbidden</code>；一小时后部署完全正常，自检却还在报 <code>FAIL 错误日志近 10 行无 error</code>——<b>那条 error 一个多小时前就写死了，跟本次请求毫无关系</b>。<br>
+    <b>正确判据是「本次有没有新增 error」</b>：先记 <code>wc -l</code> 的基线，发一次正常请求，再看基线之后新增的行里有没有 <code>[error]</code>。<b>历史不清零也不影响判断</b>——这比「先清空日志再看」干净，也不会掩盖真问题。
+  </div>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>bash ~/troubleshoot.sh</pre></div>
+  <p>全通的样子（你现在应该就是这个）：</p>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">五层排查：dev
+
+no.1 机器状态 OK    能执行命令
+no.2 服务进程 OK    active
+no.3 端口连通 OK    localhost:80 可连
+no.4 错误日志 OK    本次请求无新 error
+no.5 文件响应 OK    HTTP 200
+
+五层全通：问题不在这台机器上
+  往外查：浏览器缓存 / 手机没连同一个 Wi-Fi / Host 头不对</pre></div>
+  <p>断掉的样子——比如你把 nginx 停了（<code>orb -m dev sudo systemctl stop nginx</code>），脚本停在 ②，并把接下来该敲的两条命令备好：</p>
+  <div class="codebox"><button class="copy">复制</button><pre class="out">五层排查：dev
+
+no.1 机器状态 OK    能执行命令
+no.2 服务进程 FAIL  nginx 没在跑
+   下一步：
+     orb -m dev sudo systemctl status nginx
+     orb -m dev sudo journalctl -u nginx -n 20</pre></div>
+  <div class="note">
+    <b>这个脚本跑在 Mac 上，第 9 节的跑在机器里，不是重复。</b><br>
+    这里的 ③④⑤ 要在机器内部查，所以用 <code>orb -m dev bash -c "..."</code> 一行送一条远端命令，不用 <code>ssh</code>、不用 <code>scp</code>；① ② 本来就在外面（<code>orb</code> 命令、Mac 的 <code>localhost</code>）。<br>
+    第 9 节的 <code>deploy-check.sh</code> 反过来——它查的全是机器内部状态（<code>systemctl</code>、<code>ss</code>、<code>www-data</code>、<code>/var/www</code>），整份丢进机器里跑，零转发开销。<b>同样是「一条命令看全」，一个从外面往里看，一个在屋里看。</b><br>
+    ④ 那层还把日志<b>拉回本机再 grep</b>：远端只用 <code>bash -c</code> 取数据，判断交给 Mac 上的 <code>grep -cF</code>。少一层远程 shell 的引号嵌套，<code>[error]</code> 里的方括号就不会被远端当成通配符。
+  </div>
+  <div class="purple">
+    <b>两个写脚本时会撞的坑：</b><br>
+    ① <b><code>in</code> 是 bash 保留字</b>（<code>for x in ...</code> 里那个），写成 <code>in(){ ... }</code> 直接 <code>syntax error near unexpected token 'in'</code>。这里叫 <code>ondev</code>。<br>
+    ② <b>别用 <code>bash troubleshoot.sh | tee log</code> 判成败</b>——<code>$?</code> 拿到的是 <code>tee</code> 的退出码，永远是 0。要记日志就 <code>bash troubleshoot.sh &gt; log 2&gt;&amp;1; echo $?</code>。
+  </div>
   <div class="purple">
     <b>A 路线特有的两个坑，遇到先想这里：</b><br>
     ① <b>OrbStack 没在运行。</b>菜单栏图标退出之后，虚拟机里的服务全都访问不到，但 <code>orb list</code> 会告诉你机器状态是 <code>stopped</code>。<code>orb start dev</code> 就回来。<br>
@@ -499,7 +745,7 @@ curl -I http://127.0.0.1</pre></div>
     <tr><td>② 放行 80 和 443</td><td>安全组 / 防火墙开端口，443 用于 HTTPS</td><td>没有安全组这一层</td></tr>
     <tr><td>③ 申请证书</td><td><code>sudo certbot --nginx -d 你的域名</code></td><td>ACME 验证要从公网进来</td></tr>
   </table>
-  <div class="codebox"><button class="copy">复制</button><pre># B 路线上的样子，今天不用跑，看懂就行
+  <div class="codebox run off" data-run="B 路线的样子 · 今天不用跑"><button class="copy">复制</button><pre># B 路线上的样子，今天不用跑，看懂就行
 sudo apt install -y certbot python3-certbot-nginx
 sudo certbot --nginx -d 你的域名
 
@@ -516,8 +762,8 @@ sudo certbot renew --dry-run</pre></div>
 
 <section>
   <h2><span class="n">9</span>部署自检脚本：把上面所有检查写成一条命令</h2>
-  <p>D024 第 7 题那个 <code>check()</code> 函数，今天正好用。部署完跑一次，比手点五遍可靠。</p>
-  <div class="codebox"><button class="copy">复制</button><pre>cat &gt; ~/deploy-check.sh &lt;&lt;'EOF'
+  <p>第 7 节那个脚本是「排错用」——命中第一个断点就停，只告诉你断在哪、下一步敲什么。这个不一样：<b>交付前体检要把所有项跑完再汇总</b>，所以换成 D024 第 7 题的 <code>check()</code> 函数。部署完跑一次，比手点五遍可靠。</p>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>cat &gt; ~/deploy-check.sh &lt;&lt;'EOF'
 #!/bin/bash
 set -uo pipefail      # 不加 -e：要跑完所有检查再汇总
 
@@ -532,15 +778,33 @@ check() {
   fi
 }
 
+# 日志是累积的，一条历史 error 会让这一项永远红 —— 只看本次请求新产生的行
+no_new_error() {
+  local b a
+  b=$(sudo wc -l /var/log/nginx/error.log 2&gt;/dev/null | awk '{print $1}')
+  curl -4 -fsS -o /dev/null -H "Host: mysite.local" http://localhost/ 2&gt;/dev/null || true
+  a=$(sudo wc -l /var/log/nginx/error.log 2&gt;/dev/null | awk '{print $1}')
+  [ -n "$b" ] &amp;&amp; [ -n "$a" ] || return 0
+  [ "$a" -gt "$b" ] || return 0
+  ! sudo tail -n +$((b + 1)) /var/log/nginx/error.log 2&gt;/dev/null | grep -qi '\[error\]'
+}
+
+# 同一个 Host、两个协议栈各测一次 —— 今天 IPv6 那半边的坑就在这里
+v4=$(curl -4 -s -o /dev/null -w '%{size_download}' -H "Host: mysite.local" http://localhost)
+v6=$(curl -6 -s -o /dev/null -w '%{size_download}' -H "Host: mysite.local" http://localhost)
+
 echo "检查目标：本机 nginx"
-check "nginx 服务在跑"      systemctl is-active --quiet nginx
-check "配置语法正确"        sudo nginx -t
-check "80 端口在监听"       bash -c "ss -lnt | grep -q ':80 '"
-check "站点根目录存在"      test -d /var/www/html
-check "首页文件存在"        test -f /var/www/html/index.html
-check "首页可被 www-data 读" sudo -u www-data test -r /var/www/html/index.html
-check "本机 HTTP 返回 200"  bash -c "curl -fsS -o /dev/null http://127.0.0.1"
-check "错误日志近 10 行无 error" bash -c "! sudo tail -n 10 /var/log/nginx/error.log | grep -qi '\[error\]'"
+check "nginx 服务在跑"           systemctl is-active --quiet nginx
+check "配置语法正确"             sudo nginx -t
+check "80 在监听 IPv4"           bash -c "ss -lnt | grep -q ':80 '"
+check "80 在监听 IPv6"           bash -c "ss -lnt | grep -q '\[::\]:80'"
+check "站点根目录存在"           test -d /var/www/html
+check "首页文件存在"             test -f /var/www/html/index.html
+check "首页可被 www-data 读"     sudo -u www-data test -r /var/www/html/index.html
+check "第二站点页面存在"         test -f /var/www/mysite/index.html
+check "本机 HTTP 200（IPv4）"    bash -c "curl -4 -fsS -o /dev/null http://127.0.0.1"
+check "IPv4/IPv6 命中同一个（$v4 / $v6）" test -n "$v4" -a "$v4" = "$v6"
+check "本次请求未产生新 error"   no_new_error
 
 if [[ $fail -eq 0 ]]; then
   echo "全部通过"
@@ -550,20 +814,27 @@ else
 fi
 EOF
 chmod 755 ~/deploy-check.sh</pre></div>
+  <div class="warn">
+    <b>写完先 <code>bash -n</code> 查语法，再跑。</b><code>-n</code> 只解析不执行，语法错会一次性报出来，不会等跑到那一行才炸。<b><code>[[ ]]</code> 里每个词之间都必须有空格</b>——写成 <code>if [[ $fail -eq 0]]; then</code>（少一个空格），bash 会把 <code>0]]</code> 当成一个整体，报 <code>syntax error in conditional expression: unexpected token ';'</code>，提示行号指着 <code>if</code> 那一行，而错其实在空格上。<code>[ ... ]</code> 同理，<code>$x]</code> 一样是硬错。
+  </div>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>bash -n ~/deploy-check.sh &amp;&amp; echo "语法 OK"</pre></div>
   <p>脚本写在你 Mac 的家目录，但要<b>在机器里跑</b>（因为 <code>systemctl</code>、<code>ss</code>、<code>/var/www</code> 都在机器里）。家目录是共享的，所以不用传：</p>
-  <div class="codebox"><button class="copy">复制</button><pre>orb -m dev bash ~/deploy-check.sh</pre></div>
+  <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>orb -m dev bash ~/deploy-check.sh</pre></div>
   <div class="codebox"><button class="copy">复制</button><pre class="out">检查目标：本机 nginx
   OK    nginx 服务在跑
   OK    配置语法正确
-  OK    80 端口在监听
+  OK    80 在监听 IPv4
+  OK    80 在监听 IPv6
   OK    站点根目录存在
   OK    首页文件存在
   OK    首页可被 www-data 读
-  OK    本机 HTTP 返回 200
-  OK    错误日志近 10 行无 error
+  OK    第二站点页面存在
+  OK    本机 HTTP 200（IPv4）
+  OK    IPv4/IPv6 命中同一个（207 / 207）
+  OK    本次请求未产生新 error
 全部通过</pre></div>
   <div class="note">
-    <b>脚本的力量在于「共享家目录」这个细节。</b>你把脚本写在 Mac 上，机器里立刻能看到——A 路线的便利在这里体现得最明显。换成云服务器，这一步要先 <code>scp ~/deploy-check.sh dev@你的IP:~/</code>，然后 <code>ssh dev@你的IP "bash ~/deploy-check.sh"</code>。<b>命令多了一步，逻辑一模一样。</b>
+    <b>A 路线确实共享路径，但要说清共享的是哪一层。</b>OrbStack 把 Mac 的 <code>/Users/loogn</code> 挂进机器，<b>挂的还是 <code>/Users/loogn</code> 这个路径</b>；机器自己的家目录 <code>/home/loogn</code> 是另一个目录，两者不相等。所以 <code>orb -m dev bash ~/x.sh</code> 能跑——<code>~</code> 在 Mac 端就展开成了 <code>/Users/loogn/x.sh</code>，路径是通的。换成云服务器就没这层共享了，得走两步：<code>scp ~/deploy-check.sh dev@你的IP:~/</code>，再 <code>ssh dev@你的IP "bash ~/deploy-check.sh"</code>——<b>这次 <code>~</code> 在远端展开，指的就是远端家目录，正好对</b>。<b>命令多了一步，逻辑一模一样。</b>
   </div>
   <p>这个脚本的价值不在「跑一次」，在「以后每次部署完都跑一次」。它会替你记住上次踩过的每一个坑：服务忘了 <code>enable</code>、权限忘了给 <code>www-data</code>、首页名字写成了 <code>index.htm</code>。<b>把踩过的坑写成检查项，是不重复踩同一个坑的唯一有效办法。</b></p>
   <p>脚本里用了 <code>sudo -u www-data test -r</code>，这是「以那个用户的身份试读」。它比看权限位更准——因为权限位只能告诉你 644，不能告诉你上级目录有没有 x 位。排查 403 时这一条最好用。注意脚本需要 sudo，OrbStack 的机器默认免密，所以直接跑就行；真实服务器上要么输密码，要么配 NOPASSWD。</p>
@@ -575,43 +846,113 @@ chmod 755 ~/deploy-check.sh</pre></div>
 
   <details>
     <summary>第 1 题 · 把页面换成一个带样式的版本，确认改动不用重启就生效</summary>
-    <div class="codebox"><button class="copy">复制</button><pre># 在 Mac 上改，改的是同一个文件
-vim ~/site/index.html
+    <p><b>vim 里整体替换旧内容的顺序：</b><code>:set paste</code> 回车 → <code>ggdG</code>（清空整个文件）→ <code>i</code>（进插入模式）→ <code>Cmd+V</code> → <code>Esc</code> → <code>:wq</code> 回车。粘进去的就是下面这块：</p>
+    <div class="codebox run" data-run="粘进 vim 的内容 · 不在终端直接跑"><button class="copy">复制</button><pre>&lt;!DOCTYPE html&gt;
+&lt;html lang="zh-CN"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;D027 我的站点&lt;/title&gt;
+&lt;style&gt;
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       font-family:-apple-system,"PingFang SC",sans-serif;background:#0f172a;color:#e2e8f0}
+  .card{max-width:520px;padding:48px 40px;border-radius:16px;background:#111827;
+        box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .tag{display:inline-block;padding:6px 14px;border-radius:999px;
+       background:#1e293b;color:#38bdf8;font-size:13px}
+  h1{margin:20px 0 12px;font-size:32px;letter-spacing:1px}
+  p{margin:0 0 24px;color:#94a3b8;line-height:1.7}
+  ul{margin:0;padding-left:20px;color:#cbd5e1;line-height:2;font-size:14px}
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class="card"&gt;
+    &lt;span class="tag"&gt;D027 · nginx&lt;/span&gt;
+    &lt;h1&gt;上线成功&lt;/h1&gt;
+    &lt;p&gt;这个页面由真实的 nginx 托管，改文件就改内容。&lt;/p&gt;
+    &lt;ul&gt;
+      &lt;li&gt;系统：Ubuntu 26.04 / arm64&lt;/li&gt;
+      &lt;li&gt;服务：nginx 1.28.3&lt;/li&gt;
+      &lt;li&gt;根目录：/var/www/html&lt;/li&gt;
+    &lt;/ul&gt;
+  &lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre></div>
+    <p><b><code>:set paste</code> 不能省。</b>不开它，vim 会把粘进来的每一行都当成「你敲了回车 + 缩进」，逐行叠加前导空格，粘完变成阶梯。看到阶梯别一行行手删，<code>Esc</code> 之后 <code>:q!</code> 退出来重敲，三秒钟的事。</p>
+    <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre># 改完先自查，别急着传
+wc -c ~/site/index.html
+grep -o '&lt;h1&gt;.*&lt;/h1&gt;' ~/site/index.html
 
 # 容器那一段是「挂载即生效」；虚拟机这段要「传 + 搬」
 rsync -avz ~/site/ dev@orb:~/site/
 ssh dev@orb "sudo cp -r ~/site/. /var/www/html/ &amp;&amp; sudo chown -R www-data:www-data /var/www/html"
 
-curl -s http://localhost | head -n 8</pre></div>
+curl -s http://localhost | grep -o '&lt;h1&gt;.*&lt;/h1&gt;'</pre></div>
+    <p><code>wc -c</code> 应该是 <b>1108</b>（差 1 是末尾换行，正常）。最后那条 <code>curl</code> 要打出 <code>&lt;h1&gt;上线成功&lt;/h1&gt;</code>，不是旧页面的内容——这就是「改完不用重启」的证据：nginx 每次请求都去读盘，它自己不缓存文件。</p>
     <p>两段的差别在「同一个目录」和「两份文件」：<b>容器是挂载，改了就变；虚拟机是复制，必须再传一次。</b>这就是为什么真实项目会用 CI/CD 或者 rsync 一键同步——手工 <code>scp</code> 十几次之后一定会漏一次，然后你会对着旧页面怀疑人生。</p>
     <p>顺手验证第 4 节那条捷径：<code>orb -m dev sudo cp -r ~/site/. /var/www/html/</code> 一行就够，因为家目录是共享的。两种都试一次，你就知道 A 帮你省了什么。</p>
   </details>
 
   <details>
-    <summary>第 2 题 · 故意把首页改名，看错误码怎么变</summary>
-    <div class="codebox"><button class="copy">复制</button><pre>sudo mv /var/www/html/index.html /var/www/html/index.html.bak
+    <summary>第 2 题 · 故意把首页改名，看错误码怎么变（这题有个陷阱）</summary>
+    <p>先看清目录和配置里到底有几个候选，再猜错误码：</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>ls -l /var/www/html/
+grep -n index /etc/nginx/sites-available/default</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">index index.html index.htm index.nginx-debian.html;</pre></div>
+    <p><b><code>index</code> 后面有三个候选名</b>（行号随版本变）。所以把 <code>index.html</code> 改名，nginx 不会报错——它会接着往下找，命中 <code>index.nginx-debian.html</code>，也就是 Ubuntu 装 nginx 时自带的欢迎页。</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo mv /var/www/html/index.html /var/www/html/index.html.bak
+curl -I http://127.0.0.1</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 200 OK
+Server: nginx/1.28.3 (Ubuntu)
+Content-Type: text/html
+Content-Length: 615</pre></div>
+    <p>615 字节就是那个欢迎页。<b>「我明明删了 index.html，页面怎么还在」的答案全在这里</b>——排错时先看 <code>index</code> 有几个候选，别假设只有一个。</p>
+    <p>真想看到 403，得把候选全挪走：</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo mv /var/www/html/index.nginx-debian.html /var/www/html/index.nginx-debian.html.bak
 curl -I http://127.0.0.1
-sudo mv /var/www/html/index.html.bak /var/www/html/index.html</pre></div>
+
+# 实验做完，两个都还回去
+sudo mv /var/www/html/index.html.bak /var/www/html/index.html
+sudo mv /var/www/html/index.nginx-debian.html.bak /var/www/html/index.nginx-debian.html</pre></div>
     <div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 403 Forbidden</pre></div>
-    <p>为什么是 403 不是 404：因为 <code>try_files $uri $uri/ =404</code> 里，<code>$uri/</code> 匹配到了<b>目录本身</b>，nginx 尝试列目录但没开 <code>autoindex</code>，于是拒绝。如果目录里连文件都没有，就会走 <code>=404</code>。</p>
-    <p>这个区别在排错时很有用：<b>看到 403 说明路径是对的、文件不见了；看到 404 说明路径本身就不对。</b></p>
+    <p>为什么是 403 不是 404：<code>try_files $uri $uri/ =404</code> 里 <code>$uri/</code> 匹配到了<b>目录本身</b>，nginx 尝试列目录但没开 <code>autoindex</code>，于是拒绝。目录里连候选文件都没有，才是 404。</p>
+    <p>这个区别排错时很好用：<b>403 说明路径是对的、文件不见了；404 说明路径本身就不对。</b>但今天先记住上面那条——<b>403 之前先确认候选名都试过了</b>，否则你连 403 都看不到。</p>
   </details>
 
   <details>
     <summary>第 3 题 · 让浏览器不缓存，看到最新文件</summary>
-    <div class="codebox"><button class="copy">复制</button><pre>curl -I http://127.0.0.1/index.html
-# 浏览器里：强制刷新 Cmd+Shift+R（Mac）
-
-# 或者在 nginx 里对 html 关掉缓存
-location ~* \.html$ {
-    add_header Cache-Control "no-cache";
-}</pre></div>
-    <p>先分清是「服务器没更新」还是「浏览器缓存」：用 <code>curl</code> 直接取，看到的是服务器真实内容；<b>curl 是新内容而浏览器是旧内容 = 纯缓存问题。</b>这一步能把「我明明改了」的怀疑消掉一半。</p>
+    <p>先看 nginx 现在回了什么头（在<b>机器里</b>做）：</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>curl -sI http://127.0.0.1/index.html</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 200 OK
+Server: nginx/1.28.3 (Ubuntu)
+Content-Type: text/html
+Content-Length: 1109
+Last-Modified: Mon, 30 Nov 2026 07:20:45 GMT
+ETag: "6b0d23cd-455"
+Accept-Ranges: bytes</pre></div>
+    <p><b>命令里的 <code>-s</code> 是关掉进度条。</b>不加它，<code>curl</code> 会往 stderr 打三行 <code>% Total % Received ...</code>，管道给 <code>grep</code> 时那三行绕过去直接糊在屏幕上，看着像报错其实不是。</p>
+    <p><b>没有 <code>Cache-Control</code></b>（时间戳和 ETag 会随文件变，别对具体值）。这种情况下浏览器会自己「猜」一个新鲜期——拿 <code>Last-Modified</code> 距今天数的一部分当有效期，猜出来的这段时间里它<b>根本不发请求</b>，直接用本地那份。这就是「我明明改了页面，浏览器还是旧的」。</p>
+    <p><b>改配置之前先备份</b>，改坏了能一条命令退回来：</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo cp /etc/nginx/sites-available/default /etc/nginx/sites-available/default.bak
+sudo vim /etc/nginx/sites-available/default</pre></div>
+    <p>在 <code>server {</code> 里面、<code>location / {</code> 前面加这三行（vim：<code>:set paste</code> → <code>i</code> → 粘贴 → <code>Esc</code> → <code>:wq</code>）：</p>
+    <div class="codebox run" data-run="粘进 vim 的内容 · 不在终端直接跑"><button class="copy">复制</button><pre>    location ~* \.html$ {
+        add_header Cache-Control "no-cache" always;
+    }</pre></div>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+curl -sI http://127.0.0.1/index.html | grep -i cache-control</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">Cache-Control: no-cache</pre></div>
+    <p>头出来了，浏览器里按 <code>Cmd+R</code> 普通刷新就能看到新内容——加了 <code>no-cache</code> 之后它每次都会来问一句。</p>
+    <p><b><code>no-cache</code> 不是「不缓存」。</b>它是「可以留着本地那份，但每次用之前必须向服务器确认一次」：文件没变回 <code>304 Not Modified</code>，省流量；变了就回新的。真正「完全不存」是 <code>no-store</code>，代价是每次都全量传。<b>日常要的是 <code>no-cache</code>，别看见「不缓存」就写 <code>no-store</code>。</b></p>
+    <p>配坏了就退回来——备份那一步就是为了这个：</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo cp /etc/nginx/sites-available/default.bak /etc/nginx/sites-available/default
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx</pre></div>
+    <p>最后记住这条基本功：<b><code>curl</code> 看到的是服务器真实内容，浏览器看到的是缓存里那份。</b>两个不一样 = 纯缓存问题，这时候别去翻 nginx 配置，改了也白改。</p>
   </details>
 
   <details>
     <summary>第 4 题 · 用 systemd 查看 nginx 最近发生了什么</summary>
-    <div class="codebox"><button class="copy">复制</button><pre>systemctl status nginx
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>systemctl status nginx
 journalctl -u nginx -n 30 --no-pager
 
 # 只看今天的
@@ -622,14 +963,14 @@ journalctl -u nginx --since today --no-pager | tail -n 20</pre></div>
 
   <details>
     <summary>第 5 题 · 配置成开机自启，并验证「真的会自启」</summary>
-    <div class="codebox"><button class="copy">复制</button><pre>sudo systemctl enable nginx
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo systemctl enable nginx
 systemctl is-enabled nginx
 systemctl is-active nginx</pre></div>
     <div class="codebox"><button class="copy">复制</button><pre class="out">enabled
 active</pre></div>
     <p><code>is-enabled</code> 只说「配置里写了开机启动」，<code>is-active</code> 说「现在在跑」。两个都要是肯定答案，但这还不算验证过。</p>
     <p><b>A 路线的验证方式比云服务器安全得多：</b>不用 <code>sudo reboot</code>（那会断你几十秒 ssh），直接开关整台机器：</p>
-    <div class="codebox"><button class="copy">复制</button><pre>orb stop dev
+    <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>orb stop dev
 orb start dev
 orb -m dev systemctl is-active nginx</pre></div>
     <div class="codebox"><button class="copy">复制</button><pre class="out">active</pre></div>
@@ -639,26 +980,62 @@ orb -m dev systemctl is-active nginx</pre></div>
   <details>
     <summary>第 6 题 · 弄清「为什么这里不需要密码」，并亲手关一次密码登录</summary>
     <p>这题在 A 路线里分两半：先读懂默认值，再自己动手改一遍。</p>
-    <div class="codebox"><button class="copy">复制</button><pre># ① 默认值：OrbStack 的 SSH 只认密钥
-grep -A 5 -i 'host orb' ~/.ssh/config
+    <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre># ① 默认值：OrbStack 的 SSH 只认密钥
+ssh -G orb | grep -iE 'identityfile|identitiesonly'
 ls -l ~/.orbstack/ssh/id_ed25519
 ls -l ~/.ssh/id_ed25519 2&gt;/dev/null || echo "你还没有自己的密钥"</pre></div>
-    <p>看到 <code>IdentityFile ~/.orbstack/ssh/id_ed25519</code> 就明白了：连接时 ssh 直接拿这把钥匙，服务器也只接受钥匙。<b>密码这条路从一开始就不存在，所以「暴力破解密码」这条路也不存在。</b></p>
-    <div class="codebox"><button class="copy">复制</button><pre># ② 自己装一个 sshd，按真实服务器的规矩配一遍
+    <div class="codebox"><button class="copy">复制</button><pre class="out">identityfile ~/.orbstack/ssh/id_ed25519
+identitiesonly yes</pre></div>
+    <p><b>别用 <code>grep 'host orb' ~/.ssh/config</code> 查这个</b>——那条命令搜的是「文件里怎么写」，而 <code>Host orb</code> 的真身在被 <code>Include</code> 的 <code>~/.orbstack/ssh/config</code> 里，顶层搜不到是正常的。<code>ssh -G</code> 打印的是<b>算完之后真正生效的值</b>，include、默认值、匹配块全算进去了。</p>
+    <p><code>ssh -G</code> 可能还会额外列出 <code>~/.ssh/id_ed25519</code>——它把默认候选也一起打印了，不代表要用。真正管住这件事的是 <code>identitiesonly yes</code>：<b>只从配置里列的钥匙里挑，不会把手上所有私钥都递过去试一遍。</b>加上服务器那头 <code>PasswordAuthentication no</code>，密码这条路两头都关着，所以「暴力破解密码」这条路也不存在。</p>
+    <p><b>你手上应该有两把钥匙，各管一边：</b><code>~/.orbstack/ssh/id_ed25519</code>（387 字节左右，OrbStack 建机器时自己生成的，专连 <code>dev</code>）和 <code>~/.ssh/id_ed25519</code>（400 出头，你给 GitHub 生成的那把）。靠 <code>IdentitiesOnly yes</code> 隔开，连 <code>orb</code> 时不会把 GitHub 那把递过去。<b>密钥是按 Host 分组的，不是一把通吃</b>——两把共存完全正常，一把都别删。</p>
+    <p>两把都得是 <code>-rw-------</code>（600）。私钥一旦变成 644，ssh 直接拒绝使用，报 <code>bad permissions</code>，不会给你「凑合用一下」的选项。</p>
+    <p><b>先装，这一步跳不得。</b>这台 dev 里只有客户端（<code>openssh-client</code>），没有服务端——<code>ssh dev@orb</code> 能进是因为 OrbStack 自己的辅助进程在转发，跟机器里的 sshd 无关。所以 <code>/etc/ssh/sshd_config</code> 压根不存在，直接改会连着报三个 <code>No such file</code> / <code>command not found</code>。</p>
+    <p>装之前先自查，这样「装没装」有个明确判据：</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>command -v sshd || echo "没装"
+ls -l /etc/ssh/sshd_config 2&gt;/dev/null || echo "配置文件也没有"
+
 sudo apt install -y openssh-server
+systemctl is-active ssh
+ls -l /etc/ssh/sshd_config</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">没装
+配置文件也没有
+（apt 安装过程若干行）
+active
+-rw-r--r-- 1 root root 3428 ... /etc/ssh/sshd_config</pre></div>
+    <p><code>command -v</code> 无输出 = PATH 里找不到这个命令，这是判断「装没装」最干净的办法，比 <code>dpkg -l | grep</code> 少一堆无关字段。<b>装完 <code>active</code> 就说明服务已经跑起来了，不用再手动 start</b>——这点和 nginx 一样，包安装时自带的 service 会自动 enable + start。</p>
+    <p><b>装完先接受一件反直觉的事：<code>systemctl is-active ssh</code> 会一直是 <code>inactive</code>，这是正常的。</b>看 <code>systemctl status ssh</code> 里的 <code>TriggeredBy: ● ssh.socket</code> 那一行——现在是<b>socket 激活</b>模式：<code>ssh.socket</code> 常驻监听 22 端口，真有连接进来才 fork 一个 <code>ssh.service</code>，空闲时它本就不存在。<b>判断端口开没开，看 socket 和 <code>ss</code>，不看 <code>ssh.service</code>。</b></p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>systemctl is-active ssh.socket
+ss -lnt | grep ':22' || echo "22 没在监听"
+sudo ss -lntp | grep ':22'
+ls /etc/ssh/ssh_host_*</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">active
+LISTEN 0      4096         0.0.0.0:22        0.0.0.0:*
+LISTEN 0      4096            [::]:22           [::]:*
+（加 sudo 后同样两行，末尾多出 users:(("systemd",pid=1,fd=〈N〉))）
+/etc/ssh/ssh_host_ecdsa_key
+/etc/ssh/ssh_host_ed25519_key
+/etc/ssh/ssh_host_rsa_key</pre></div>
+    <p><b><code>-p</code> 不加 <code>sudo</code> 等于没加。</b><code>ss -p</code> 是靠读 <code>/proc/&lt;pid&gt;/fd</code> 判断 socket 归谁的，非 root 看不到别人的进程，<code>users</code> 列就直接空着——所以普通用户跑 <code>ss -lntp</code> 只能看到「有人在听」，看不到「谁在听」。要确认持有者是 <code>systemd</code> 必须 <code>sudo ss -lntp</code>。<b>输出里少了某一列，先怀疑权限，别怀疑命令写错。</b></p>
+    <p>两行分别对应 <code>0.0.0.0</code>（IPv4 全部地址）和 <code>[::]</code>（IPv6 全部地址）——<b>和 nginx 那个 IPv6 坑是同一件事</b>：双栈要两条 listen 都占住才算真全开。加 <code>sudo</code> 后还能看出<b>两条对应的 fd 不一样</b>（本次实测 52 / 58）——说明 IPv4 和 IPv6 是<b>两条独立的 socket</b>，不是同一个 fd 复用，这正是「只写 <code>listen 80;</code> 会漏掉 IPv6」的原因。三个 <code>ssh_host_*_key</code> 是服务器的身份钥匙，装包时由 <code>ssh-keygen -A</code> 自动生成，旁边配套的 <code>.pub</code> 是公钥；<b>私钥缺了 <code>sshd -t</code> 会直接报 <code>no hostkeys available</code></b>，补一条 <code>sudo ssh-keygen -A</code> 就行。</p>
+    <p>加 <code>sudo</code> 后能看到的 <code>users:(("systemd",pid=1,fd=〈N〉))</code>——括号里是 <code>systemd</code> 而不是 <code>sshd</code>，<b>监听这个 socket 的是 PID 1 本身</b>，这正是 socket 激活的标志：systemd 先把端口占住，有连接再把 fd 交给刚拉起来的 sshd。<code>fd</code> 数字随机器变，别去对。</p>
+    <p><b>然后改配置。注意这里不重启服务</b>——<code>sshd -T</code> 只读磁盘上的配置并算出生效值，<b>进程没在跑也照样能查</b>，这正是它比 <code>cat</code> 强的地方：</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre># ② 按真实服务器的规矩配一遍
 sudo cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak
 
 # 先故意打开密码登录，看一眼「开着的状态」长什么样
-sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
-sudo sshd -t
-sudo systemctl restart ssh
+sudo sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+sudo sshd -t &amp;&amp; echo "语法 OK"
 sudo sshd -T | grep -E 'passwordauthentication|pubkeyauthentication'</pre></div>
     <div class="codebox"><button class="copy">复制</button><pre class="out">passwordauthentication yes
 pubkeyauthentication yes</pre></div>
+    <div class="warn">
+      <b>为什么写 <code>^#*</code> 而不是 <code>^#\?</code>：</b><code>\?</code> 是 GNU sed 的扩展，反斜杠在复制粘贴里极容易丢，丢了就报 <code>unterminated 's' command</code>——报错位置还会指到字符串之外，光看数字根本对不上。<code>#*</code> 是 POSIX BRE，匹配零个或多个 <code>#</code>，效果完全一样，任何 sed 都认。<b>给别人的命令里少放反斜杠，能省掉一半这类事故。</b><br>
+      <b>另一个坑：改主配置可能压根不生效。</b>Ubuntu 24.04 之后 <code>sshd_config</code> 顶部有 <code>Include /etc/ssh/sshd_config.d/*.conf</code>，而 sshd_config 的规则是<b>同一个关键字第一次出现才生效</b>——drop-in 里的值压过主文件。所以 <code>sshd -T</code> 仍是 <code>no</code> 时别怀疑 sed 写错了，先跑 <code>ls /etc/ssh/sshd_config.d/</code> 和 <code>grep -rn PasswordAuthentication /etc/ssh/sshd_config.d/</code>。
+    </div>
     <p>然后再关掉，并确认真的关掉了：</p>
-    <div class="codebox"><button class="copy">复制</button><pre>sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
-sudo sshd -t
-sudo systemctl restart ssh
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo sshd -t &amp;&amp; echo "语法 OK"
 sudo sshd -T | grep passwordauthentication</pre></div>
     <div class="codebox"><button class="copy">复制</button><pre class="out">passwordauthentication no</pre></div>
     <div class="note">
@@ -669,34 +1046,59 @@ sudo sshd -T | grep passwordauthentication</pre></div>
 
   <details>
     <summary>第 7 题 · 加一个 404 页面</summary>
-    <div class="codebox"><button class="copy">复制</button><pre>sudo vim /etc/nginx/sites-available/mysite
-# 在 server 块里加：
-#   error_page 404 /404.html;
-#   location = /404.html { internal; }
+    <p><b>先回答「加在哪」：加在 <code>server { }</code> 里面，位置随便，放在最后（<code>}</code> 前一行）完全没问题。</b>nginx 同层指令不看先后顺序。但<b>必须在大括号里面</b>——写到文件末尾那个 <code>}</code> 之后的空行上，就跑到 http 层去了，nginx 会报 <code>"location" directive is not allowed here</code>。</p>
+    <p>加完之后，<code>mysite</code> 整份应该长这样，最后四行是新加的：</p>
+    <div class="codebox run" data-run="粘进 vim 的内容 · 不在终端直接跑"><button class="copy">复制</button><pre>server {
+    listen 80;
+    listen [::]:80;
+    server_name mysite.local;
+    add_header X-Site mysite always;
+    root /var/www/mysite;
+    index index.html;
 
-sudo tee /var/www/mysite/404.html &gt;/dev/null &lt;&lt;'EOF'
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location ~* \.(css|js|png|jpg|svg)$ {
+        expires 7d;
+    }
+
+    error_page 404 /404.html;
+    location = /404.html {
+        internal;
+    }
+}</pre></div>
+    <p>不知道自己那份跟它差多少，先看一眼再改（<code>-T</code> 打的是展开后的全量配置）：</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo nginx -T | grep -n -A 18 'server_name mysite.local'</pre></div>
+    <p><b>按键顺序</b>：想整体替换就 <code>:set paste</code> → <code>ggdG</code> 清空 → <code>i</code> → <code>Cmd+V</code> → <code>Esc</code> → <code>:wq</code>。只想追加就 <code>G</code> 跳到 <code>}</code> 那行 → <code>O</code>（大写字母 O，在光标所在行<b>上方</b>新开一行，正好落在 <code>}</code> 前）→ 粘那四行 → <code>Esc</code> → <code>:wq</code>。</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>sudo tee /var/www/mysite/404.html &gt;/dev/null &lt;&lt;'EOF'
 &lt;!DOCTYPE html&gt;&lt;html lang="zh-CN"&gt;&lt;meta charset="utf-8"&gt;
 &lt;title&gt;404&lt;/title&gt;&lt;h1&gt;这个页面不存在&lt;/h1&gt;&lt;p&gt;&lt;a href="/"&gt;回首页&lt;/a&gt;&lt;/p&gt;
 EOF
 sudo chown www-data:www-data /var/www/mysite/404.html
-sudo nginx -t &amp;&amp; sudo systemctl reload nginx
-curl -I -H "Host: mysite.local" http://127.0.0.1/nope</pre></div>
-    <div class="codebox"><button class="copy">复制</button><pre class="out">HTTP/1.1 404 Not Found
-Server: nginx/1.24.0 (Ubuntu)
-Content-Type: text/html
-
-（用浏览器打开时，看到的是「这个页面不存在」而不是 nginx 默认页）</pre></div>
-    <p><code>location = /404.html { internal; }</code> 里的 <code>=</code> 是精确匹配，<code>internal</code> 表示「只能被 nginx 内部跳转，外部不能直接访问这个地址」。不加 <code>internal</code> 也能用，但别人可以手动打开 <code>/404.html</code>，看着很怪。</p>
-    <p>注意 <code>curl</code> 那行加了 <code>-H "Host: mysite.local"</code>——因为 404 页面配在 <code>mysite</code> 这个 server 块里，不带 Host 会落到 default 站点，看到的还是默认 404。</p>
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx</pre></div>
+    <p>验证要跑<b>两条</b>，少一条就测不出 <code>internal</code> 到底生效没有：</p>
+    <div class="codebox run dev" data-run="dev 虚拟机 · $"><button class="copy">复制</button><pre>curl -s -H "Host: mysite.local" http://127.0.0.1/nope | grep -o '&lt;h1&gt;.*&lt;/h1&gt;'
+curl -sI -H "Host: mysite.local" http://127.0.0.1/404.html | head -n 1</pre></div>
+    <div class="codebox"><button class="copy">复制</button><pre class="out">&lt;h1&gt;这个页面不存在&lt;/h1&gt;
+HTTP/1.1 404 Not Found</pre></div>
+    <p>第一条证明「不存在的地址返回的是<b>你写的</b>那个 404 页」，不是 nginx 默认页。第二条证明 <code>internal</code> 真的生效——<b>外部直接访问 <code>/404.html</code> 拿到 404 而不是 200</b>。如果第二条回了 <code>200</code>，<code>internal</code> 就没起作用，原因基本就在下面这段。</p>
+    <div class="warn">
+      <b><code>location = /404.html</code> 里 <code>=</code> 后面那个空格不能省。</b>写成 <code>location =/404.html</code>，nginx 把 <code>=/404.html</code> 当成<b>一个普通的路径前缀</b>去匹配，而任何 URI 都不会以 <code>=</code> 开头，于是这个 location 永远选不中——<code>internal</code> 静默失效，<code>nginx -t</code> 一声不响。<b>这类「语法没错、逻辑没生效」的错最难查，只能靠上面第二条 <code>curl</code> 当判据。</b><br>
+      <b><code>error_page</code> 里写的是 URI，不是文件路径：</b><code>/404.html</code> 会按 <code>root</code> 拼成 <code>/var/www/mysite/404.html</code>；写成完整文件路径反而找不到。
+    </div>
+    <p>另外 <code>curl</code> 里的 <code>-H "Host: mysite.local"</code> 不能去掉：404 页面配在 <code>mysite</code> 这个 server 块里，不带 Host 会落到 default 站点，看到的还是 nginx 默认 404。</p>
   </details>
 
   <details>
     <summary>第 8 题 · 用一条命令把「部署 + 自检」连起来</summary>
-    <div class="codebox"><button class="copy">复制</button><pre>cat &gt; ~/deploy.sh &lt;&lt;'EOF'
+    <div class="codebox run mac" data-run="Mac 终端 · %"><button class="copy">复制</button><pre>cat &gt; ~/python-learn/day27/deploy.sh &lt;&lt;'EOF'
 #!/bin/bash
 set -euo pipefail
 HOST="${1:-dev@orb}"
 SITE="${2:-$HOME/site}"
+SCRIPT="$HOME/python-learn/day27/deploy-check.sh"
 
 echo "== 同步文件 =="
 rsync -avz --delete "$SITE/" "$HOST":~/site/
@@ -707,27 +1109,32 @@ ssh "$HOST" "sudo cp -r ~/site/. /var/www/html/ &amp;&amp; \
              sudo nginx -t &amp;&amp; sudo systemctl reload nginx"
 
 echo "== 自检 =="
-ssh "$HOST" "bash ~/deploy-check.sh"
+ssh "$HOST" "bash -s" &lt; "$SCRIPT"
 EOF
-chmod 755 ~/deploy.sh
+chmod 755 ~/python-learn/day27/deploy.sh
 
 # 今天跑这个
-~/deploy.sh dev@orb</pre></div>
+~/python-learn/day27/deploy.sh dev@orb</pre></div>
     <div class="codebox"><button class="copy">复制</button><pre class="out">== 同步文件 ==
-sending incremental file list
-index.html
-
-sent 1,024 bytes  received 45 bytes  713.00 bytes/sec
-total size is 612  speedup is 0.57
+Transfer starting: 2 files
+sent 114 bytes  received 20 bytes  1340000 bytes/sec
+total size is 1109  speedup is 8.28
 
 == 上线 ==
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
 nginx: configuration file /etc/nginx/nginx.conf test is successful
 
 == 自检 ==
 检查目标：本机 nginx
-  OK    nginx 服务在跑
-  OK    ...
+OK    nginx 服务在跑
+...
+OK    IPv4/IPv6 命中同一个（207 / 207）
 全部通过</pre></div>
+    <div class="warn">
+      <b>自检那行千万别写 <code>ssh "$HOST" "bash ~/xxx.sh"</code>。</b>双引号里的 <code>~</code> <b>不会被本地 shell 展开</b>，原样送到远端才按<b>远端的 HOME</b> 解析——Mac 的 <code>~</code> 是 <code>/Users/loogn</code>，机器里是 <code>/home/loogn</code>，两个不同的目录。实测就是这么翻的：<code>bash: /home/loogn/python-learn/day27/deploy-check.sh: No such file or directory</code>，而文件明明躺在 Mac 上。<br>
+      <b>解法是让脚本不落地：<code>ssh "$HOST" "bash -s" &lt; "$SCRIPT"</code></b>——<code>bash -s</code> 从标准输入读脚本，内容直接流过去，远端有没有这个文件都无所谓。这条路换成云服务器也照样通，比先 <code>scp</code> 再执行更省一步。<br>
+      <b>对比着记：</b><code>orb -m dev bash ~/x.sh</code> 里的 <code>~</code> 在<b>引号外、词首</b>，由 Mac 展开成绝对路径再传进去，所以能跑。<b>同一个 <code>~</code>，有没有被引号包住，结果完全相反。</b>
+    </div>
     <p>这个脚本就三行有效内容，但它把「传文件、搬位置、改属主、查语法、重载、自检」六件事固定成了一条命令。<b>以后每次改页面只要 <code>~/deploy.sh</code></b>——手动步骤越少，漏步骤的可能越小。</p>
     <p>注意它用 <code>set -euo pipefail</code>：任何一步失败就停，不会出现「文件没传上去但 nginx 已经 reload 了」这种半吊子状态。也注意 <code>HOST</code> 的默认值写成了 <code>dev@orb</code>——<b>换成云服务器时，这个脚本一个字都不用改</b>，只要 <code>~/deploy.sh loogn@你的IP</code>。这就是「A 和 B 技术部分一致」最直接的证据。</p>
   </details>
@@ -739,7 +1146,7 @@ nginx: configuration file /etc/nginx/nginx.conf test is successful
 
 <section>
   <h2><span class="n">✎</span>笔记与必做三件事</h2>
-  <div class="codebox"><button class="copy">复制</button><pre># D027 部署笔记
+  <div class="codebox run off" data-run="笔记模板 · 不用在终端跑"><button class="copy">复制</button><pre># D027 部署笔记
 
 ## 一、我的路线
 选了：A（OrbStack 容器 → Linux 虚拟机 dev）
@@ -776,7 +1183,7 @@ Connection refused → nginx 没跑
 1.</pre></div>
   <ul class="task">
     <li><b>让页面在另一台设备上打开。</b>在 Mac 上跑 <code>ipconfig getifaddr en0</code> 拿局域网 IP，手机连同一个 Wi-Fi，浏览器打开 <code>http://那个IP</code>（80 端口，不带 :8080）。打得开就截图存进 <code>day27/</code>——这是今天唯一的硬证据。<br>打不开先查两处：OrbStack 设置里 <b>Expose ports to LAN</b> 是不是开着；手机是不是真的在同一个 Wi-Fi（有些路由器开了「访客网络隔离」，设备之间互相看不见）。</li>
-    <li><b>把 deploy-check.sh 跑通，八项全绿。</b>有一项红了就顺着第 7 节查——检查项红了不是脚本写错，是真有问题。</li>
+    <li><b>把 deploy-check.sh 跑通，十一项全绿。</b>记得先 <code>bash -n</code> 过一遍语法，再进机器跑。有一项红了就顺着第 7 节查——检查项红了不是脚本写错，是真有问题。</li>
     <li><b>写下「我是怎么把它弄上线的」三条步骤。</b>下周如果你要重做一次，这三条能让你十分钟完成，而不是重新摸索一遍。</li>
   </ul>
   <div class="note">
@@ -789,7 +1196,7 @@ Connection refused → nginx 没跑
 </section>
 
 <footer>
-  📌 D027 的产出是 一个能被其他设备打开的页面 + deploy-check.sh + 部署笔记<br>
+  📌 D027 的产出是 一个能被其他设备打开的页面 + deploy-check.sh + troubleshoot.sh + 部署笔记<br>
   明天 D028：第 4 周复盘——Linux 与 Git 两份速查表，把这四天真正用得上的东西收成一页
 </footer>
 

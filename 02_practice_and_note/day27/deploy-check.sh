@@ -12,6 +12,16 @@ check() {
   fi
 }
 
+no_new_error() {
+  local b a
+  b=$(onecho "sudo wc -l /var/log/nginx/error.log" | awk '{print $1}')
+  curl -4 -fsS -o /dev/null -H "Host: mysite.local" http://localhost/ 2>/dev/null || true /
+  a=$(onecho "sudo wc -l /var/log/nginx/error.log" | awk '{print $1}')
+  [ -n "$b" ] && [ -n "$a" ] || return 0
+  [ "$a" -gt "$b" ] || return 0
+  ! onecho "sudo tail -n +$((b + 1)) /var/log/nginx/error.log" | grep -q '$$error$$'
+}
+
 # 同一个 Host、两个协议栈各测一次
 v4=$(curl -4 -s -o /dev/null -w '%{size_download}' -H "Host: mysite.local" http://localhost)
 v6=$(curl -6 -s -o /dev/null -w '%{size_download}' -H "Host: mysite.local" http://localhost)
@@ -28,6 +38,7 @@ check "第二站点页面存在"                  test -f /var/www/mysite/index.
 check "本级 HTTP 200（IPv4）"             bash -c "curl -4 -fsS -o /dev/null http://127.0.0.1"
 check "IPv4/IPv6 命中同一个（$v4 / $v6）" test -n "$v4" -a "$v4" = "$v6"
 check "错误日志近 10 行无 error"          bash -c "! sudo tail -n 10 /var/log/nginx/error.log | grep -qi '\[error\]'"
+check "本次请求未产生新 error"            no_new_error
 
 if [[ $fail -eq 0 ]]; then
   echo "全部通过"
