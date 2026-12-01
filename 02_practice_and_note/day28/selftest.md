@@ -8,9 +8,10 @@
 4. `grep -v "200"` 是干什么的？
    **反选**输出不行 200 的行，用于排错
 5. `find . -name *.py` 不加引号会怎样？
-   加引号的时候，shell 会先在当前目录把 `*.py` 展开成实际文件名；没有引号 zsh 直接报 no matches found: *.py
+   **不加引号**时 shell 先展开：当前目录里有 .py 就展开成那几个文件名，`-name` 只吃到第一个、子目录全漏（不报错，结果少一半）；当前目录没有 .py，zsh 直接报 `no matches found` 不执行（bash 会把字面量传过去，碰巧能用）。所以 `-name` 后的模式一律加引号。
 6. 为什么 ssh 私钥必须 chmod 600？
-   权限太宽时 ssh 会认为这把钥匙被动过从而拒绝使用，而且只在 `ssh -v` 里给一行 `UNPROTECTED PRIVATE KEY FILE`，**正常使用时毫无提示**。
+   权限太宽时 ssh **直接拒绝使用**，而且**正常使用就会打印一大段告警**（不需要 `-v`）：`@@@@@ WARNING: UNPROTECTED PRIVATE KEY FILE!` + `Permissions 0644 ... are too open` + `Load key ...: bad permissions`。
+   唯一「没提示」的情况是这把 key 已被 ssh-agent 加载过——走 agent 就不查文件权限。
    四个数记牢：`.ssh 700、私钥 600、公钥 644、config 600`。
 7. `> f 2>&1` 和 `2>&1 > f` 差在哪？
    **&1** 复制的是「此刻 stdout 指向哪里」。前者是 stdout 和 stderr 一起进文件；后者是 stderr 先跟着「屏幕」，stdout 再进文件，报错留在屏幕上、文件里只有正常输出。

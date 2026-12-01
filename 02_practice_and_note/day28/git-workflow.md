@@ -2,8 +2,8 @@
 
 ## 每天的三步
 1. 改文件 → `git status --short` 看改了什么（左暂存右工作区）
-2. `git add -A` → `git dif` --cached` 看这次要提交什么（必看！）
-3. `git commit -m` "写清做了什么" → `git pull --rebase` → `git push`
+2. `git add -A` → `git diff --cached` 看这次要提交什么（必看！）
+3. `git commit -m "写清做了什么"` → `git pull --rebase` → `git push`
 
 ## 我的 gl 做了什么（逐行解释）
 ```

@@ -6,8 +6,8 @@
 | -l | lines，换行符个数 | 数文件行数 |
 | -w | words，空白分隔的词数 | 数词数 |
 | -c | bytes，字节数 | 等于文件真实体积，相当于 `ls -l` 的第五列 |
-| -m | chars，字符数 | 收 locate 影响，一个汉字算 1 |
-| -L | 最长一行的显示宽度 |  |
+| -m | chars，字符数 | 受 **locale** 影响，一个汉字算 1 |
+| -L | 最长一行的显示宽度（列数） | Tab 补到 8 的倍数、中文占 2 列；macOS 也支持（`wc -L /etc/hosts` → 56）|
 | (无) | 同时输出 l、w、c 三列 | 默认行为 | 
 
 **注意：** `wc -l` 在最后一行没有换行符时则不计入，而且多文件时会带 total 行，此时用 `wc -l | tr -d ' '`
@@ -36,7 +36,8 @@
 | -a | 连 0 块的伪文件系统一起列 |
 | -P | POSIX 格式，脚本里用这个更稳 |
 
-| 对比 | GNU Linux | macOS / BSD |
+| 想做什么 | GNU Linux | macOS / BSD |
+| --- | --- | --- |
 | 显示文件系统类型那一列 | df -T | 没有对应项，得用 mount |
 | 只看某种类型 | df -t ext4 | df -T apfs |
 | 排除某种类型 | df -x tmpfs | df -t devfs |
@@ -51,11 +52,11 @@ du -sh ~/.Trash ~/Library/Caches
 ```
 
 ## grep —— g 是 global（对全文所有行），re 是正则，p 是 print —— 搜文件内容
-- grep [选项] 模式 [文件名...]（选项可以写在任何位置；模式后面出现的内容一律当文件名）
+- grep [选项] 模式 [文件名...]（GNU 下选项可混排；**macOS/BSD 必须全写在模式之前**，否则被当成文件名；模式后面一律当文件名）
   **常用找文件**
   ```
   grep -rn "关键词" .                      # 内容搜索（代码必带 -rn）
-  grep -rn --include="*.py" "TODO" .      # 限定文件类型
+  grep -rn --include="*.py" "TODO" .      # 限定文件类型（GNU 专有，macOS 不支持）
   grep -v " 200 " access.log              # 反选（排错第一招）
   ```
 
@@ -147,8 +148,8 @@ du -sh ~/.Trash ~/Library/Caches
 **N = 你要统计的那一列；uniq 前必须 sort**
 
 `awk '模式 { 动作 }' 文件` 
-- 把行拆成字段再算，自动按空白（或 -F 指定的分隔符）把每行切开，$1 是第一列、$2 是第二列、$NF 取最后一列、NR 是总行数
-- 模式不写就是“每行都算”，动作不写就是 print $0（打印整行）。所以 `awk '{}' f` 等于 `cat f`
+- 把行拆成字段再算，自动按空白（或 -F 指定的分隔符）把每行切开，$1 是第一列、$2 是第二列、$NF 取最后一列；$0 是整行，NR 是当前第几行（只有 END 块里的 NR 才等于总行数），NF 是这行有几个字段
+- 模式不写就是“每行都算”，动作不写就是 print $0（打印整行）。但 `awk '{}' f` 是空动作块、什么都不打印，要等价于 cat 得写 `awk '1' f` 或 `awk '{print}' f`
 
 ## 权限
 ```
@@ -167,7 +168,7 @@ sudo -u www-data test -r 文件      「那个用户到底读不读得到」
 | cmd >> f | 追加（循环里默认用这个）|
 | cmd 2> f | 只收报错 |
 | cmd > f 2>&1 | 全收（顺序不能反）|
-| cmd | tee f | 既存又看 |
+| cmd \| tee f | 既存又看 |
 | set -o pipefail | 管道里任一失败就算失败 |
 | set -e | 命令失败就退出 |
 | set -u | 用未定义变量就报错 |
@@ -183,11 +184,11 @@ tar -czf out.tar.gz --exclude="*.log" 目录/
 ## 进程与服务
 | 命令 | 意义 |
 | --- | --- |
-| ps aux | grep 名字 |  |
+| ps aux \| grep 名字 | 查进程 |
 | lsof -i :8080 | 谁占了端口 |
-| systemctl status|start|restart|enable 服务 | |
+| systemctl status / start / restart / enable 服务 | 服务状态与开关 |
 | journalctl -u 服务 -n 30 | 服务日志 |
-| du -sh */ | sort -h | 谁占空间 |
+| du -sh * \| sort -h | 谁占空间 |
 | df -h | 磁盘剩多少 |
 
 ## 排错第一反应
@@ -196,6 +197,10 @@ tar -czf out.tar.gz --exclude="*.log" 目录/
 [x] 报 illegal option    → BSD 与 GNU 差异，换参数或装 GNU 版
 [x] 命令无声失败         → echo $? 看退出码，别只看输出
 
-## 我这周实际踩的（自己补）
+## 我这周实际踩的
 1. `for line in $(cat f)` 逐行读，按空格也切；要用 `while IFS= read -r`
-2. `sed -i` 生成了一个怪名字文件，原因是 BSD sed 把参数当备份后缀，要用 `sed -i ''` 或改用 `perl -i -pe`
+2. `sed -i` 生成了一个怪名字文件 → BSD sed 的 `-i` 必须跟备份后缀，Mac 上写 `sed -i ''`；`\?` 在粘贴时容易丢，跨平台一律用 `perl -i -pe`
+3. `if [[ $fail -eq 0]]` 报 `syntax error near unexpected token` → `[[ ]]` 里每个词之间都要有空格，写成 `0 ]]`；`bash -n 脚本` 能一次抓全所有语法错
+4. `ss -lntp` 的 users 列是空的 → `-p` 不加 `sudo` 等于没加，普通用户读不到别人进程的 fd
+5. `systemctl is-active ssh` 显示 `inactive` 不一定是坏了 → ssh 常由 `ssh.socket` 激活，以 `ss -lnt` 里有 22 才算数
+6. `df -T` 报 `option requires an argument`、`awk -W version` 报 `unknown option -W ignored` → BSD 与 GNU 同名不同义：macOS 的 `df -T` 要参数（筛选），`awk` 版本得用 `--version`
