@@ -10,7 +10,7 @@
 | -L | 最长一行的显示宽度（列数） | Tab 补到 8 的倍数、中文占 2 列；macOS 也支持（`wc -L /etc/hosts` → 56）|
 | (无) | 同时输出 l、w、c 三列 | 默认行为 | 
 
-**注意：** `wc -l` 在最后一行没有换行符时则不计入，而且多文件时会带 total 行，此时用 `wc -l | tr -d ' '`
+**注意：** `wc -l` 数的是换行符，最后一行没有换行符就少算 1；多文件时末尾会多出 total 行。脚本里要纯数字用 `wc -l < 文件`
 
 ## du（= disk usage 磁盘占用） VS df（= disk free 磁盘剩余）
 - du 常用选项
@@ -56,7 +56,7 @@ du -sh ~/.Trash ~/Library/Caches
   **常用找文件**
   ```
   grep -rn "关键词" .                      # 内容搜索（代码必带 -rn）
-  grep -rn --include="*.py" "TODO" .      # 限定文件类型（GNU 专有，macOS 不支持）
+  grep -rn --include="*.py" "TODO" .      # 限定文件类型
   grep -v " 200 " access.log              # 反选（排错第一招）
   ```
 
@@ -77,7 +77,7 @@ du -sh ~/.Trash ~/Library/Caches
   | --- | --- |
   | -r | 递归目录 |
   | -R | 递归并跟随所有符号链接 |
-  | --include='*.py' | 只搜匹配的文件（GNU 扩展，BSD 不支持）|
+  | --include='*.py' | 只搜匹配的文件（macOS 实测可用）|
   | --exclude-dir=.git | 跳过目录（同上） |
 
   3. 输出形式：
@@ -100,7 +100,7 @@ du -sh ~/.Trash ~/Library/Caches
 - 模式：
   -e —— 显式划出模式   
   -F —— 找字面文本  
-  默认、-E、-P —— 正则表达（只认 `^ $ . * [ ]` 这六个）   
+  默认 BRE 只认 `^ $ . * [ ]` 这六个；`-E` / `-P` 才认 `+ ? | ( ) { }`   
   **注意：** 其余正则必须前面加 **-E** ，否则就会按文本查找，如：`grep -E 'ab+' 文件名`
 
 - 退出码：
@@ -139,8 +139,8 @@ du -sh ~/.Trash ~/Library/Caches
   | `-type f/d/l` 和 `-empty` | 按类型（普通文件 / 目录 / 符号链接 / 空文件或空目录） |
   | `-mtime -/+天数` 和 `-mmin -/+分钟数` 和 `-newer 文件名` | 按时间，`-` 表示「之内」，`+` 表示 「之前」 |
   | `-size -/+数字c（字节）/k/M/G` | 按大小 |
-  | `-perm``-user` | 按权限和属主 |
-  | `-maxdepth``-mindepth` | 按深度 |
+  | `-perm` / `-user` | 按权限和属主 |
+  | `-maxdepth` / `-mindepth` | 按深度 |
   | 空格（AND）、`-o`（OR）、`! `(取反) | 组合条件 |
 
 ## 统计（一条管道通吃）
@@ -188,14 +188,13 @@ tar -czf out.tar.gz --exclude="*.log" 目录/
 | lsof -i :8080 | 谁占了端口 |
 | systemctl status / start / restart / enable 服务 | 服务状态与开关 |
 | journalctl -u 服务 -n 30 | 服务日志 |
-| du -sh * \| sort -h | 谁占空间 |
 | df -h | 磁盘剩多少 |
 
 ## 排错第一反应
-[x] 报 Permission denied → ls -l 看属主 + ls -ld 看上级目录 x 位
-[x] 报 command not found → which -a 名字，看 PATH
-[x] 报 illegal option    → BSD 与 GNU 差异，换参数或装 GNU 版
-[x] 命令无声失败         → echo $? 看退出码，别只看输出
+- 报 Permission denied → ls -l 看属主 + ls -ld 看上级目录 x 位
+- 报 command not found → which -a 名字，看 PATH
+- 报 illegal option    → BSD 与 GNU 差异，换参数或装 GNU 版
+- 命令无声失败         → echo $? 看退出码，别只看输出
 
 ## 我这周实际踩的
 1. `for line in $(cat f)` 逐行读，按空格也切；要用 `while IFS= read -r`
