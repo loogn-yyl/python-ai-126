@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D033 学习包 · Python 操作 MySQL</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 033 · 第 5 周 · 数据库</div>
+  <h1>用 Python 操作 MySQL：从拼 SQL 到写对象</h1>
+  <p>前 32 天写的 Python 都在操作文件。<b>从今天起操作服务——要管连接、管事务、还要防住 SQL 注入。</b></p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🐍 pymysql</span>    <span>🧩 SQLAlchemy 2.0</span>    <span>📄 day33/*.py</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：四小时，一半时间在跟连接池和事务较劲</h2>
+<div class="timeline">
+<div class="tl"><b>30 分钟</b><span>第 1 节：建虚拟环境、装三个包（有个必踩的坑）</span></div>
+<div class="tl"><b>40 分钟</b><span>第 2、3 节：连接、游标、参数化查询、SQL 注入</span></div>
+<div class="tl"><b>40 分钟</b><span>第 4 节：事务，以及「忘了 commit」这个事故</span></div>
+<div class="tl"><b>60 分钟</b><span>第 5、6 节：SQLAlchemy，用对象代替 SQL</span></div>
+<div class="tl"><b>50 分钟</b><span>第 7 节：ORM 查询与关系</span></div>
+<div class="tl"><b>20 分钟</b><span>第 8 节：判断标准 + 笔记</span></div>
+</div>
+<div class="note"><b>前 32 天写的 Python 都是「操作文件」，今天开始「操作服务」。</b>差别在于：<b>文件是本地的、独占的、随时可重来的；数据库是远程的、共享的、改错了别人也会看到。</b>所以今天有两个新东西要适应——<b>连接</b>（要建立、要关闭、会断）和<b>事务</b>（要么全成，要么全败）。</div>
+<div class="purple"><b>今天会写两种风格做同一件事：</b>前半段用 <code class="inline">pymysql</code> 直接写 SQL，后半段用 SQLAlchemy 写对象。<b>学完你要能回答一个问题：什么情况下该用哪个？</b>这是面试最常问的「你项目里怎么访问数据库」，也是实际工作中每天都要做的判断。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>准备环境：三个包，其中一个是隐形的</h2>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn
+python3 -m venv .venv
+source .venv/bin/activate
+
+pip install pymysql sqlalchemy cryptography</pre></div>
+<pre class="out">Successfully installed cryptography-46.0.3 pymysql-1.1.2 sqlalchemy-2.0.44</pre>
+<div class="danger"><b>第三个包 <code class="inline">cryptography</code> 是大多数人会漏掉的，而且报错信息非常难懂。</b><br>MySQL 8 默认用 <code class="inline">caching_sha2_password</code> 认证插件，<code class="inline">pymysql</code> 要实现这个算法<b>必须依赖 <code class="inline">cryptography</code></b>。不装的话连接时抛：<br><code class="inline">RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods</code><br><b>这个报错发生在 connect() 阶段，看起来像「连不上数据库」，实际是「缺一个 Python 包」。</b></div>
+<div class="warn"><b>为什么一定要虚拟环境？</b>这三个包版本耦合很紧：SQLAlchemy 2.x 不兼容 1.x 的写法，pymysql 1.x 改了默认编码处理。<b>装在系统 Python 里，将来另一个项目要旧版本，你就会被卡住。</b><br><br><b>验证装对了：</b></div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python3 -c "import pymysql, sqlalchemy, cryptography; print(pymysql.__version__, sqlalchemy.__version__)"</pre></div>
+<pre class="out">1.1.2 2.0.44</pre>
+</section>
+
+<section>
+  <h2><span class="n">2</span>第一次连接：五步，缺一步就出错</h2>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import pymysql
+
+conn = pymysql.connect(
+    host="127.0.0.1",
+    port=3306,
+    user="root",
+    password="",          # brew 装的 MySQL 默认 root 无密码
+    database="bookloop",
+    charset="utf8mb4",
+)
+
+try:
+    with conn.cursor() as cur:                      # ② 拿游标
+        cur.execute(                                 # ③ 执行
+            "SELECT book_id, title, price FROM book WHERE category = %s",
+            ("科幻",),                               # ④ 参数用元组传，注意那个逗号
+        )
+        rows = cur.fetchall()                        # ⑤ 取结果
+        for row in rows:
+            print(row)
+finally:
+    conn.close()                                     # ⑥ 关连接</pre></div>
+<pre class="out">(2, '三体', Decimal('23.00'))
+(3, '三体Ⅱ·黑暗森林', Decimal('32.00'))
+(10, '三体Ⅲ·死神永生', Decimal('38.00'))</pre>
+<div class="note"><b>三个细节：</b><br>① <code class="inline">("科幻",)</code> 这个<b>逗号不能少</b>。写成 <code class="inline">("科幻")</code> 它只是一个字符串，pymysql 会按字符逐个拆分去绑定参数，报 <code class="inline">TypeError: not all arguments converted</code>。<b>单元素元组的逗号，是 Python 里最经典的坑之一。</b><br>② <code class="inline">price</code> 返回的是 <code class="inline">Decimal</code> 不是 float——<b>这是对的</b>，DECIMAL 列就该用 Decimal 接，转成 float 就丢了精度（D029 讲过）。<br>③ <code class="inline">with conn.cursor()</code> 只关游标，<b>不关连接</b>。<code class="inline">with conn</code> 也只管提交/回滚，同样不关连接。<b>连接必须显式 <code class="inline">conn.close()</code>，或者交给连接池。</b></div>
+<h3>返回字典而不是元组</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from pymysql.cursors import DictCursor
+
+conn = pymysql.connect(
+    host="127.0.0.1", user="root", password="",
+    database="bookloop", charset="utf8mb4",
+    cursorclass=DictCursor,          # 只多这一行
+)
+with conn.cursor() as cur:
+    cur.execute("SELECT book_id, title FROM book LIMIT 2")
+    for row in cur.fetchall():
+        print(row["book_id"], row["title"])</pre></div>
+<pre class="out">1 红楼梦
+2 三体</pre>
+<div class="ok"><b>真实项目里几乎都用 DictCursor。</b>原因不是好看，是<b>「按列名取值」比「按位置取值」抗变化</b>——<code class="inline">SELECT *</code> 时列的增减不会让代码错位，而元组下标 <code class="inline">row[3]</code> 在加了一个字段之后就全错了，<b>而且不报错。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>参数化查询：先看它有多容易被忽略</h2>
+<p>下面这段代码看起来完全正常——从用户输入里拿个关键字，拼进 SQL 去模糊查。</p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>name = input("书名关键字：")
+sql = "SELECT book_id, title FROM book WHERE title LIKE '%" + name + "%'"
+cur.execute(sql)
+print(cur.fetchall())</pre></div>
+<p>正常输入 <code class="inline">三体</code>，返回 3 条，一切正常。<b>现在输入这一串：</b></p>
+<div class="codebox run off" data-run="输入内容"><button class="copy">复制</button><pre>x%' OR '1'='1' -- </pre></div>
+<pre class="out">((1, '红楼梦'), (2, '三体'), (3, '三体Ⅱ·黑暗森林'), (4, '算法导论'), ...共 12 条)</pre>
+<div class="danger"><b>整张表被拉出来了。</b>拼接后的 SQL 变成了：<br><code class="inline">SELECT ... WHERE title LIKE '%x%' OR '1'='1' -- %'</code><br><b><code class="inline">OR '1'='1'</code> 让条件永远成立</b>，<b><code class="inline">--</code> 把后面那个多余的引号注释掉了</b>（不然语法不闭合会报错）。<b>这是教科书级的注入，两秒钟就能构造出来。</b><br><br><b>如果这句是 <code class="inline">DELETE</code> 或 <code class="inline">UPDATE</code>，整张表的数据就没了。</b>这就是为什么「千万别用字符串拼 SQL」是一条没有例外的规矩。</div>
+<h3>正确写法：让驱动去拼，你只传值</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>name = input("书名关键字：")
+cur.execute(
+    "SELECT book_id, title FROM book WHERE title LIKE %s",
+    (f"%{name}%",),                  # 通配符放在值里，不要放进 SQL 字符串
+)
+print(cur.fetchall())</pre></div>
+<pre class="out">((2, '三体'), (3, '三体Ⅱ·黑暗森林'), (10, '三体Ⅲ·死神永生'))</pre>
+<p>同样输入那串攻击字符，这次：</p>
+<div class="codebox run off" data-run="输入内容"><button class="copy">复制</button><pre>x%' OR '1'='1' -- </pre></div>
+<pre class="out">()            # 空元组，一条都查不到</pre>
+<div class="ok"><b>参数化查询的原理：SQL 语句先被「编译」成一个模板，参数后到，永远只当值处理，不当语法。</b>所以注入字符串会原样变成一个「书名里包含 <code class="inline">x%' OR '1'='1' -- </code> 的书」——当然找不到，返回空。<b>不是「被过滤了」，是「根本不可能变成语法」。</b><br><br><b>这就是为什么参数化比「自己写转义函数」可靠：</b>转义是黑名单，总有漏的编码、漏的字符集；参数化是<b>结构上不可能</b>。</div>
+<div class="warn"><b>pymysql 的占位符是 <code class="inline">%s</code>，不是 <code class="inline">?</code>。</b>这个 <code class="inline">%s</code> 和 Python 的字符串格式化<b>没有关系</b>，它只是 MySQLdb 沿袭下来的一种方言。<b>写成 <code class="inline">?</code> 会报语法错</b>；而写成 <code class="inline">%d</code> 或 <code class="inline">%(name)s</code> 则要看驱动版本，<b>新项目一律用 <code class="inline">%s</code> + 元组</b>。<br><br><b>还有一条：表名、列名不能参数化。</b><code class="inline">SELECT * FROM %s</code> 是无效的——因为参数化只作用于「值」，不作用于「标识符」。<b>要动态表名，只能用白名单校验后再拼接。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>事务：Python 里「忘了 commit」是最常见的线上事故</h2>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import pymysql
+
+conn = pymysql.connect(
+    host="127.0.0.1", user="root", password="",
+    database="bookloop", charset="utf8mb4",
+    autocommit=False,         # 关掉自动提交，自己控制
+)
+
+try:
+    with conn.cursor() as cur:
+        # 借书：插一条记录
+        cur.execute(
+            "INSERT INTO loan (book_id, reader_id, borrow_date, due_date) "
+            "VALUES (%s, %s, %s, %s)",
+            (2, 3, "2026-12-01", "2026-12-15"),
+        )
+        # 同一个事务里的第二个操作（这里用更新做示例）
+        cur.execute(
+            "UPDATE reader SET status = 1 WHERE reader_id = %s", (3,)
+        )
+    conn.commit()                       # ← 少了这一行，上面两条都不算数
+    print("提交成功")
+except Exception as e:
+    conn.rollback()                     # 出错全撤
+    print("回滚：", e)
+    raise
+finally:
+    conn.close()</pre></div>
+<pre class="out">提交成功</pre>
+<div class="danger"><b><code class="inline">autocommit=False</code> 之后，你不 commit 就等于什么都没做。</b>更危险的是：<b>程序里 <code class="inline">print</code> 了一切正常，退出后去数据库一查——没有。</b>因为连接 <code class="inline">close()</code> 时未提交的事务会被<b>回滚</b>。<br><br><b>这个错误在开发环境几乎不会暴露</b>（因为你马上就在同一个连接里查了，自己能看到），<b>一上生产就变成「用户说提交了，后台没有数据」。</b><br><br><b>三条防线：</b>① 用 <code class="inline">with</code> 包住（下面讲）；② 日志里打印 commit 结果；③ 测试用例里查完要用<b>新连接</b>再验一次。</div>
+<h3>用 with 少写一半代码</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import pymysql
+
+conn = pymysql.connect(
+    host="127.0.0.1", user="root", password="",
+    database="bookloop", charset="utf8mb4",
+)
+
+with conn:                       # 正常结束就 commit，抛异常就 rollback
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO loan (book_id, reader_id, borrow_date, due_date) "
+                    "VALUES (%s, %s, %s, %s)", (2, 4, "2026-12-02", "2026-12-16"))
+    # 出了 with 就是一次提交
+
+conn.close()                     # with 不管关闭，还是要自己关</pre></div>
+<div class="note"><b><code class="inline">with conn</code> 只管「事务」，不管「连接」。</b>这是 pymysql 一个很容易记错的地方——很多人以为出了 with 连接就关了，<b>实际连接还活着，会一直占着数据库的一个连接名额</b>。MySQL 默认 <code class="inline">max_connections = 151</code>，漏几十次就报 <code class="inline">ERROR 1040 (HY000): Too many connections</code>。<br><br><b>所以真实项目里基本不用裸连接，都用连接池</b>——SQLAlchemy 的 <code class="inline">engine</code> 自带池，这也是它最值钱的功能之一。</div>
+<h3>一个必须知道的语义：MySQL 的 DDL 不能回滚</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>START TRANSACTION;
+INSERT INTO book (isbn, title, author, pub_id) VALUES ('9999999999999','测试','某人',1);
+ALTER TABLE book ADD COLUMN foo INT;      -- 这条会隐式提交前面的事务
+ROLLBACK;                                  -- 只能回滚 ALTER 之后的部分</pre></div>
+<div class="warn"><b>MySQL 的 <code class="inline">CREATE</code> / <code class="inline">ALTER</code> / <code class="inline">DROP</code> 是 DDL，会隐式提交当前事务。</b>所以「先建表再插数据，出错全回滚」这种想法在 MySQL 里不成立——<b>建表那一步已经把事务提交了。</b><br><br><b>PostgreSQL 支持事务性 DDL</b>（可以整体回滚建表），这是两个数据库一个实打实的差别。<b>写迁移脚本时要按 MySQL 的规矩来：每步都能单独重跑。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>如果你写过 sqlite3：API 几乎一样，只有三处不同</h2>
+<p>Python 标准库自带 <code class="inline">sqlite3</code>，用法和 pymysql 高度相似——因为都遵循 PEP 249（DB-API 2.0）。<b>所以换库不是重学，是换三处。</b></p>
+<table>
+<tr><th></th><th><code class="inline">sqlite3</code></th><th><code class="inline">pymysql</code></th></tr>
+<tr><td>占位符</td><td><code class="inline">?</code></td><td><b><code class="inline">%s</code></b></td></tr>
+<tr><td>连接参数</td><td>就一个文件路径</td><td><b>host / port / user / password / database / charset</b></td></tr>
+<tr><td>自动提交</td><td>历史上默认不提交，3.12 起 <code class="inline">isolation_level</code> 语义变过</td><td><b>默认 <code class="inline">autocommit=1</code>，每条都提交</b></td></tr>
+<tr><td>异常类型</td><td><code class="inline">sqlite3.IntegrityError</code></td><td><code class="inline">pymysql.err.IntegrityError</code></td></tr>
+<tr><td><code class="inline">cursor.execute</code></td><td>一样</td><td>一样</td></tr>
+<tr><td><code class="inline">fetchone/all/many</code></td><td>一样</td><td>一样</td></tr>
+</table>
+<div class="note"><b>这张表最值得记的是「自动提交」那一行，因为两边默认值相反。</b><br><code class="inline">sqlite3</code> 历史上默认<code class="inline">不自动提交</code>，要 <code class="inline">conn.commit()</code>；<br><code class="inline">pymysql</code> 默认<code class="inline">自动提交</code>，除非你显式关掉。<br><b>从 sqlite 迁到 MySQL，最可能出的事故就是「以为没提交所以没生效，其实已经提交了」——批量插入时性能也会差很多，因为每条都在写日志。</b></div>
+<div class="ok"><b>所以换数据库真正要记的只有一句：占位符 <code class="inline">?</code> 换 <code class="inline">%s</code>，其他照抄。</b>这也是为什么先学 <code class="inline">sqlite3</code> 很划算——<b>PEP 249 定的是同一套接口，PgSQL、Oracle 的 Python 驱动也基本长这样。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>SQLAlchemy：把「行」变成「对象」</h2>
+<p>前面写的 SQL 是「面向结果集」的：你拿到一堆元组，自己按位置取值。<b>ORM 换了个视角——每张表对应一个类，每行对应一个对象。</b></p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day33/models.py
+from decimal import Decimal
+from datetime import date
+from sqlalchemy import String, Numeric, SmallInteger, Date, ForeignKey, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Publisher(Base):
+    __tablename__ = "publisher"
+
+    pub_id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    city: Mapped[str] = mapped_column(String(40), default="")
+
+    books: Mapped[list["Book"]] = relationship(back_populates="publisher")
+
+
+class Book(Base):
+    __tablename__ = "book"
+
+    book_id: Mapped[int] = mapped_column(primary_key=True)
+    isbn: Mapped[str] = mapped_column(String(13), unique=True)
+    title: Mapped[str] = mapped_column(String(200))
+    author: Mapped[str] = mapped_column(String(80))
+    pub_id: Mapped[int] = mapped_column(ForeignKey("publisher.pub_id"))
+    category: Mapped[str] = mapped_column(String(20), default="未分类")
+    price: Mapped[Decimal] = mapped_column(Numeric(8, 2), default=Decimal("0.00"))
+    total_copies: Mapped[int] = mapped_column(SmallInteger, default=1)
+
+    publisher: Mapped["Publisher"] = relationship(back_populates="books")
+
+
+engine = create_engine(
+    "mysql+pymysql://root@127.0.0.1:3306/bookloop?charset=utf8mb4",
+    echo=False,        # 改成 True 会把每条 SQL 打到屏幕上，调试神器
+)</pre></div>
+<div class="note"><b>四件事值得解释：</b><br>① <code class="inline">Mapped[int]</code> 和 <code class="inline">mapped_column()</code> 是 <b>SQLAlchemy 2.0 的写法</b>。网上大量老教程还是 <code class="inline">Column(Integer)</code> 那一套，<b>能用但已经不是推荐写法</b>，而且类型检查器看不懂。<b>认准 2.0 风格。</b><br>② <code class="inline">Mapped[Decimal]</code> 配 <code class="inline">Numeric</code>——<b>标注用 Decimal 不是 float</b>，否则 IDE 会提示类型不符，而且真的会丢精度。<br>③ <code class="inline">relationship()</code> 是<b>ORM 自己的概念，数据库里没有这个字段</b>。它让你能写 <code class="inline">book.publisher.name</code>，<b>SQLAlchemy 自动帮你发第二条查询。</b><br>④ 连接串格式 <code class="inline">dialect+driver://user:password@host:port/db?参数</code>。<b>root 无密码时可以省略冒号</b>，写成 <code class="inline">root@127.0.0.1</code>。</div>
+<h3>增：add + commit</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from decimal import Decimal
+from sqlalchemy.orm import Session
+
+with Session(engine) as session:
+    book = Book(
+        isbn="9787111000001",
+        title="数据库系统概念",
+        author="西尔伯沙茨",
+        pub_id=3,
+        category="计算机",
+        price=Decimal("99.00"),
+        total_copies=2,
+    )
+    session.add(book)
+    session.commit()
+    print("新书 id =", book.book_id)      # commit 之后才有值</pre></div>
+<pre class="out">新书 id = 13</pre>
+<div class="warn"><b><code class="inline">book.book_id</code> 在 <code class="inline">commit()</code> 之前是 <code class="inline">None</code>。</b>因为自增值是数据库生成的，SQLAlchemy 要等 INSERT 真正执行完才能拿到。<b>所以「先 add 再拿 id 去插子表」的顺序不能反。</b><br><br>如果确实需要在同一事务里拿 id，<b>只 <code class="inline">session.flush()</code> 不 commit</b>——<code class="inline">flush</code> 会把 SQL 发出去（拿到自增 id），但事务还没提交，随时可以回滚。</div>
+<h3>查：select + where + scalars</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from sqlalchemy import select
+
+with Session(engine) as session:
+    stmt = (
+        select(Book)
+        .where(Book.price &gt; 60)
+        .order_by(Book.price.desc())
+        .limit(3)
+    )
+    for b in session.scalars(stmt):
+        print(b.book_id, b.title, b.price)</pre></div>
+<pre class="out">6 深入理解计算机系统 139.00
+4 算法导论 128.00
+5 Python编程 从入门到实践 89.00</pre>
+<div class="note"><b><code class="inline">session.scalars(stmt)</code> 和 <code class="inline">session.execute(stmt)</code> 的区别：</b><br><code class="inline">execute</code> 返回「行」的集合，每行是一个 <code class="inline">Row</code>，要取对象得写 <code class="inline">row[0]</code> 或 <code class="inline">row.Book</code>；<br><code class="inline">scalars</code> 直接返回「第一列」的集合——当 <code class="inline">select(Book)</code> 只有一列（整个实体）时，就是对象本身。<br><b>日常查实体用 scalars，查多列（比如 category + count）用 execute。</b></div>
+<h3>改：改属性 + commit</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>with Session(engine) as session:
+    book = session.get(Book, 2)          # 按主键取，走的是主键缓存
+    print("改之前：", book.price)
+    book.price = Decimal("25.00")        # 改对象属性
+    session.commit()                      # 提交时自动生成 UPDATE</pre></div>
+<pre class="out">改之前： 23.00</pre>
+<div class="ok"><b>这就是 ORM 最舒服的地方：改对象就是改数据，不用写 UPDATE。</b>SQLAlchemy 会跟踪对象的变化（叫「脏检查」），提交时只更新<b>真正改过的字段</b>。<br><br><b><code class="inline">session.get(Book, 2)</code> 比 <code class="inline">select(Book).where(...)</code> 更好</b>，因为：① 走主键，最快；② <b>如果这个对象已经在 session 里了，直接返回，不发 SQL</b>（identity map）。</div>
+<h3>删：delete</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>with Session(engine) as session:
+    book = session.get(Book, 13)
+    if book:
+        session.delete(book)
+        session.commit()</pre></div>
+<div class="warn"><b>ORM 的 <code class="inline">delete</code> 也是「先查再删」——两条 SQL。</b>如果要「按条件批量删」，别用 ORM 遍历，用 Core 的批量语句：<br><code class="inline">session.execute(delete(Book).where(Book.price &lt; 1))</code><br><b>它只发一条 DELETE，不加载任何对象进内存。</b><b>删一万行时，两者的差别是「几秒」和「几分钟」。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>关系与聚合：ORM 里怎么写昨天的报表</h2>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from sqlalchemy import select, func
+
+with Session(engine) as session:
+    # 每本书 + 它的出版社名（关系自动发第二条查询）
+    stmt = select(Book).where(Book.category == "科幻")
+    for b in session.scalars(stmt):
+        print(b.title, "→", b.publisher.name)</pre></div>
+<pre class="out">三体 → 重庆出版社
+三体Ⅱ·黑暗森林 → 重庆出版社
+三体Ⅲ·死神永生 → 重庆出版社</pre>
+<div class="danger"><b>上面这个循环会发 1 + N 条 SQL：先查 3 本书（1 条），然后每本书访问 <code class="inline">b.publisher</code> 时再各发一条（3 条）。</b>这叫 <b>N+1 查询问题</b>——<b>ORM 最著名的性能陷阱</b>。<br><br><b>1000 本书就是 1001 条 SQL。</b>而你完全不知道，因为代码只写了一行循环。<br><br><b>解法：预加载。</b>加一行 <code class="inline">.options(joinedload(Book.publisher))</code>，让它用一条 JOIN 查完：</div>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from sqlalchemy.orm import joinedload
+
+stmt = (
+    select(Book)
+    .options(joinedload(Book.publisher))     # ← 关键的这一行
+    .where(Book.category == "科幻")
+)</pre></div>
+<div class="ok"><b>怎么发现 N+1？</b>把 <code class="inline">create_engine(..., echo=True)</code> 打开，看日志里刷了多少条 SELECT。<b>「一个循环里有 SELECT，循环多少次就发多少条」——这就是信号。</b><br><br><b><code class="inline">joinedload</code> 用 LEFT JOIN 一次查完；<code class="inline">selectinload</code> 用一条 <code class="inline">IN</code> 查完，在一对多场景下通常更快。</b>两个都试试，看日志里的 SQL 长什么样，比记名字有用。</div>
+<h3>分组统计：和 SQL 一一对应</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from sqlalchemy import select, func
+
+with Session(engine) as session:
+    stmt = (
+        select(Book.category, func.count().label("本数"), func.avg(Book.price).label("均价"))
+        .group_by(Book.category)
+        .order_by(func.count().desc())
+    )
+    for category, cnt, avg in session.execute(stmt):
+        print(f"{category:6s} {cnt:3d}  {avg:.2f}")</pre></div>
+<pre class="out">计算机     5  102.60
+科幻       3   31.00
+历史       2   68.00
+古典文学   2   54.35
+外国文学   1   39.50</pre>
+<div class="note"><b>这一段说明了 ORM 的真实定位：它不是「不用写 SQL」，是「用 Python 表达式描述 SQL」。</b><code class="inline">select(...).where(...).group_by(...).order_by(...)</code> 读起来几乎就是 SQL 的关键字顺序——<b>只不过多了类型检查和 IDE 补全。</b><br><br><b>所以前面学的 SQL 一点没白费</b>：你脑子里想的是 SQL，手上敲的是 Python。<b>反过来说，SQL 不熟的人用 ORM 会写出慢得莫名其妙的东西</b>——因为他不知道 ORM 背后发了什么。</div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>该用哪个：三条判断标准</h2>
+<table>
+<tr><th>场景</th><th>用哪个</th><th>为什么</th></tr>
+<tr><td>按主键查一条、改改属性</td><td><b>ORM</b></td><td>代码最短，脏检查自动生成 UPDATE</td></tr>
+<tr><td>复杂报表、多表统计、窗口函数</td><td><b>原生 SQL</b></td><td>ORM 表达力不够，硬拼会写成一坨</td></tr>
+<tr><td>批量插入/更新几万行</td><td><b>原生 SQL + 批量参数</b></td><td>ORM 逐个对象处理，慢一个数量级</td></tr>
+<tr><td>表结构频繁变动的早期项目</td><td><b>ORM</b></td><td>改模型就完事，不用到处改 SQL 字符串</td></tr>
+<tr><td>要跨数据库（MySQL / PgSQL 都支持）</td><td><b>ORM</b></td><td>SQL 方言差异由 dialect 抹平</td></tr>
+<tr><td>DBA 要审 SQL、要加 hint</td><td><b>原生 SQL</b></td><td>ORM 生成的 SQL 不透明，不好调</td></tr>
+</table>
+<div class="ok"><b>真实项目里两者是混用的</b>，SQLAlchemy 本身就支持：<code class="inline">session.execute(text("你的 SQL"))</code> 可以在同一个事务里跟 ORM 操作混着用。<br><br><b>所以不存在「ORM 派」和「SQL 派」，只有「这段代码适合哪种」。</b><b>判断口诀：逻辑简单、对象为主 → ORM；逻辑复杂、集合为主 → SQL。</b></div>
+<div class="warn"><b>别把 ORM 当成「不用懂数据库」的借口。</b>用 ORM 出的性能问题，比手写 SQL 更多也更隐蔽——N+1 查询、全表扫描（<code class="inline">.filter(Model.name.like('%x%'))</code> 和手写一样失效）、一次性 <code class="inline">.all()</code> 把十万行加载进内存。<b>这些都不会报错，只会慢。</b><br><br><b>D032 学的 <code class="inline">EXPLAIN</code> 在 ORM 里照样要用——把 <code class="inline">echo=True</code> 打出来的 SQL 拿去 EXPLAIN。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">9</span>练习八道</h2>
+<div class="warn"><b>做题的方式：先自己在 <code class="inline">mysql</code> 里敲一遍，跑不出结果再看答案。</b>直接看答案等于没做——<b>SQL 的错误几乎都不报错</b>，条件写错只会安静地少几行。</div>
+<ul class="task">
+<li><b>1</b> · 建虚拟环境，装三个包，用 <code class="inline">pymysql</code> 连上 <code class="inline">bookloop</code> 库，查出 12 本书的书名和价格。</li>
+<li><b>2</b> · 用 <code class="inline">DictCursor</code> 重写第 1 题，按 <code class="inline">row["title"]</code> 取值。</li>
+<li><b>3</b> · 复现 SQL 注入：写一段拼接 SQL 的代码，输入那串攻击字符串，截图为证；再改成参数化，跑同样输入，截图对比。<b>两张图都要留。</b></li>
+<li><b>4</b> · 写一个「借书」函数，用事务保证「插借阅记录 + 改读者状态」要么全成。<b>故意在第二步制造一个异常（比如传入不存在的 reader_id），确认第一步被回滚了。</b></li>
+<li><b>5</b> · 用 SQLAlchemy 定义 <code class="inline">Publisher</code> / <code class="inline">Book</code> 两个模型，跑通「按分类查书 + 打印出版社名」。</li>
+<li><b>6</b> · 把 <code class="inline">echo=True</code> 打开，统计第 5 题那个循环一共发了几条 SQL。然后加 <code class="inline">joinedload</code>，再数一次。<b>把两次的数字记下来。</b></li>
+<li><b>7</b> · 用 SQLAlchemy 的 <code class="inline">select + func</code> 实现 D031 的「查询 2」——每个读者的姓名、借阅总数、未还数量。<b>写出来之后和原生 SQL 版对比，哪个更清楚？</b></li>
+<li><b>8</b> · 把今天所有代码整理成 <code class="inline">day33/</code> 下三个文件：<code class="inline">raw_sql.py</code>（pymysql 版）、<code class="inline">models.py</code>、<code class="inline">orm_crud.py</code>。<b>这是 D035 小项目的地基。</b></li>
+</ul>
+<details><summary>第 6 题的参考数字</summary><p><b>不加预加载：1 + N。</b>科幻有 3 本书，所以是 1（查书）+ 3（各查一次出版社）= <b>4 条</b>。如果查全部 12 本，就是 <b>13 条</b>（其中有重复的出版社，SQLAlchemy 在同一个 session 里做了缓存，实际可能少几条——<b>这也是为什么光看数字容易误判，要看日志里的 SQL 原文。</b>）</p>
+<p><b>加 <code class="inline">joinedload</code>：1 条。</b>LEFT JOIN 一次查完。</p>
+<div class="note"><b>这里有个反直觉的点：SQLAlchemy 的 identity map 会缓存「已经加载过的对象」。</b>所以同一个出版社被 3 本书引用时，<b>只会在第一次访问时发 SQL</b>，后两次直接命中缓存。<b>结果是「N+1」在 N 很大时才有明显伤害（因为不同出版社多）。</b><b>这提醒你：判断性能问题不能靠推理，要靠日志和 EXPLAIN。</b></div></details>
+</section>
+
+<section>
+  <h2><span class="n">10</span>笔记与必做三件事</h2>
+<p>新建 <code class="inline">day33/day33-note.md</code>：</p>
+<div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre>## D033 Python 操作 MySQL
+- 环境：venv + pymysql + sqlalchemy + cryptography（第三个漏了会报 sha256 认证失败）
+- 占位符 %s，参数传元组；单参数要写 (x,) 那个逗号不能少
+- 参数化 = 结构上不可能注入；字符串拼接 = 两秒被攻破
+- 事务：autocommit=False 就必须 commit，否则 close 时回滚
+- 从 sqlite3 迁过来：占位符 ? → %s，自动提交默认值相反
+- ORM：Mapped/mapped_column（2.0 风格），Session，scalars vs execute
+- N+1 问题：循环里访问关系 → 用 joinedload / selectinload
+- 今天踩的坑：&lt;写真实的&gt;</pre></div>
+<div class="ok"><b>验收标准：</b><br>① 能连上库、查出一本书，<code class="inline">price</code> 是 Decimal；<br>② SQL 注入两张截图（拼接版拉出全表、参数化版返回空）；<br>③ 「借书」函数在异常时真的回滚了（去库里确认记录不存在）；<br>④ <code class="inline">echo=True</code> 的日志能看出 N+1，加了 joinedload 后只剩一条。</div>
+<div class="purple"><b>明天讲 Redis。</b>今天解决的是「数据存在哪」——存在磁盘上、能持久、能用 SQL 查。明天解决的是「数据怎么快」——<b>存在内存里、可以过期、专门干「查过的别再查一遍」这件事。</b><b>到时候你会用上今天的 <code class="inline">orm_crud.py</code>：给它前面加一层缓存，同一个查询第二次就不再碰数据库了。</b></div>
+</section>
+
+<footer>
+  <p>📌 D033 的产出是 <b><code>02_practice_and_note/day33/</code></b> 下三个 .py 文件（raw_sql.py / models.py / orm_crud.py）+ 两张注入截图 + 一份笔记，<code>gl</code> 推上去。</p>
+  <p>明天 D034：<b>Redis 与缓存</b>——五种数据结构、TTL、以及「缓存穿透、击穿、雪崩」这三个词到底指什么。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

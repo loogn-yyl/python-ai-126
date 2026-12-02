@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D032 学习包 · 索引原理与事务</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 032 · 第 5 周 · 数据库</div>
+  <h1>索引与事务：为什么快，为什么锁</h1>
+  <p>今天从实验开始。<b>先造 10 万行数据，亲眼看着耗时从 0.031 秒变成 0.004 秒，再去理解 B+ 树为什么能做到这件事。</b></p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>⚡ EXPLAIN</span>    <span>🔒 事务与锁</span>    <span>📄 day32/index-experiment.md</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：四小时，先做实验再看原理</h2>
+<div class="timeline">
+<div class="tl"><b>50 分钟</b><span>第 1 节：造 10 万行数据，亲眼看见加索引前后的差别</span></div>
+<div class="tl"><b>50 分钟</b><span>第 2、3 节：B+ 树、聚簇索引、回表</span></div>
+<div class="tl"><b>40 分钟</b><span>第 4 节：复合索引与最左前缀</span></div>
+<div class="tl"><b>50 分钟</b><span>第 5、6 节：EXPLAIN 只看四列、索引失效六种情况</span></div>
+<div class="tl"><b>40 分钟</b><span>第 7、8 节：事务、隔离级别、锁</span></div>
+<div class="tl"><b>10 分钟</b><span>第 9 节：笔记</span></div>
+</div>
+<div class="note"><b>今天从实验开始，不从定义开始。</b>「索引让查询变快」这句话你早就听过，但<b>快多少、为什么快、什么时候反而不快</b>，只有自己造出十万行数据、看着耗时从 0.03 秒变成 0.001 秒，才会真的记住。</div>
+<div class="warn"><b>今天所有耗时数字都只能当数量级参考，不能当标准。</b>你的 Mac 是 M 系列芯片、NVMe 硬盘，我这里写的是「应该看到」的量级。<b>如果数字差 2 倍以内，正常；差 100 倍，说明你的实验环境和这里不一样，先怀疑数据量。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>实验：造十万行，看耗时怎么变</h2>
+<p>先造一张不带外键的测试表，灌 10 万行。</p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>USE bookloop;
+
+-- LIKE 只复制表结构和索引，不复制外键（这正是我们要的）
+CREATE TABLE loan_big LIKE loan;
+ALTER TABLE loan_big DROP INDEX idx_loan_reader;   -- 先删掉，一会儿对比用
+
+-- 关掉递归深度限制（这个设置只影响当前会话）
+SET SESSION cte_max_recursion_depth = 200000;
+
+INSERT INTO loan_big (book_id, reader_id, borrow_date, due_date, return_date)
+WITH RECURSIVE seq AS (
+  SELECT 1 AS n
+  UNION ALL
+  SELECT n + 1 FROM seq WHERE n &lt; 100000
+)
+SELECT
+  (n % 12) + 1,
+  (n % 8)  + 1,
+  DATE_ADD('2025-01-01', INTERVAL n % 700 DAY),
+  DATE_ADD('2025-01-15', INTERVAL n % 700 DAY),
+  CASE WHEN n % 3 = 0 THEN DATE_ADD('2025-01-10', INTERVAL n % 700 DAY) ELSE NULL END
+FROM seq;</pre></div>
+<pre class="out">Query OK, 100000 rows affected (1.84 sec)
+Records: 100000  Duplicates: 0  Warnings: 0</pre>
+<div class="note"><b><code class="inline">cte_max_recursion_depth</code> 默认只有 1000</b>，不加那行 <code class="inline">SET</code> 会在第 1001 行报错：<code class="inline">ERROR 3636 (HY000): Recursive query aborted after 1001 iterations</code>。<b><code class="inline">SET SESSION</code> 只改当前连接，退出就恢复，不用改配置。</b></div>
+<h3>第一步：没有索引时查一个人</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>EXPLAIN SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;
+SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
+<pre class="out">+----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
+| id | select_type | table    | type | possible_keys | key  | key_len | ref  |   rows | Extra       |
++----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
+|  1 | SIMPLE      | loan_big | ALL  | NULL          | NULL | NULL    | NULL | 100124 | Using where |
++----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
+
++----------+
+| COUNT(*) |
++----------+
+|    12500 |
++----------+
+1 row in set (0.031 sec)</pre>
+<h3>第二步：加上索引再跑一次</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE loan_big ADD INDEX idx_loan_reader (reader_id);
+
+EXPLAIN SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;
+SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
+<pre class="out">+----+-------------+----------+------+-----------------+-----------------+---------+-------+-------+-------------+
+| id | select_type | table    | type | possible_keys   | key             | key_len | ref   |  rows | Extra       |
++----+-------------+----------+------+-----------------+-----------------+---------+-------+-------+-------------+
+|  1 | SIMPLE      | loan_big | ref  | idx_loan_reader | idx_loan_reader | 4       | const | 12500 | Using index |
++----+-------------+----------+------+-----------------+-----------------+---------+-------+-------+-------------+
+
++----------+
+| COUNT(*) |
++----------+
+|    12500 |
++----------+
+1 row in set (0.004 sec)</pre>
+<div class="ok"><b>三处变化，每一处都值得记住：</b><br><b>① <code class="inline">type</code> 从 <code class="inline">ALL</code> 变成 <code class="inline">ref</code></b>——从「全表扫描」变成「按索引定位」。<br><b>② <code class="inline">rows</code> 从 100124 变成 12500</b>——预估要读的行数少了 8 倍（因为 reader_id 只有 8 个值，每个值占 1/8）。<br><b>③ <code class="inline">Extra</code> 出现 <code class="inline">Using index</code></b>——这次连回表都省了，因为 <code class="inline">COUNT(*)</code> 只需要知道「有多少行」，而索引里就有全部信息（这叫覆盖索引）。<br><b>耗时从 0.031 秒降到 0.004 秒，快了近 8 倍。</b></div>
+<div class="danger"><b>但注意：这次「快 8 倍」不等于「索引万能」。</b>本例 10 万行里 <code class="inline">reader_id = 5</code> 有 12500 行，<b>命中率 12.5%</b>。如果条件改成命中 90% 的行，<b>MySQL 会主动放弃索引、改回全表扫描</b>——因为「先查索引再逐行回表」比「直接顺序扫一遍」还慢。<b>这是第 6 节要讲的「索引失效」里最反直觉的一条。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>B+ 树：为什么是它，不是二叉树也不是哈希</h2>
+<p>索引的本质是「用更少的 IO 找到目标行」。<b>难点在磁盘</b>——内存里比较一万次不值钱，磁盘上多读一次就是一毫秒。<b>所以索引结构要追求的是「读最少的页」。</b></p>
+<table>
+<tr><th>结构</th><th>能等值查</th><th>能范围查</th><th>能排序</th><th>问题</th></tr>
+<tr><td>哈希表</td><td>✓ 很快</td><td><b>✗ 完全不行</b></td><td>✗</td><td>只能精确匹配，<code class="inline">BETWEEN</code> 没法用</td></tr>
+<tr><td>二叉搜索树</td><td>✓</td><td>✓</td><td>✓</td><td><b>树太高</b>，100 万行要 20 层，20 次磁盘 IO</td></tr>
+<tr><td>B 树</td><td>✓</td><td>✓</td><td>△</td><td>非叶子节点也存数据，扇出小，树还是偏高</td></tr>
+<tr><td><b>B+ 树</b></td><td>✓</td><td>✓</td><td>✓</td><td>——</td></tr>
+</table>
+<h3>B+ 树做了两件关键的事</h3>
+<div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre>① 非叶子节点只存「键 + 指针」，不存数据
+   → 一个 16KB 的页能放几百个键
+   → 扇出极大，三层就能覆盖两千万行
+
+② 所有数据都在叶子节点，叶子之间用双向链表连起来
+   → 范围查询只要找到起点，然后顺着链表往后读
+   → ORDER BY 也能直接利用</pre></div>
+<div class="tree">                  [ 根节点：只存键和指针 ]
+                   /          |          \
+          [ 中间节点 ]   [ 中间节点 ]   [ 中间节点 ]
+             /    \         /    \         /    \
+        [叶子]⇄[叶子]⇄[叶子]⇄[叶子]⇄[叶子]⇄[叶子]
+          ↑
+     叶子节点：键 + 整行数据（或主键值），彼此用双向链表连接</div>
+<div class="note"><b>算一下为什么三层就够。</b>假设一行索引记录 20 字节、一个页 16KB：一个非叶子节点能放约 800 个指针，三层的容量是 <code class="inline">800 × 800 × 800 ≈ 5 亿</code> 行。<b>两千万行的表，树高只有 3 层。</b><b>而根节点几乎总在内存里（缓冲池），所以一次查询通常只需要 1~2 次磁盘 IO。</b><b>这就是「索引把 O(n) 变成 O(log n)」的实际意义——不是算法复杂度，是磁盘 IO 次数。</b></div>
+<div class="warn"><b>B+ 树有个代价：插入不是「追加」，是「找到位置插进去」。</b>主键如果用 UUID 这种随机值，<b>每次插入都落在树中间</b>，会导致页分裂——一个页装满了要拆成两个，整棵树跟着调整。<b>而自增主键永远插在最后，只追加不分裂。</b><b>「不要用 UUID 做主键」的根本原因在这里，不在可读性。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>聚簇索引与二级索引：一次查询到底走了几棵树</h2>
+<p>这是 InnoDB 最需要搞清的一件事。<b>InnoDB 的表本身就是一棵 B+ 树</b>，按主键组织，叶子节点存<b>整行数据</b>。这叫聚簇索引（clustered index）。</p>
+<div class="tree">聚簇索引（主键 book_id）                二级索引（idx_book_category）
+叶子节点 = 整行                         叶子节点 = 索引列 + 主键
+
+      3 → [3, isbn, 书名, 作者, ...]    「科幻」→ 2, 3, 10
+      5 → [5, isbn, 书名, 作者, ...]    「历史」→ 8, 12
+      8 → [8, isbn, 书名, 作者, ...]    「计算机」→ 4, 5, 6, 11</div>
+<div class="danger"><b>关键差别：二级索引里没有整行数据，只有「索引列 + 主键值」。</b>所以用二级索引查一个不在索引里的列，要<b>再回聚簇索引查一次</b>——这个动作叫<b>回表</b>。<br><br>查 <code class="inline">SELECT * FROM book WHERE category = '科幻'</code> 的实际过程：<br>① 走二级索引 <code class="inline">idx_book_category</code> 找到「科幻」→ 得到 book_id 2, 3, 10<br>② <b>拿着这三个 id 回到聚簇索引，各查一次整行</b> → 3 次额外 IO<br><b>所以这次查询实际走了 4 棵树。</b></div>
+<h3>覆盖索引：让回表不发生</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 有回表：要 category 之外的东西
+EXPLAIN SELECT book_id, title FROM book WHERE category = '科幻';
+
+-- 无回表：要的列全在索引里
+EXPLAIN SELECT book_id FROM book WHERE category = '科幻';</pre></div>
+<pre class="out">-- 第一条：Extra 显示 NULL（或 Using where），说明回表了
+-- 第二条：Extra 显示 Using index，就是覆盖索引，没有回表</pre>
+<div class="ok"><b><code class="inline">Extra</code> 里出现 <code class="inline">Using index</code>，意味着「这次查询完全靠索引就答完了，一次回表都没有」。</b>这是能拿到的<b>最好</b>的一种优化，因为它不增加任何存储成本——只是把 SQL 改成「只要索引里有的列」。<br><br><b>实战用法：</b>列表页只显示 id 和标题，就别 <code class="inline">SELECT *</code>。<b>把「要查的列」和「索引包含的列」对齐，是所有优化的第一招。</b></div>
+<h3>没有主键会怎样</h3>
+<div class="warn"><b>InnoDB 的表必须有聚簇索引。</b>规则依次是：① 有主键就用主键；② 没主键就用第一个「所有列都 NOT NULL 的唯一索引」；③ 都没有，<b>自动生成一个 6 字节的隐藏 <code class="inline">DB_ROW_ID</code></b>。<br><b>第三种情况下，所有二级索引存的都是这个隐藏 id。</b>如果你后来加了一个业务唯一键想当主键，<b>整个表要重建</b>——因为所有二级索引里的「主键值」都得换。<b>所以建表时一定要显式声明主键，哪怕是自增的。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>复合索引与最左前缀：一个索引能当几个用</h2>
+<p>给 <code class="inline">loan</code> 建一个复合索引，然后看它能被哪些查询用上。</p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE loan ADD INDEX idx_r_date (reader_id, borrow_date, due_date);</pre></div>
+<table>
+<tr><th>查询条件</th><th>能用上索引吗</th><th>用到了哪几列</th></tr>
+<tr><td><code class="inline">WHERE reader_id = 5</code></td><td><b>✓</b></td><td>reader_id</td></tr>
+<tr><td><code class="inline">WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01'</code></td><td><b>✓</b></td><td>reader_id + borrow_date</td></tr>
+<tr><td><code class="inline">WHERE reader_id=5 AND borrow_date&gt;'..' AND due_date&lt;'..'</code></td><td><b>✓</b></td><td>三列（但 due_date 只能过滤不能定位）</td></tr>
+<tr><td><code class="inline">WHERE borrow_date = '2026-11-01'</code></td><td><b>✗ 完全用不上</b></td><td>—（跳过最左列）</td></tr>
+<tr><td><code class="inline">WHERE due_date = '2026-12-01'</code></td><td><b>✗</b></td><td>—</td></tr>
+<tr><td><code class="inline">WHERE reader_id = 5 AND due_date = '2026-12-01'</code></td><td>△ 只用一半</td><td>只有 reader_id</td></tr>
+<tr><td><code class="inline">ORDER BY reader_id, borrow_date</code></td><td><b>✓ 不用排序</b></td><td>索引本身就有序</td></tr>
+</table>
+<div class="note"><b>「最左前缀」不是规则，是 B+ 树的结构决定的。</b>复合索引 <code class="inline">(reader_id, borrow_date, due_date)</code> 的排序方式是：<b>先按 reader_id 排，reader_id 相同的按 borrow_date 排，再相同按 due_date 排。</b><br><br><b>所以：</b>知道 reader_id 就能定位到一段连续区域；不知道 reader_id、只知道 borrow_date，<b>这个日期在整棵树里是散开的</b>——就像字典按「拼音+笔画」排，你只知道笔画、不知道拼音，还是得从头翻。</div>
+<h3>范围条件会「截断」后面的列</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 索引 (reader_id, borrow_date, due_date)
+EXPLAIN SELECT * FROM loan
+WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08';</pre></div>
+<div class="danger"><b><code class="inline">borrow_date &gt; '...'</code> 是范围条件，<code class="inline">due_date</code> 就用不上索引定位了。</b>原因很直观：<b>在 reader_id 和 borrow_date 都确定之后，due_date 才是有序的；而 borrow_date 是个范围时，这个范围内每个 borrow_date 的 due_date 各自有序但彼此无关</b>，没法当成一个整体来二分。<br><br><b>所以建复合索引时，等值条件列放前面，范围条件列放最后。</b><code class="inline">(reader_id, due_date, borrow_date)</code> 在「按 reader 查、按 due_date 精确筛、按 borrow_date 排序」的场景下更合适——<b>索引的列顺序要按查询来定，没有「通用最优顺序」。</b></div>
+<div class="ok"><b>一个复合索引 <code class="inline">(a,b,c)</code> 相当于三个索引：<code class="inline">(a)</code>、<code class="inline">(a,b)</code>、<code class="inline">(a,b,c)</code>。</b>所以<b>不要建 <code class="inline">(a)</code> 又建 <code class="inline">(a,b)</code></b>——前者是后者的前缀，纯属浪费。<b>MySQL 8.0 有个「索引跳跃扫描」（skip scan）能在某些情况下绕过最左前缀，但只在第一列取值很少时才生效，不能指望它。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>EXPLAIN：先只看这四列</h2>
+<p><code class="inline">EXPLAIN</code> 输出有十几列，新手会被吓住。<b>先只看四列，其余的等你看懂了这四列再说。</b></p>
+<table>
+<tr><th>列</th><th>看什么</th><th>合格线</th></tr>
+<tr><td><code class="inline">type</code></td><td>访问类型，<b>最重要的一列</b></td><td><b>至少要到 <code class="inline">range</code></b>，出现 <code class="inline">ALL</code> 就要警惕</td></tr>
+<tr><td><code class="inline">key</code></td><td>实际用了哪个索引</td><td>NULL 表示没走索引（除非表很小）</td></tr>
+<tr><td><code class="inline">rows</code></td><td>预估扫描行数</td><td><b>越小越好</b>，和实际返回行数差太多要 ANALYZE</td></tr>
+<tr><td><code class="inline">Extra</code></td><td>额外动作</td><td>出现 <code class="inline">Using filesort</code> / <code class="inline">Using temporary</code> 要留意</td></tr>
+</table>
+<h3>type 的七档，从好到坏</h3>
+<table>
+<tr><th>type</th><th>含义</th><th>什么时候出现</th></tr>
+<tr><td><code class="inline">system</code></td><td>表只有一行</td><td>系统表</td></tr>
+<tr><td><code class="inline">const</code></td><td>主键或唯一索引等值查，<b>最多一行</b></td><td><code class="inline">WHERE id = 5</code></td></tr>
+<tr><td><code class="inline">eq_ref</code></td><td>JOIN 时被连表用主键等值匹配</td><td>每行只匹配一条</td></tr>
+<tr><td><code class="inline">ref</code></td><td>普通索引等值查</td><td><code class="inline">WHERE category = '科幻'</code></td></tr>
+<tr><td><code class="inline">range</code></td><td>索引范围扫描</td><td><code class="inline">WHERE id BETWEEN 1 AND 100</code></td></tr>
+<tr><td><code class="inline">index</code></td><td><b>扫整个索引树</b>（不是扫表，但也扫了全部）</td><td>只查索引列但没有过滤条件</td></tr>
+<tr><td><code class="inline">ALL</code></td><td><b>全表扫描</b></td><td>没索引，或者优化器判断走索引更慢</td></tr>
+</table>
+<div class="warn"><b><code class="inline">index</code> 这一档最容易误判。</b>名字看着像「用了索引」，实际是<b>从头到尾扫一遍索引树</b>——比 <code class="inline">ALL</code> 快一点（因为索引比表窄），但本质还是全扫。<b>看到 <code class="inline">type=index</code> 不要高兴，它不是好事。</b></div>
+<h3>Extra 里三个要警惕的词</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>EXPLAIN SELECT * FROM book ORDER BY author;</pre></div>
+<pre class="out">+----+-------------+-------+------+---------------+------+---------+------+------+----------------+
+| id | select_type | table | type | possible_keys | key  | key_len | ref  | rows | Extra          |
++----+-------------+-------+------+---------------+------+---------+------+------+----------------+
+|  1 | SIMPLE      | book  | ALL  | NULL          | NULL | NULL    | NULL |   12 | Using filesort |
++----+-------------+-------+------+---------------+------+---------+------+------+----------------+</pre>
+<table>
+<tr><th>Extra</th><th>意思</th><th>严重程度</th></tr>
+<tr><td><code class="inline">Using filesort</code></td><td><b>内存/磁盘排序</b>，索引帮不上</td><td>△ 小结果集无所谓，大结果集要优化</td></tr>
+<tr><td><code class="inline">Using temporary</code></td><td><b>建临时表</b>（常见于 GROUP BY 无索引）</td><td>★ 大表上很慢</td></tr>
+<tr><td><code class="inline">Using index condition</code></td><td>索引下推，是<b>好事</b></td><td>✓ 不用管</td></tr>
+<tr><td><code class="inline">Using index</code></td><td>覆盖索引，<b>最好</b></td><td>✓✓ 目标</td></tr>
+</table>
+<div class="note"><b><code class="inline">Using filesort</code> 名字里的 file 会误导人</b>——它不一定真的写文件，<b>结果集小的时候就在内存里排完</b>（叫 filesort 是因为 MySQL 早期实现用了文件）。<b>判断要不要优化：看 <code class="inline">rows</code>。</b>12 行的 filesort 完全不用管，100 万行的 filesort 必须解决。</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>索引失效的六种情况：为什么加了索引还是慢</h2>
+<h3>① 对索引列做运算或套函数</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 用不上索引：对列做了运算
+SELECT * FROM loan_big WHERE YEAR(borrow_date) = 2026;
+
+-- 用得上：把运算挪到常量那边
+SELECT * FROM loan_big
+WHERE borrow_date &gt;= '2026-01-01' AND borrow_date &lt; '2027-01-01';</pre></div>
+<div class="danger"><b>这是最常见的一条，也是危害最大的一条</b>——因为两种写法<b>结果完全一样</b>，你不会觉得有问题，只是「今天这个接口有点慢」。<br><br><b>原理：索引里存的是 <code class="inline">borrow_date</code> 的原值，不是 <code class="inline">YEAR(borrow_date)</code>。</b>要对每一行都算一次函数，只能逐行扫——<b>索引就白建了。</b><b>记法：索引列单独放在等号/不等号一边，任何运算、函数、类型转换都挪到另一边。</b></div>
+<h3>② 隐式类型转换</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- phone 是 CHAR(11)，一个字符串列
+SELECT * FROM reader WHERE phone = 13800001111;    -- 传了数字
+SELECT * FROM reader WHERE phone = '13800001111';  -- 传字符串</pre></div>
+<div class="danger"><b>第一种写法用不上索引，而且不报错。</b>MySQL 发现字符串列和数字比较，会把<b>列转成数字</b>再比——这等价于 <code class="inline">CAST(phone AS SIGNED) = 13800001111</code>，正好踩中第 ① 条。<b>而且 <code class="inline">'13800001111abc'</code> 这种值会被转成 13800001111，可能匹配到不该匹配的行。</b><br><br><b>反过来的情形也成立</b>：整数列和字符串比较，MySQL 会把字符串转成数字，这时<b>索引仍然可用</b>。所以「隐式转换一定失效」是错的——<b>要看是哪一边被转换：列被转换就失效，常量被转换就没事。</b></div>
+<h3>③ LIKE 以 % 开头</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT * FROM book WHERE title LIKE '三体%';    -- 能用
+SELECT * FROM book WHERE title LIKE '%简史%';   -- 用不上</pre></div>
+<div class="note"><code class="inline">'三体%'</code> 是「前缀固定」，<b>可以在索引里定位到起点往后扫</b>；<code class="inline">'%简史%'</code> 是「中间任意」，<b>没法定位起点</b>，只能全扫。<br><br><b>解法有三种：</b>① 需求允许就改成前缀查；② 数据量不大（几万行）就别管它；③ 真的要做全文检索，<b>用 MySQL 的 FULLTEXT 索引，或者上 Elasticsearch</b>——<b>不要试图给 <code class="inline">'%x%'</code> 建个普通索引然后期待它生效。</b></div>
+<h3>④ OR 连接的条件有一边没索引</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 假设 author 没有索引：整句退化成全表扫描
+SELECT * FROM book WHERE category = '科幻' OR author = '刘慈欣';</pre></div>
+<div class="warn"><b>OR 的语义是「两边任一满足」，只要有一边必须全表扫描，整句就退化成全表扫描。</b><b>解法：</b>① 给另一边的列也建索引（MySQL 会对两边分别用索引再合并，叫 index merge）；② 拆成两条查询再 <code class="inline">UNION</code>。<b>注意 UNION 会去重，而原句的 OR 也可能重复——语义要自己确认一致。</b></div>
+<h3>⑤ 复合索引不满足最左前缀</h3>
+<p>第 4 节已经讲过。<b>再强调一次：不是「建了索引就有用」，是「按索引的列顺序用才有用」。</b></p>
+<h3>⑥ 命中率太高，优化器主动放弃</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 全表 10 万行，status 只有 1 和 0，各占一半
+EXPLAIN SELECT * FROM loan_big WHERE book_id &gt; 0;</pre></div>
+<pre class="out">+----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
+| id | select_type | table    | type | possible_keys | key  | key_len | ref  | rows   | Extra       |
++----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
+|  1 | SIMPLE      | loan_big | ALL  | idx_...       | NULL | NULL    | NULL | 100124 | Using where |
++----+-------------+----------+------+---------------+------+---------+------+--------+-------------+</pre>
+<div class="ok"><b><code class="inline">possible_keys</code> 有值但 <code class="inline">key</code> 是 NULL——这就是「优化器算过了，走索引更慢，所以不用」。</b>因为要读的行占全表的绝大部分，<b>「走索引 + 逐行回表」的总 IO 比「顺序扫一遍」更多</b>（顺序扫磁盘时有预读，走索引是随机读）。<br><br><b>这不是 bug，是正确决策。看到这种情况不用优化，你要做的是检查「业务上真的需要捞这么多行吗」。</b></div>
+<div class="note"><b>把六条压缩成一句：索引只在「能快速缩小候选集」时才被用。</b>任何让「缩小」这个动作失效的写法——函数、类型转换、前置通配符、OR、跳过最左列、命中率过高——都会让优化器放弃它。<b>排查顺序：先看 <code class="inline">EXPLAIN</code> 的 <code class="inline">type</code> 和 <code class="inline">key</code>，再回去看 SQL 的 WHERE 长什么样。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>事务：ACID 四个字，背后是两套日志</h2>
+<table>
+<tr><th>特性</th><th>意思</th><th>靠什么实现</th></tr>
+<tr><td><b>A</b> 原子性</td><td>要么全成，要么全败，没有中间态</td><td><b>undo log</b>（回滚日志）</td></tr>
+<tr><td><b>C</b> 一致性</td><td>约束、外键、唯一键不被破坏</td><td>其他三个 + 数据库约束</td></tr>
+<tr><td><b>I</b> 隔离性</td><td>并发事务互不干扰</td><td><b>锁 + MVCC</b></td></tr>
+<tr><td><b>D</b> 持久性</td><td>提交了就不会丢（哪怕立刻断电）</td><td><b>redo log</b>（重做日志）</td></tr>
+</table>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>START TRANSACTION;
+
+-- 借书：插一条借阅记录
+INSERT INTO loan (book_id, reader_id, borrow_date, due_date)
+VALUES (2, 3, '2026-12-01', '2026-12-15');
+
+-- 如果这里还有别的操作（比如扣库存），一起放进来
+-- UPDATE book SET available = available - 1 WHERE book_id = 2;
+
+COMMIT;      -- 两条都生效
+-- ROLLBACK; -- 或者两条都不要</pre></div>
+<div class="warn"><b>MySQL 默认 <code class="inline">autocommit = 1</code>，每条语句自己就是一个事务。</b>所以你平时不写 <code class="inline">START TRANSACTION</code> 也没问题——<b>但一旦要「多条语句要么全成」就必须显式开启。</b><br><br><b>查当前设置：</b><code class="inline">SELECT @@autocommit;</code>。<code class="inline">SET autocommit = 0;</code> 之后所有语句都要手动 <code class="inline">COMMIT</code>——<b>忘了提交，别人永远看不到你改的东西，而且你占着锁。这是新手最容易造成的「锁表事故」。</b></div>
+<h3>四种隔离级别：越隔离越慢</h3>
+<table>
+<tr><th>级别</th><th>脏读</th><th>不可重复读</th><th>幻读</th><th>谁在用</th></tr>
+<tr><td><code class="inline">READ UNCOMMITTED</code></td><td><b>会</b></td><td>会</td><td>会</td><td>几乎不用</td></tr>
+<tr><td><code class="inline">READ COMMITTED</code></td><td>不会</td><td><b>会</b></td><td>会</td><td>Oracle / PostgreSQL 默认</td></tr>
+<tr><td><b><code class="inline">REPEATABLE READ</code></b></td><td>不会</td><td>不会</td><td><b>基本不会</b></td><td><b>MySQL 默认</b></td></tr>
+<tr><td><code class="inline">SERIALIZABLE</code></td><td>不会</td><td>不会</td><td>不会</td><td>几乎不用，全加锁</td></tr>
+</table>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT @@transaction_isolation;
+SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;</pre></div>
+<pre class="out">+-------------------------+
+| @@transaction_isolation |
++-------------------------+
+| REPEATABLE-READ         |
++-------------------------+</pre>
+<div class="note"><b>三个「读」的定义，一句话讲清：</b><br><b>脏读：</b>读到了别人<b>还没提交</b>的修改（他可能马上回滚，你读的就是假数据）。<br><b>不可重复读：</b>同一个事务里读两次，<b>结果不一样</b>（别人在中间提交了修改）。<br><b>幻读：</b>同一个事务里查两次「有多少行」，<b>行数变了</b>（别人在中间插入了新行）。<br><br><b>MySQL 的 REPEATABLE READ 靠 MVCC 解决了不可重复读，靠「间隙锁」基本解决了幻读</b>——这是它比 Oracle 默认级别更强的地方。<b>但注意「基本」两个字：间隙锁只在特定查询下生效，极端并发场景仍可能出现幻读。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>MVCC 与锁：为什么改了没提交，别人看不见</h2>
+<p>两个终端各开一个 <code class="inline">mysql</code>，A 改数据不提交，B 去查——<b>B 看不到 A 的改动</b>。这不是「锁住了」，是 MVCC 在起作用。</p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 终端 A
+START TRANSACTION;
+UPDATE book SET price = 999.00 WHERE book_id = 2;
+SELECT price FROM book WHERE book_id = 2;   -- 看到 999（自己的改动自己可见）
+-- 先别提交，切到终端 B
+
+-- 终端 B
+SELECT price FROM book WHERE book_id = 2;   -- 看到 23.00，旧值
+
+-- 终端 A
+COMMIT;
+
+-- 终端 B 再查
+SELECT price FROM book WHERE book_id = 2;   -- 还是 23.00（可重复读）
+-- 退出重连之后才是 999</pre></div>
+<div class="note"><b>MVCC 的实现：每行数据带两个隐藏列</b>——<code class="inline">DB_TRX_ID</code>（最后修改它的事务 id）和 <code class="inline">DB_ROLL_PTR</code>（指向 undo log 里的上一个版本）。<br>普通 <code class="inline">SELECT</code>（快照读）会判断「这个版本我该不该看见」，<b>看不见就顺着 undo log 往回找历史版本</b>——所以不加锁也能读到一致的数据。<br><br><b>但有两种读不走 MVCC：</b><br>① <code class="inline">SELECT ... FOR UPDATE</code> / <code class="inline">LOCK IN SHARE MODE</code>（当前读，加锁）<br>② <code class="inline">UPDATE</code> / <code class="inline">DELETE</code> / <code class="inline">INSERT</code>（当前读，必须看最新值）</div>
+<h3>锁的粒度：走不走索引，差别极大</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 走主键：只锁这一行
+UPDATE book SET price = 100 WHERE book_id = 2;
+
+-- 不走索引：锁住整张表的所有行（因为要逐行扫，扫过的都锁）
+UPDATE book SET price = 100 WHERE author = '刘慈欣';</pre></div>
+<div class="danger"><b>InnoDB 的锁是加在「索引记录」上的，不是加在「行」上的。</b>如果 <code class="inline">WHERE</code> 里的列没有索引，<b>MySQL 只能全表扫描，扫过的每一行都要加锁</b>——效果上等于锁表，其他事务的写入全部阻塞。<br><br><b>这就是为什么 D030 里那个「安全模式」要求 WHERE 必须用主键或唯一键</b>——它防的不只是「误删全表」，还有「不知不觉锁全表」。<b>线上出现「突然所有写入都卡住」，十次有八次是某条不带索引的 UPDATE。</b></div>
+<div class="warn"><b>三种锁的名字，知道就行，不用背：</b><br><b>记录锁</b>（Record Lock）锁住某一行；<br><b>间隙锁</b>（Gap Lock）锁住「两个索引值之间的空隙」，防止别人往中间插——这是防幻读的关键；<br><b>临键锁</b>（Next-Key Lock）= 记录锁 + 前面的间隙，REPEATABLE READ 下默认就是这个。<br><b>实际排查时你需要的不是这些名字，而是：<code class="inline">SELECT * FROM performance_schema.data_locks;</code>（8.0）看当前谁锁了什么。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">9</span>练习与笔记</h2>
+<div class="warn"><b>做题的方式：先自己在 <code class="inline">mysql</code> 里敲一遍，跑不出结果再看答案。</b>直接看答案等于没做——<b>SQL 的错误几乎都不报错</b>，条件写错只会安静地少几行。</div>
+<ul class="task">
+<li><b>1</b> · 造 <code class="inline">loan_big</code> 10 万行，记录「无索引 / 有索引」两次查询的 <code class="inline">type</code>、<code class="inline">rows</code>、<code class="inline">Extra</code> 和耗时，做成一张对比表。</li>
+<li><b>2</b> · 给 <code class="inline">book</code> 表建复合索引 <code class="inline">(category, price)</code>，然后用 5 条不同的 WHERE 组合去 <code class="inline">EXPLAIN</code>，判断哪些用上了索引、哪些没用。</li>
+<li><b>3</b> · 把 <code class="inline">WHERE YEAR(borrow_date) = 2026</code> 改成范围写法，用 <code class="inline">EXPLAIN</code> 前后对比，记录 <code class="inline">type</code> 的变化。</li>
+<li><b>4</b> · 造一个「隐式类型转换」的例子：<code class="inline">WHERE phone = 13800001111</code> 和 <code class="inline">WHERE phone = '13800001111'</code>，对比 <code class="inline">EXPLAIN</code>。</li>
+<li><b>5</b> · 开两个终端，做一次「A 改不提交、B 查看不到」的 MVCC 实验，把两边每一步的输出抄下来。</li>
+<li><b>6</b> · 在终端 A 里执行一条<b>不带索引条件</b>的 <code class="inline">UPDATE</code> 不提交，然后到终端 B 里更新<b>主键不同</b>的另一行，观察 B 是否被阻塞。<b>这说明什么？</b></li>
+<li><b>7</b> · 用 <code class="inline">SHOW INDEX FROM loan_big</code> 看索引，说出 <code class="inline">Cardinality</code> 这一列是什么意思、为什么它是估算值。</li>
+<li><b>8</b> · 把今天的实验记录写成 <code class="inline">day32/index-experiment.md</code>，至少包含三组「优化前 / 优化后」的 EXPLAIN 对比。</li>
+</ul>
+<details><summary>第 6 题的答案（先自己做完再看）</summary><p><b>B 会被阻塞。</b>因为 A 那条不带索引的 <code class="inline">UPDATE</code> 触发了全表扫描，扫过的每一行都被加了锁——<b>包括 B 想更新的那一行</b>。虽然两行主键不同、逻辑上互不相关，但 A 根本不知道哪些行相关，只能全锁。</p>
+<p><b>这说明的结论：</b>锁的范围由「怎么找行」决定，不由「找到了哪些行」决定。<b>给 WHERE 的列建索引，不只是让查询快，还能让锁的范围从「全表」缩到「几行」</b>——后者在高并发系统里比前者更要命。</p>
+<div class="note"><b>验证方法：</b>B 那边会一直卡着，直到 <code class="inline">innodb_lock_wait_timeout</code>（默认 50 秒）超时报 <code class="inline">ERROR 1205 (HY000): Lock wait timeout exceeded</code>。如果 A 中途 <code class="inline">ROLLBACK</code>，B 会立刻继续。<b>两个方向都试一次。</b></div></details>
+<p>新建 <code class="inline">day32/day32-note.md</code>：</p>
+<div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre>## D032 索引与事务
+- B+ 树：非叶子只存键+指针（扇出大），叶子存数据且用链表相连（范围快）
+- 聚簇索引叶子存整行；二级索引叶子存 索引列+主键 → 查非索引列要回表
+- 覆盖索引：Extra 出现 Using index，不回表，最省
+- 复合索引最左前缀；范围条件会截断后面的列；等值列放前面
+- EXPLAIN 先看四列：type / key / rows / Extra
+- 索引失效六种：函数运算、隐式转换、前置 %、OR 无边、跳过最左列、命中率过高
+- 事务 ACID：undo log 管原子性，redo log 管持久性，锁+MVCC 管隔离性
+- 不带索引的 UPDATE 会锁全表 —— 这是我今天亲眼看到的
+- 实验记录在 day32/index-experiment.md</pre></div>
+<div class="ok"><b>验收标准：</b><br>① 10 万行的实验做完，三组 EXPLAIN 前后对比有记录；<br>② 能不看笔记说出「为什么 <code class="inline">%简史%</code> 用不上索引」；<br>③ 第 6 题亲眼看到 B 被阻塞（<b>这条最重要，它是「索引影响锁」的唯一证据</b>）；<br>④ 能说清 <code class="inline">type=index</code> 为什么不是好事。</div>
+<div class="purple"><b>今天的内容有个共同点：所有问题都不报错。</b>函数包住索引列、隐式转换、锁全表——<b>全都安安静静地慢，或者安安静静地锁。</b>所以今天学的不是语法，是<b>「怎么观测」</b>：<code class="inline">EXPLAIN</code> 看计划、<code class="inline">SHOW INDEX</code> 看索引、<code class="inline">data_locks</code> 看锁。<b>明天把这些东西用到 Python 里</b>——用代码连数据库，让它替你去查去改。</div>
+</section>
+
+<footer>
+  <p>📌 D032 的产出是 <b><code>02_practice_and_note/day32/index-experiment.md</code></b>（至少三组 EXPLAIN 前后对比）+ 一份笔记，<code>gl</code> 推上去。</p>
+  <p>明天 D033：<b>用 Python 操作 MySQL</b>——<code>pymysql</code> 和 SQLAlchemy，以及 SQL 注入到底是怎么发生的。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

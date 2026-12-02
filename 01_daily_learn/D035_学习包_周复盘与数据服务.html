@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D035 学习包 · 第 5 周复盘与小项目</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 035 · 第 5 周 · 复盘与小项目</div>
+  <h1>第 5 周复盘：把七天焊成一个能跑的服务</h1>
+  <p>前六天学的每一样东西，今天都会在一个叫 <b>database-service</b> 的项目里出现。<b>这节课不学新知识，只做验证——用自测题验证记忆，用项目验证能力。</b></p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>📋 自测 20 题</span>    <span>🧩 database-service</span>    <span>📄 day35/</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：前两小时查漏，后两小时把七天串成一个能跑的东西</h2>
+<div class="timeline">
+<div class="tl"><b>40 分钟</b><span>第 1 节：七天知识地图，先看自己哪一格是空的</span></div>
+<div class="tl"><b>50 分钟</b><span>第 2 节：自测 20 题，答不出的当场翻回去看</span></div>
+<div class="tl"><b>30 分钟</b><span>第 3、4 节：小项目需求与目录结构</span></div>
+<div class="tl"><b>60 分钟</b><span>第 5、6、7 节：数据库层、缓存层、业务层</span></div>
+<div class="tl"><b>40 分钟</b><span>第 8、9 节：跑通五个命令，对一遍排错表</span></div>
+<div class="tl"><b>20 分钟</b><span>第 10 节：笔记 + 下周准备</span></div>
+</div>
+<div class="note"><b>这周的信息量是整个 126 天里最密的。</b>SQL 语法、索引原理、事务隔离、Python 驱动、ORM、Redis 五种结构、三种缓存故障——单拎出来每一样都能讲一天。<b>所以今天不学新东西，只做一件事：把散装的知识点焊成一个能跑的项目。</b></div>
+<div class="purple"><b>复盘的正确做法不是「重读一遍学习包」。</b>重读会让你产生「我都懂了」的错觉，因为文字是熟悉的。<b>真正的检验只有两种：一是不看书能不能答出来（第 2 节），二是能不能从零写出一个用到它的东西（第 3 节开始）。</b>两种都过不了，说明那一格真的是空的，回去补。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>七天知识地图：每一格都要能说出「为什么」</h2>
+<p>先看这张表。<b>第三列不是知识点，是「这周最容易在这里翻车的地方」</b>——如果你看到某一行的第三列，能立刻想起自己踩过的那个错，那一格就是真的过了。</p>
+<table>
+<tr><th>天</th><th>主题</th><th>一句话核心</th><th>最容易错的地方</th></tr>
+<tr><td>D029</td><td>安装与建表</td><td>字符集必须 utf8mb4；类型选错比没索引更致命</td><td>用 <code>utf8</code> 存 emoji 报 <code>Incorrect string value</code></td></tr>
+<tr><td>D030</td><td>DML 与单表查询</td><td>SELECT 的书写顺序 ≠ 执行顺序</td><td><code>WHERE</code> 里判断 <code>NULL</code> 用 <code>= NULL</code>（永远不成立）</td></tr>
+<tr><td>D031</td><td>多表查询与分组</td><td>JOIN 就是笛卡尔积 + 条件过滤</td><td><code>LEFT JOIN</code> 的过滤条件写到 <code>WHERE</code> 里，悄悄变成 INNER</td></tr>
+<tr><td>D032</td><td>索引与事务</td><td>索引是排序好的目录，代价是写入变慢</td><td>复合索引 <code>(a,b,c)</code> 跳过 b 直接用 c，以为能用上</td></tr>
+<tr><td>D033</td><td>Python 操作 MySQL</td><td>占位符 <code>%s</code>，一切外部输入都走参数</td><td><code>with conn</code> 只提交事务，<b>不关闭连接</b></td></tr>
+<tr><td>D034</td><td>Redis 与缓存</td><td>内存 + 可过期 + 五种结构，专治「查过的别再查」</td><td>默认 <code>noeviction</code>，内存满了是<b>写入报错</b>不是淘汰</td></tr>
+<tr><td>D035</td><td>复盘与项目</td><td>把六天焊成一个 database-service</td><td>缓存和数据库不一致——改了库忘了删缓存</td></tr>
+</table>
+<div class="warn"><b>给你一个自查的方法：遮住第三列，只看第一、二列，自己说出「这天的核心是什么、我当时错在哪」。</b><br>说得出来的打勾；说不出来的，今天上午补那一天的相应小节，别拖到第 6 周——<b>下周 FastAPI 会同时用到 SQLAlchemy 和 Redis，基础不牢会连着卡三天。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>自测 20 题：答对 15 题才算这周过关</h2>
+<p>题目按天分组。<b>先自己在本子上写答案，再点开对。</b>直接点开看会觉得「哦这个我知道」——那是识别，不是回忆，两者差很远。</p>
+<h3>SQL 与查询（D029–D031）</h3>
+<details><summary>第 1 题　<code>utf8</code> 和 <code>utf8mb4</code> 差在哪？为什么建表必须用后者？</summary><div class="ok"><b><code>utf8</code> 是 MySQL 的历史遗留别名，实际指向 <code>utf8mb3</code>——每个字符最多 3 字节。</b>而 Unicode 里有一批字符需要 4 字节：emoji、部分生僻汉字（如「𠮷」）、部分少数民族文字。<br><br>所以用 <code>utf8</code> 存这些字符会直接报错中止插入：<code>Incorrect string value: '\xF0\x9F...'</code>。<b>这不是乱码，是拒绝写入。</b><br><br>MySQL 8.0 起默认字符集已经是 <code>utf8mb4</code>，但<b>从别处拷来的建表语句、或者照着老教程写的，仍会带 <code>DEFAULT CHARSET=utf8</code></b>，这就是为什么要每次建表都显式写一遍。</div></details>
+<details><summary>第 2 题　<code>WHERE price = 0.3</code> 为什么查不到刚存进去的 <code>0.1 + 0.2</code>？</summary><div class="ok"><b>因为列类型是 <code>DOUBLE</code>（浮点）时，<code>0.1 + 0.2</code> 存进去的不是 <code>0.3</code>，而是 <code>0.30000000000000004</code>。</b>二进制浮点无法精确表示 0.1 和 0.2，相加的误差被原样存下来了。<br><br>两种解法：<br>① <b>金额一律用 <code>DECIMAL</code></b>，它是定点数，存的是「0.3」这个十进制值本身，所以 <code>= 0.3</code> 能查到；<br>② 非要用浮点，就别用等号，改 <code>ABS(price - 0.3) &lt; 0.0001</code>。<br><br><b>结论：凡是要参与金额计算、要跟人报数的字段，类型写 <code>DECIMAL(10,2)</code>，不写 <code>FLOAT</code>/<code>DOUBLE</code>。</b></div></details>
+<details><summary>第 3 题　<code>COUNT(*)</code>、<code>COUNT(1)</code>、<code>COUNT(列名)</code> 有什么区别？</summary><div class="ok"><b>前两个数的是「行数」，第三个数的是「这一列非 NULL 的个数」。</b><br><br>所以表里有 8 行、其中 2 行的 <code>return_date</code> 是 NULL（还没还），<code>COUNT(*)</code> 和 <code>COUNT(1)</code> 都得 8，<code>COUNT(return_date)</code> 得 6。<br><br><b>最常见的翻车：想数「有多少人还没还书」，写了 <code>COUNT(return_date)</code>，得到的是「已还的数量」——正好反了。</b>正确写法是 <code>SUM(return_date IS NULL)</code> 或 <code>COUNT(*) - COUNT(return_date)</code>。<br><br>性能上 InnoDB 里 <code>COUNT(*)</code> 和 <code>COUNT(1)</code> 没区别，优化器都走最小的那个索引。</div></details>
+<details><summary>第 4 题　<code>LIMIT 100000, 20</code> 为什么慢？怎么改？</summary><div class="ok"><b>因为 MySQL 必须先读出前 100020 行，然后扔掉前 100000 行，只返回最后 20 行。</b>偏移量越大，白扔的行越多，这就是「深分页」。<br><br>两种改法：<br>① <b>游标分页</b>（推荐）：记住上一页最后一行的 id，下一页写 <code>WHERE id &gt; 上一页最大id ORDER BY id LIMIT 20</code>。直接走主键定位，扫多少返回多少。缺点是<b>不能跳页</b>，只能一页页往后翻。<br>② <b>延迟关联</b>：<code>SELECT b.* FROM book b JOIN (SELECT id FROM book ORDER BY id LIMIT 100000, 20) t USING(id)</code>。子查询里只取主键（能在索引里走完），拿到 20 个 id 再回表取整行，<b>回表只有 20 次而不是 100020 次</b>。<br><br>App 的「下一页」用①，「跳到第 500 页」只能忍受②或者干脆不给这个功能。</div></details>
+<details><summary>第 5 题　<code>LEFT JOIN</code> 时，条件写在 <code>ON</code> 和写在 <code>WHERE</code> 有什么不同？</summary><div class="ok"><b>写在 <code>ON</code>：过滤右表，左表行数不变（匹配不上的补 NULL）。</b><br><b>写在 <code>WHERE</code>：先连完再过滤，右表为 NULL 的行会被判为不满足条件而整行删掉——于是 LEFT JOIN 退化成了 INNER JOIN。</b><br><br>具体到本周的表：<br><code>reader LEFT JOIN loan ON ... AND loan.return_date IS NULL</code> → 返回 <b>8 位读者</b>，没借书的也列出来（借阅列为 NULL）；<br><code>reader LEFT JOIN loan ON ... WHERE loan.return_date IS NULL</code> → 只返回 <b>4 位有未还记录的读者</b>，从没借过书的被过滤掉了。<br><br><b>判断标准很简单：你想要的「左表全量」还在不在？不在就是写错了位置。</b></div></details>
+<h3>索引与事务（D032）</h3>
+<details><summary>第 6 题　什么叫「回表」？为什么二级索引查完还要再查一次？</summary><div class="ok"><b>因为二级索引的叶子节点只存「索引列 + 主键」，不存整行。</b><br><br>InnoDB 有两类索引：<br>· <b>聚簇索引</b>（就是主键索引）：叶子节点直接放整行数据，找到就拿到全部字段；<br>· <b>二级索引</b>（你建的普通索引）：叶子节点放「索引列的值 + 主键值」。<br><br>所以你按 <code>title</code> 查、却要 <code>price</code> 和 <code>stock</code> 时，先在 <code>title</code> 索引里找到主键 id，<b>再拿这个 id 回聚簇索引取整行</b>——这一步就是回表，是一次额外的 B+ 树查找。<br><br><b>如果查询要的列全在索引里（覆盖索引），就不用回表</b>，<code>EXPLAIN</code> 的 <code>Extra</code> 会显示 <code>Using index</code>。这也是为什么「不要写 <code>SELECT *</code>」不只是省流量——它会让你必然回表。</div></details>
+<details><summary>第 7 题　有复合索引 <code>(a, b, c)</code>，<code>WHERE a=1 AND c=3</code> 能用上 c 吗？</summary><div class="ok"><b>不能。只能用上 <code>a</code>，然后 b 断了，c 就停在索引外面。</b>这就是<b>最左前缀原则</b>：索引像一本先按 a 排序、a 相同再按 b 排、b 相同再按 c 排的电话簿。<br><br>跳过 b 去找 c，等于在一本「按姓排、再按名字排」的簿子里，只看姓和第三个字——第三个字的顺序在整本书里是乱的。<br><br><b>两个例外要注意：</b><br>① 范围条件也会截断：<code>WHERE a=1 AND b&gt;2 AND c=3</code> 里 c 同样用不上，因为 b 是范围，b 之后就没序了；<br>② MySQL 8.0 有 <b>索引跳跃扫描</b>（index skip scan），在 a 的取值很少时可能用上，但这是优化器的特殊优化，<b>不能当设计依据</b>。</div></details>
+<details><summary>第 8 题　<code>EXPLAIN</code> 里 <code>type=index</code> 是不是好事？</summary><div class="ok"><b>不是。它比 <code>ALL</code> 好一点，但本质仍是「全扫」——只不过扫的是整棵索引树，而不是整张表。</b><br><br>type 从好到坏大致是：<br><code>system</code> &gt; <code>const</code> &gt; <code>eq_ref</code> &gt; <code>ref</code> &gt; <code>range</code> &gt; <b><code>index</code></b> &gt; <b><code>ALL</code></b><br><br><code>type=index</code> 的典型场景是 <code>SELECT id FROM book ORDER BY id</code>：因为要的列全在索引里（覆盖索引，<code>Extra</code> 会显示 <code>Using index</code>），优化器干脆扫整棵索引而不是回表。<b>数据量小时这是合理选择，数据量大时就是灾难。</b><br><br><b>看 EXPLAIN 先看 <code>type</code> 和 <code>rows</code>：目标是 <code>ref</code> 或更好，<code>rows</code> 是几百而不是几十万。</b></div></details>
+<details><summary>第 9 题　RR（可重复读）隔离级别靠什么做到「同一事务里读两次结果一样」？</summary><div class="ok"><b>靠 MVCC——多版本并发控制，具体是 undo log + ReadView。</b><br><br>InnoDB 每行数据有两个隐藏列：<code>DB_TRX_ID</code>（最后修改它的事务 id）和 <code>DB_ROLL_PTR</code>（指向 undo log 里上一个版本）。改一行不是覆盖，而是<b>把旧值写进 undo log，再用指针串起来</b>。<br><br>事务第一次快照读时生成一个 <code>ReadView</code>，记录「此刻哪些事务还活着」。之后每次读，都顺着版本链往回找，<b>只取「在 ReadView 生成前就已提交」的那个版本</b>。所以别的事务后来提交了，本事务也看不到——这就是可重复读。<br><br><b>要区分快照读和当前读：</b>普通 <code>SELECT</code> 是快照读；<code>SELECT ... FOR UPDATE</code>、<code>UPDATE</code>、<code>DELETE</code> 是当前读，读的是最新已提交版本，靠行锁保证。</div></details>
+<details><summary>第 10 题　为什么 <code>UPDATE book SET stock=0 WHERE title='三体'</code>（title 无索引）会锁全表？</summary><div class="ok"><b>因为 InnoDB 的锁是加在「扫过的索引记录」上的，不是加在「最终匹配的行」上。</b><br><br><code>title</code> 没有索引，就只能扫聚簇索引（主键索引）来找——这一扫就是全表，扫过的每一行都被加上锁。<b>哪怕最后只改中 1 行，锁也已经铺满了整张表。</b><br><br>反过来，<code>WHERE id = 3</code> 走主键定位，只锁那一行。<b>所以「锁的粒度」不是由你写了什么决定的，是由「数据库怎么找到这一行」决定的。</b><br><br>这条在实践里的意思是：<b>任何会写库的操作，其 <code>WHERE</code> 条件必须有索引</b>。否则一次线上更新就会把整张表锁住，其他人全在等。</div></details>
+<h3>Python 操作数据库（D033）</h3>
+<details><summary>第 11 题　<code>pymysql</code> 的占位符是什么？传一个参数要注意什么？</summary><div class="ok"><b>是 <code>%s</code>，不是 <code>?</code>。</b><code>?</code> 是 sqlite3 和大多数其他驱动的写法，从 sqlite 迁到 MySQL 时这是第一个报错点——<code>?</code> 会被当成语法错误。<br><br>第二个坑：<b>传单参数必须写成元组，且逗号不能少</b>。<br><code>cursor.execute(sql, (book_id,))</code> ✅<br><code>cursor.execute(sql, (book_id))</code> ❌ —— 这不是元组，是加了个括号的整数，pymysql 会报 <code>not all arguments converted</code>。<br><br>记住那个逗号的口诀：<b>一个元素的元组，靠逗号定义，不靠括号。</b></div></details>
+<details><summary>第 12 题　连 MySQL 8 报 <code>RuntimeError: cryptography is required for sha256_password</code>，缺什么？</summary><div class="ok"><b>缺 <code>cryptography</code> 这个包。</b>它不是 pymysql 的显式依赖，pip 装 pymysql 时不会带上它——但 MySQL 8 默认认证插件是 <code>caching_sha2_password</code>，走这个插件时 pymysql 需要它来做 RSA 加密。<br><br>所以标准三件套是：<br><code>pip install pymysql sqlalchemy cryptography</code><br><br><b>为什么它算「隐形依赖」：</b>报错信息里出现的是「cryptography is required」，但很多人第一反应是去改 MySQL 的认证插件（<code>ALTER USER ... IDENTIFIED WITH mysql_native_password</code>）。<b>那个做法也能通，但它是在降低服务端安全性来迁就客户端——先装包才是正解。</b></div></details>
+<details><summary>第 13 题　<code>with conn:</code> 会关闭连接吗？</summary><div class="ok"><b>不会。它只管事务——正常结束就 commit，出异常就 rollback。连接还是开着的。</b><br><br>这是最容易误解的一处，因为 <code>with open(...) as f</code> 是会关文件的。而 <code>pymysql</code> 的 <code>Connection.__exit__</code> 里写的是 <code>self.commit()</code> 或 <code>self.rollback()</code>，<b>没有 close</b>。<br><br>所以要关连接得单独写 <code>conn.close()</code>，或者用 try/finally。<b>不关的后果：连接一直占着服务端的 <code>max_connections</code> 名额，脚本跑几十次就会撞上 <code>(1040, 'Too many connections')</code>。</b><br><br>用 SQLAlchemy 就没这个问题——<code>Session</code> 的上下文管理器退出时会归还连接到池里。</div></details>
+<details><summary>第 14 题　什么是 N+1 问题？两种解法差在哪？</summary><div class="ok"><b>查 1 次拿到 N 条主记录，然后在循环里为每条又查了 1 次关联数据——总共 N+1 次查询。</b>代码看起来完全正常，性能随数据量线性恶化。<br><br>两种解法的区别在<b>发几条 SQL</b>：<br>· <code>joinedload(Book.publisher)</code> → 一条 <code>LEFT OUTER JOIN</code> 全查回来。<b>1 条 SQL</b>。适合「一对多里的对一」（书 → 出版社）；<br>· <code>selectinload(Book.loans)</code> → 两条 SQL：先查书，再 <code>WHERE book_id IN (...)</code> 批量查借阅。<b>2 条 SQL</b>。适合「一对多」（书 → 多条借阅记录）。<br><br><b>为什么一对多不能都用 joinedload：</b>JOIN 会让主表行数膨胀（一本有 20 条借阅的书会变成 20 行），SQLAlchemy 还得去重，数据量大时内存直接爆。</div></details>
+<details><summary>第 15 题　<code>session.flush()</code> 和 <code>session.commit()</code> 什么区别？</summary><div class="ok"><b>flush 把 SQL 发给数据库但不提交事务</b>；commit 先 flush 再提交。<br><br>flush 之后事务还开着，此时 <code>SELECT</code> 在同一个事务里能看到刚插入的行，但<b>别的连接看不到</b>（隔离性）。而且还能 <code>rollback()</code> 撤掉。<br><br><b>什么时候必须用 flush：</b>要拿自增主键 id。<code>s.add(loan)</code> 之后 <code>loan.id</code> 还是 <code>None</code>，因为 id 是数据库生成的；<code>s.flush()</code> 之后 id 就填上了，而事务仍然可以回滚。<br><br>典型场景：借书时先插 <code>loan</code> 拿 id，再用这个 id 写审计日志，两件事要么一起成功要么一起失败——<b>那就 flush 拿 id，最后统一 commit</b>。</div></details>
+<h3>Redis 与缓存（D034）</h3>
+<details><summary>第 16 题　<code>TTL</code> 返回 <code>-1</code> 和 <code>-2</code> 分别什么意思？</summary><div class="ok"><b><code>-1</code>：key 存在，但没设过期时间——它永远不会自动消失。</b><br><b><code>-2</code>：key 不存在（或者已经过期被删了）。</b><br><br>这两个值最容易被写反。<b>记忆方法：负得越多表示「越没有」——-2 连 key 都没有，-1 只是没有 TTL。</b><br><br>实践意义：脚本里判断缓存是否命中，不能只看 <code>TTL</code> 是否大于 0，因为 <code>-1</code> 的 key 是有效数据。<b>判断存在与否用 <code>EXISTS</code>，判断剩余寿命用 <code>TTL</code>。</b><br><br><b>顺带一个线上隐患：</b>写缓存时忘了带 <code>ex</code>，<code>SET book:3 "..."</code>，这个 key 就是 <code>-1</code>，以后数据变了它也不会失效——<b>内存只涨不掉，最后撞 <code>maxmemory</code>。</b></div></details>
+<details><summary>第 17 题　为什么生产环境禁用 <code>KEYS *</code>？该用什么？</summary><div class="ok"><b>因为 Redis 执行命令是单线程的，而 <code>KEYS</code> 要遍历全部 key，复杂度 O(N)。</b>百万级 key 的实例上跑一次，Redis 会卡住几百毫秒到几秒——这期间<b>所有其他请求全部排队</b>，等于服务中断。<br><br>正确做法是 <code>SCAN</code>：<br><code>SCAN 0 MATCH book:* COUNT 100</code><br>它返回「下一批的游标 + 这一批的 key」，<b>每次只扫一小段就返回，不阻塞</b>。写个循环拿着游标一直扫到游标回 <code>0</code> 为止。<br><br><b>注意 SCAN 的两个特性：</b>①不保证一次扫描覆盖所有 key（可能漏，也可能重复）；②同一批 key 在扫描过程中被改过会表现不一致。<b>它适合「找出来看看」，不适合「必须精确统计」。</b></div></details>
+<details><summary>第 18 题　缓存穿透、击穿、雪崩分别指什么？各怎么解？</summary><div class="ok"><b>三个词都带「崩」，但崩的位置不同——记住「数据在不在」这个区分点：</b><br><br><b>穿透：数据在数据库里也不存在。</b>比如有人拿 <code>book:999999</code> 一直刷，缓存永远不命中，每次都打到库。<b>解法：缓存空值</b>（存 <code>"__NULL__"</code>，TTL 设短，比如 60 秒）或<b>布隆过滤器</b>（先挡掉一定不存在的 id）。<br><br><b>击穿：数据存在，但某一个热点 key 刚好过期。</b>几万个请求同时发现缓存没了，同时去打库。<b>解法：互斥锁</b>（<code>SET lock:book:3 1 NX EX 10</code>，只有一个去重建，其余等一下再读）或<b>逻辑过期</b>（不设 TTL，value 里带过期时间，过期了先返回旧值、异步重建）。<br><br><b>雪崩：大量 key 在同一时刻集体过期，或者 Redis 整个挂了。</b><b>解法：TTL 加随机抖动</b>（<code>300 + random.randint(0, 60)</code>，把它们摊开）+ 多级缓存 + 限流降级。<br><br><b>一句话记：穿透是「假 key」，击穿是「一个热点」，雪崩是「一片同时」。</b></div></details>
+<details><summary>第 19 题　Redis 的 <code>maxmemory</code> 默认值是多少？默认淘汰策略是什么？会有什么后果？</summary><div class="ok"><b><code>maxmemory</code> 默认 <code>0</code>，表示不限制；默认策略 <code>noeviction</code>——内存满了不淘汰，直接拒绝写入。</b><br><br>后果是：Redis 会一路吃内存直到把机器吃满（可能触发系统 OOM Killer 杀掉进程），或者在设了上限之后，所有写命令返回 <code>OOM command not allowed when used memory &gt; 'maxmemory'</code>，而<b>读命令仍然正常</b>。<br><br><b>这个「读能读、写全失败」的表现特别容易误判</b>——看到查询正常就以为 Redis 没事。<br><br><b>正确配置：</b>显式设 <code>maxmemory</code>（比如 512mb），并按用途选策略：<br>· 纯缓存 → <code>allkeys-lru</code>（淘汰最久没用的）；<br>· 缓存 + 部分持久数据 → <code>volatile-lru</code>（只淘汰设了 TTL 的）；<br>· 明确知道哪些该先走 → <code>allkeys-lfu</code>（按访问频率）。</div></details>
+<details><summary>第 20 题　为什么 key 的 TTL 要加随机抖动？</summary><div class="ok"><b>为了防止雪崩。</b><br><br>想象这个场景：早上 8 点，你的脚本预热了 5000 个商品缓存，统一写 <code>ex=300</code>。那么 8:05 整，<b>这 5000 个 key 会在同一秒集体过期</b>。紧接着的 5000 个请求全部穿透到数据库——数据库瞬间承受 5000 倍压力，可能直接躺下。<br><br>加抖动就是把它们摊开：<br><code>ex = 300 + random.randint(0, 60)</code><br>这样过期时间散布在 300～360 秒之间，<b>每秒只过期约 83 个</b>，压力平滑了。<br><br><b>经验值：抖动幅度取 TTL 的 10%～20%。</b>太小不起作用，太大等于没设过期。<br><br>同理，<b>不要在整点、凌晨 0 点这类时间点做批量写缓存</b>——那等于自己制造一次雪崩。</div></details>
+<div class="note"><b>对答案的方式：数一下有几题是「看了答案才想起来」的。</b><br>· <b>15 题以上能自己说出来</b> → 这周过关，直接做项目；<br>· <b>10～14 题</b> → 项目照做，但把答错的那几天相关小节重读一遍；<br>· <b>10 题以下</b> → 项目先只看不写，把 D029–D034 重过一遍。<b>不要硬着头皮往下走，第 6 周的 FastAPI 会同时用到这些。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>小项目：database-service——一个能跑的图书借阅服务</h2>
+<p>这周学的每一样东西，都会在这个项目里出现一次。<b>它不是练习题，是一个「以后可以拿去改」的骨架</b>——下周把它包成 HTTP 接口，就是一个真能跑的 Web 服务。</p>
+<table>
+<tr><th>层</th><th>文件</th><th>用到本周哪天</th><th>这一层要解决什么</th></tr>
+<tr><td>配置</td><td><code>config.py</code></td><td>D029</td><td>连接参数集中在一处，不散落在代码里</td></tr>
+<tr><td>连接</td><td><code>db.py</code></td><td>D033</td><td>引擎与 Session 工厂，全局只建一次</td></tr>
+<tr><td>模型</td><td><code>models.py</code></td><td>D029 / D033</td><td>四张表映射成类，字段类型要对</td></tr>
+<tr><td>缓存</td><td><code>cache.py</code></td><td>D034</td><td>前缀、序列化、防击穿、抖动 TTL</td></tr>
+<tr><td>业务</td><td><code>service.py</code></td><td>D030–D034</td><td>借书还书：事务 + 条件更新 + 缓存失效</td></tr>
+<tr><td>入口</td><td><code>main.py</code></td><td>D030</td><td>五个子命令，把功能跑给人看</td></tr>
+</table>
+<h3>三条硬性要求</h3>
+<ul>
+<li><b>① 借书不能超卖。</b>库存 4 的书，10 个人同时借，只能成功 4 次。——这是 D032「锁的粒度」的直接应用。</li>
+<li><b>② 改了库必须让缓存失效。</b>借书成功后，<code>book:{id}</code> 这个 key 必须删掉，否则下一个人看到的还是旧库存。</li>
+<li><b>③ 所有 SQL 参数化。</b>没有一处字符串拼接，这是 D033 的红线。</li>
+</ul>
+<div class="warn"><b>先想清楚「缓存和数据库谁为准」再动手。</b>答案是：<b>数据库永远是唯一真相，缓存只是它的副本。</b><br>所以写操作的顺序只有一种：<b>先改库、提交成功、再删缓存。</b><br>· 先删缓存再改库 → 中间有窗口，别人读到了旧值又写回缓存，脏数据留很久；<br>· 改库失败但已删缓存 → 只是缓存空了，下次读会重建，<b>无害</b>。<br><b>所以「先库后缓存」这个顺序，是在保证「出错时倾向于无害」。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>目录结构：六个文件，各管一件事</h2>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note
+mkdir -p day35/database-service &amp;&amp; cd day35/database-service
+python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install pymysql sqlalchemy cryptography redis</pre></div>
+<div class="codebox run off" data-run="项目根目录"><button class="copy">复制</button><pre>database-service/
+├── .venv/                 # 虚拟环境，不进仓库
+├── .gitignore
+├── requirements.txt
+├── config.py              # 连接参数 + 缓存前缀 + TTL 常量
+├── db.py                  # engine / SessionLocal / get_session
+├── models.py              # Publisher / Book / Reader / Loan
+├── cache.py               # 带前缀的 Cache 类：get / set / delete / lock
+├── service.py             # seed / get_book / borrow / give_back / hot_books
+├── main.py                # 命令行入口：argparse 五个子命令
+└── notes.md               # 本周复盘笔记</pre></div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cat &gt; requirements.txt &lt;&lt;'EOF'
+pymysql==1.1.1
+SQLAlchemy==2.0.36
+cryptography==43.0.3
+redis==5.2.0
+EOF
+cat &gt; .gitignore &lt;&lt;'EOF'
+.venv/
+__pycache__/
+*.pyc
+.env
+EOF</pre></div>
+<div class="note"><b><code>.gitignore</code> 里必须有 <code>.venv/</code>。</b>虚拟环境目录里有几万个文件、上百 MB，一旦推上去仓库就废了。<b>而且它跟平台绑定</b>——Mac 上建的 <code>.venv</code> 拷到 Windows 完全不能用。别人拿到你的仓库，靠 <code>requirements.txt</code> 重建环境。</div>
+<div class="purple"><b>为什么拆成这么多文件，不写一个 <code>main.py</code> 搞定？</b><br>因为下周要加 HTTP 层。<b>如果业务逻辑写在 <code>main.py</code> 里，到时候只能复制粘贴一份到路由文件</b>——然后两份代码开始各自演化，很快就不一致。<br><b>拆开之后，<code>service.py</code> 一行都不用改</b>，FastAPI 的路由函数直接 <code>from service import borrow</code> 就行。<br>这就是「分层」的实际好处：<b>换入口不用改心脏。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>数据库层：配置、引擎、模型</h2>
+<p><b><code>config.py</code> 的作用不是「好看」，是「改一处生效全局」。</b>密码写在代码里迟早要出事，所以它从环境变量读，本地用 <code>.env</code> 兜底。</p>
+<div class="codebox run py" data-run="config.py"><button class="copy">复制</button><pre># config.py
+import os
+
+DB_USER = os.getenv("DB_USER", "root")
+DB_PASS = os.getenv("DB_PASS", "你的密码")      # 本地开发才这样兜底
+DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
+DB_PORT = os.getenv("DB_PORT", "3306")
+DB_NAME = os.getenv("DB_NAME", "bookloop")
+
+# 用 pymysql 作为驱动；charset 必须显式写 utf8mb4
+DB_URL = (f"mysql+pymysql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}"
+          f"/{DB_NAME}?charset=utf8mb4")
+
+REDIS_URL = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
+
+KEY_PREFIX = "lib:"          # 所有 key 统一前缀，方便清理和隔离
+CACHE_TTL = 300              # 基础 TTL，秒
+CACHE_JITTER = 60            # 抖动幅度，防雪崩
+NULL_TTL = 60                # 空值缓存的 TTL，防穿透</pre></div>
+<div class="warn"><b>两处细节别省：</b><br>① <b><code>charset=utf8mb4</code> 写在 URL 里</b>。不写的话连接默认可能是 <code>latin1</code>，中文写进去变问号。<b>建表字符集和连接字符集是两件事，都要对。</b><br>② <b>密码用环境变量 + 兜底值</b>。这样本机直接跑，服务器上 <code>export DB_PASS=xxx</code> 就换了，<b>代码不含任何密钥</b>，可以放心推 GitHub。</div>
+<p>接着建引擎和 Session 工厂。<b>这一块全局只执行一次</b>——引擎内部维护连接池，每调一次 <code>create_engine</code> 就多一个池。</p>
+<div class="codebox run py" data-run="db.py"><button class="copy">复制</button><pre># db.py
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from config import DB_URL
+
+# pool_pre_ping：取连接前先 ping 一下，解决「MySQL 8 小时空闲后连接失效」
+engine = create_engine(
+    DB_URL,
+    pool_size=5,          # 池里常驻 5 个连接
+    max_overflow=10,      # 忙时最多再临时开 10 个
+    pool_recycle=3600,    # 连接活过 1 小时就重建，防止被服务端踢掉
+    pool_pre_ping=True,
+    echo=False,           # 调试时改 True，能看到每条 SQL
+)
+
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def get_session():
+    """用 with get_session() as s: 拿到会话，退出时自动归还连接。"""
+    return SessionLocal()</pre></div>
+<div class="note"><b>三个参数解决三个真实故障：</b><br>· <code>pool_pre_ping=True</code> → 报 <code>(2013, Lost connection to MySQL server</code> 的常见原因就是连接空闲太久被服务端关了，从池里取出来是个死连接。<b>开了这个会先探活。</b><br>· <code>pool_recycle=3600</code> → 就算探活通过，也让连接定期重建，避开 MySQL 的 <code>wait_timeout</code>（默认 8 小时）。<br>· <code>expire_on_commit=False</code> → 提交后再访问对象属性不会触发新查询，省掉一批「提交完又去查一次」的隐藏 SQL。<br><br><b>这三条不是玄学调优，是「踩过才写」的配置。</b></div>
+<p>模型沿用 D029 的四张表，字段类型保持一次写对——<b>特别是 <code>price</code> 用 <code>Numeric</code>（对应 DECIMAL），不用 <code>Float</code>。</b></p>
+<div class="codebox run py" data-run="models.py"><button class="copy">复制</button><pre># models.py
+from datetime import datetime
+from decimal import Decimal
+from sqlalchemy import (BigInteger, DateTime, ForeignKey, Numeric,
+                        String, func)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Publisher(Base):
+    __tablename__ = "publisher"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True)
+
+    books: Mapped[list["Book"]] = relationship(back_populates="publisher")
+
+
+class Book(Base):
+    __tablename__ = "book"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(100), index=True)
+    author: Mapped[str] = mapped_column(String(50))
+    # Numeric 对应 MySQL 的 DECIMAL，金额绝不用 Float
+    price: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    stock: Mapped[int] = mapped_column(default=0)
+    category: Mapped[str] = mapped_column(String(20), index=True)
+    publisher_id: Mapped[int] = mapped_column(ForeignKey("publisher.id"))
+
+    publisher: Mapped["Publisher"] = relationship(back_populates="books")
+    loans: Mapped[list["Loan"]] = relationship(back_populates="book")
+
+
+class Reader(Base):
+    __tablename__ = "reader"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(30))
+    phone: Mapped[str] = mapped_column(String(20), unique=True)
+
+    loans: Mapped[list["Loan"]] = relationship(back_populates="reader")
+
+
+class Loan(Base):
+    __tablename__ = "loan"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True,
+                                    autoincrement=True)
+    book_id: Mapped[int] = mapped_column(ForeignKey("book.id"), index=True)
+    reader_id: Mapped[int] = mapped_column(ForeignKey("reader.id"), index=True)
+    loan_date: Mapped[datetime] = mapped_column(DateTime,
+                                                server_default=func.now())
+    return_date: Mapped[datetime | None] = mapped_column(DateTime,
+                                                         nullable=True)
+
+    book: Mapped["Book"] = relationship(back_populates="loans")
+    reader: Mapped["Reader"] = relationship(back_populates="loans")</pre></div>
+<div class="ok"><b>注意 <code>return_date</code> 的类型是 <code>Mapped[datetime | None]</code>。</b><b>这个类型标注不是装饰——SQLAlchemy 2.0 会读它，自动把列设成 <code>nullable=True</code>。</b>写成 <code>Mapped[datetime]</code> 则生成 <code>NOT NULL</code>，插 NULL 直接报错。<br><br>同理 <code>Mapped[int]</code> 会自动变成 <code>INTEGER NOT NULL</code>。<b>类型标注在 2.0 里是「有语义的」，不再是注释。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>缓存层：一个类，把三个毛病一起治了</h2>
+<p>直接调 <code>redis.get</code> 的问题是：<b>前缀、序列化、抖动 TTL、防击穿这四件事要在每个调用点重复写一遍。</b>写第三遍就会漏一个。所以封成一个类，约定只在这里定一次。</p>
+<div class="codebox run py" data-run="cache.py"><button class="copy">复制</button><pre># cache.py
+import json
+import random
+import time
+
+import redis
+
+from config import CACHE_JITTER, CACHE_TTL, KEY_PREFIX, NULL_TTL, REDIS_URL
+
+NULL_MARK = "__NULL__"          # 空值缓存的占位符，防穿透
+
+
+class Cache:
+    def __init__(self, url=REDIS_URL):
+        # decode_responses=True：取回来是 str 不是 bytes，省掉到处 .decode()
+        self.r = redis.Redis.from_url(url, decode_responses=True)
+
+    @staticmethod
+    def _k(key: str) -&gt; str:
+        return f"{KEY_PREFIX}{key}"
+
+    def get(self, key: str):
+        """返回 (是否命中, 值)。命中空值缓存时值为 None。"""
+        raw = self.r.get(self._k(key))
+        if raw is None:
+            return False, None
+        if raw == NULL_MARK:
+            return True, None          # 命中，但确实没有这条数据
+        return True, json.loads(raw)
+
+    def set(self, key: str, value, ttl: int = CACHE_TTL):
+        # 抖动：300 → 300~360 之间随机，避免同批 key 同时过期（防雪崩）
+        real_ttl = ttl + random.randint(0, CACHE_JITTER)
+        self.r.set(self._k(key), json.dumps(value, ensure_ascii=False),
+                   ex=real_ttl)
+        return real_ttl
+
+    def set_null(self, key: str):
+        """缓存一个「不存在」，TTL 要短——否则数据后来真有了也读不到。"""
+        self.r.set(self._k(key), NULL_MARK, ex=NULL_TTL)
+
+    def delete(self, *keys: str):
+        if keys:
+            return self.r.delete(*[self._k(k) for k in keys])
+        return 0
+
+    def delete_pattern(self, pattern: str):
+        """用 SCAN 不用 KEYS——KEYS 会阻塞整个 Redis。"""
+        n = 0
+        for k in self.r.scan_iter(match=self._k(pattern), count=100):
+            self.r.delete(k)
+            n += 1
+        return n
+
+    def lock(self, name: str, ttl: int = 10) -&gt; bool:
+        """抢锁：key 不存在才设置成功，这个判断是原子的。防击穿用。"""
+        return bool(self.r.set(self._k(f"lock:{name}"), "1", nx=True, ex=ttl))
+
+    def unlock(self, name: str):
+        self.r.delete(self._k(f"lock:{name}"))
+
+    def wait_and_retry(self, key: str, tries: int = 20, gap: float = 0.05):
+        """没抢到锁的请求：小睡一下再读缓存，读到了就用。"""
+        for _ in range(tries):
+            time.sleep(gap)
+            hit, val = self.get(key)
+            if hit:
+                return val
+        return None
+
+
+cache = Cache()</pre></div>
+<div class="ok"><b>三个设计点值得单独记：</b><br>① <code>decode_responses=True</code> —— 不加这个，<code>r.get()</code> 返回的是 <code>b'{"id": 3}'</code>，<code>json.loads</code> 直接报 <code>TypeError</code>。<b>这是新手第一个 redis-py 报错。</b><br>② <code>set_null</code> 用独立的 <code>NULL_TTL</code>（60 秒）—— 空值缓存如果也设 300 秒，这 5 分钟里就算数据真被创建了也读不到。<b>空值必须短。</b><br>③ <code>delete_pattern</code> 用 <code>scan_iter</code> 而不是 <code>keys()</code> —— 第 17 题考过，<code>KEYS</code> 单线程阻塞。</div>
+<div class="warn"><b>「先删缓存再改库」是错的，那「先改库再删缓存」就万无一失吗？</b><br>不是。极端情况下仍有一个窗口：<br>线程 A 读缓存未命中 → 读库拿到旧值 → <b>此时线程 B 改库并删了缓存</b> → A 才把旧值写进缓存。<b>脏数据留在缓存里，直到 TTL 到期。</b><br><br><b>三种缓解：</b><br>① <b>TTL 兜底</b>——脏数据最多活一个 TTL，这是我们已经在做的；<br>② <b>延迟双删</b>——改库后删一次，过 500ms 再删一次（赌读线程已经写完了）；<br>③ <b>Cache Aside + 消息队列</b>——把删除动作投递到队列，失败重试，保证最终删掉。<br><br><b>这个项目用①就够了。知道有②③这回事就行，别为了消灭一个极小概率的窗口把系统搞复杂。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>业务层：借书这一个函数，把事务、锁、缓存全用上了</h2>
+<p><b>先看「查书」——最标准的 Cache Aside（旁路缓存）模式。</b>读的时候先问缓存，缓存没有才查库，查到了顺手写回缓存。</p>
+<div class="codebox run py" data-run="service.py"><button class="copy">复制</button><pre># service.py（片段一：查书，带防穿透和防击穿）
+from sqlalchemy import select
+from sqlalchemy.orm import joinedload
+
+from cache import cache
+from db import SessionLocal
+from models import Book
+
+
+def get_book(book_id: int) -&gt; dict | None:
+    key = f"book:{book_id}"
+
+    hit, val = cache.get(key)
+    if hit:
+        print(f"[缓存命中] {key}")
+        return val
+
+    # 缓存没命中：先抢锁，只有一个请求去查库，其余等着复用结果
+    if not cache.lock(key):
+        val = cache.wait_and_retry(key)
+        if val is not None:
+            print(f"[等锁复用] {key}")
+            return val
+        # 等不到就自己查，别卡死
+
+    try:
+        with SessionLocal() as s:
+            book = s.scalars(
+                select(Book).options(joinedload(Book.publisher))
+                .where(Book.id == book_id)
+            ).first()
+
+            if book is None:
+                cache.set_null(key)         # 防穿透：把「没有」也缓存起来
+                print(f"[空值缓存] {key}")
+                return None
+
+            data = {
+                "id": book.id, "title": book.title, "author": book.author,
+                "price": str(book.price),   # Decimal 不能直接 JSON 序列化
+                "stock": book.stock, "category": book.category,
+                "publisher": book.publisher.name,
+            }
+            ttl = cache.set(key, data)
+            print(f"[缓存未命中] 从数据库读 {key}，写入 TTL={ttl}s")
+            return data
+    finally:
+        cache.unlock(key)</pre></div>
+<div class="note"><b>注意 <code>price</code> 转成了 <code>str</code>。</b><code>Decimal</code> 对象 <code>json.dumps</code> 会直接抛 <code>TypeError: Object of type Decimal is not JSON serializable</code>。<br><b>为什么不用 <code>float(book.price)</code>：</b>那等于把定点数又变回浮点，23.00 可能变成 22.999999。<b>金额转字符串，前端自己格式化。</b></div>
+<p><b>再看「借书」——这是整个项目的核心，四个动作必须在一个事务里。</b></p>
+<div class="codebox run py" data-run="service.py"><button class="copy">复制</button><pre># service.py（片段二：借书，防超卖）
+from sqlalchemy import update
+
+from models import Loan
+
+
+class StockEmpty(Exception):
+    """库存不足。"""
+
+
+def borrow(reader_id: int, book_id: int) -&gt; dict:
+    with SessionLocal() as s, s.begin():          # s.begin() 出异常自动 rollback
+        # 关键：把「库存 &gt; 0」写进 WHERE，让数据库在一行 SQL 里完成判断和扣减
+        rst = s.execute(
+            update(Book)
+            .where(Book.id == book_id, Book.stock &gt; 0)
+            .values(stock=Book.stock - 1)
+        )
+        if rst.rowcount == 0:
+            # 要么书不存在，要么库存已经是 0
+            raise StockEmpty(f"book_id={book_id} 库存不足或不存在")
+
+        loan = Loan(book_id=book_id, reader_id=reader_id)
+        s.add(loan)
+        s.flush()                                  # 拿自增 id，事务还没提交
+
+    # 事务提交成功之后，才让缓存失效
+    cache.delete(f"book:{book_id}", "book:list")
+    cache.delete_pattern("hot:*")
+    print(f"[缓存失效] 已删除 book:{book_id}")
+    return {"loan_id": loan.id, "book_id": book_id, "reader_id": reader_id}</pre></div>
+<div class="ok"><b>这段代码里藏着一个面试高频点：为什么不能写成「先 SELECT 查库存，再 UPDATE 减一」？</b><br><br>因为两个人在两个事务里，<b>可能都查到 <code>stock=1</code>，然后都认为是 1→0，各减一次</b>——结果库存变成 -1，超卖了。<br><br><b>而 <code>UPDATE ... WHERE stock &gt; 0</code> 是让数据库在同一行的原子操作里完成「判断 + 扣减」</b>：加锁、判断、修改、释放，中间插不进任何人。扣不动就 <code>rowcount=0</code>，我们据此报错。<br><br><b>这比 <code>SELECT ... FOR UPDATE</code> 更好，因为：</b><br>· 只有一条 SQL，少一次往返；<br>· <code>FOR UPDATE</code> 会一直持有行锁到事务结束，<b>锁的时间更长</b>；<br>· 条件更新拿到 <code>rowcount</code> 就够了，<b>不需要把行读回 Python</b>。<br><br><b>什么时候才非用 <code>FOR UPDATE</code>：</b>你要「读出来、算一算、再写回去」，而这个计算 Python 才能做（比如按会员等级算折扣）。<b>那才需要锁住整行。</b></div>
+<div class="warn"><b>另一个必须注意的点：<code>cache.delete</code> 写在 <code>with</code> 块外面。</b><br>如果写在块里面，事务还没提交就删了缓存——万一后面提交失败回滚了，<b>缓存已经空了，别人读库拿到的是旧数据并写回缓存，脏数据照样留着</b>。<br><b>顺序铁律：库改成功 → 提交成功 → 再删缓存。</b></div>
+<p>还书和排行榜，把剩下的知识点收个尾。</p>
+<div class="codebox run py" data-run="service.py"><button class="copy">复制</button><pre># service.py（片段三：还书 + 热门榜）
+from datetime import datetime
+
+from sqlalchemy import update
+
+from cache import cache
+from models import Book, Loan
+
+
+def give_back(loan_id: int) -&gt; dict:
+    with SessionLocal() as s, s.begin():
+        loan = s.get(Loan, loan_id)
+        if loan is None:
+            raise ValueError(f"loan_id={loan_id} 不存在")
+        if loan.return_date is not None:
+            raise ValueError(f"loan_id={loan_id} 已经还过了")
+
+        loan.return_date = datetime.now()
+        s.execute(update(Book).where(Book.id == loan.book_id)
+                  .values(stock=Book.stock + 1))
+        book_id = loan.book_id
+
+    cache.delete(f"book:{book_id}", "book:list")
+    return {"loan_id": loan_id, "book_id": book_id, "stock_added": 1}
+
+
+def hot_books(top: int = 5) -&gt; list[tuple[str, int]]:
+    """用 ZSET 做借阅次数排行榜：ZINCRBY 在借书时累加。"""
+    key = "hot:books"
+    raw = cache.r.zrevrange(key, 0, top - 1, withscores=True)
+    return [(name, int(score)) for name, score in raw]
+
+
+def bump_hot(title: str):
+    """借书成功时调用，把这本书的分数 +1（ZSET 的原子自增）。"""
+    cache.r.zincrby("hot:books", 1, title)</pre></div>
+<div class="note"><b>为什么排行榜用 ZSET 而不是 SQL 的 <code>GROUP BY ... ORDER BY COUNT(*)</code>：</b><br>排行榜是「每次打开首页都要看」的东西，用 SQL 就得每次扫 <code>loan</code> 全表做聚合，<b>数据一多就是几秒</b>。<br>ZSET 是<b>有序集合</b>，插入时就维护好顺序，<code>ZREVRANGE 0 4</code> 取前 5 名是 <b>O(log N + 5)</b>，几乎是常数时间。<br><br><b><code>ZINCRBY</code> 这个命令本身就是「排行榜」三个字的答案</b>——分数加一、自动重排，一行搞定。这也是 Redis 五种结构里 ZSET 存在的唯一理由。（其他四种：String 做缓存、Hash 做对象、List 做队列、Set 做去重/交集。）</div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>跑通：五个命令，从空库到排行榜</h2>
+<p><b>先造数据。</b><code>seed</code> 会建表 + 灌入 D030 用过的那份数据，并且<b>每次都先删表再建</b>，所以可以反复跑。</p>
+<div class="codebox run py" data-run="service.py"><button class="copy">复制</button><pre># service.py（片段四：seed，建表 + 灌数据）
+from db import SessionLocal, engine
+from models import Base, Book, Publisher, Reader
+
+
+def seed():
+    Base.metadata.drop_all(engine)      # 演示用；生产环境绝不许这么干
+    Base.metadata.create_all(engine)
+
+    with SessionLocal() as s, s.begin():
+        pubs = [Publisher(name=n) for n in
+                ["人民文学出版社", "重庆出版社", "机械工业出版社",
+                 "电子工业出版社", "中信出版社", "上海译文出版社"]]
+        s.add_all(pubs)
+        s.flush()
+
+        s.add_all([
+            Book(title="三体", author="刘慈欣", price="23.00", stock=4,
+                 category="科幻", publisher_id=pubs[1].id),
+            Book(title="数据库系统概念", author="Silberschatz", price="99.00",
+                 stock=2, category="计算机", publisher_id=pubs[2].id),
+            Book(title="活着", author="余华", price="28.00", stock=5,
+                 category="小说", publisher_id=pubs[0].id),
+            # …… 共 12 本，其余按 D030 的 seed.sql 补齐
+        ])
+        s.add_all([
+            Reader(name="张伟", phone="13800000001"),
+            Reader(name="李娜", phone="13800000002"),
+            # …… 共 8 位
+        ])
+    print("重建完成：6 家出版社 / 12 本书 / 8 位读者")</pre></div>
+<div class="codebox run py" data-run="main.py"><button class="copy">复制</button><pre># main.py
+import argparse
+import sys
+
+from service import (StockEmpty, borrow, bump_hot, get_book,
+                     give_back, hot_books, seed)
+from db import SessionLocal
+from models import Book
+
+
+def cmd_show(args):
+    data = get_book(args.book_id)
+    if data is None:
+        print(f"没有 id={args.book_id} 这本书")
+        return 1
+    print(f"《{data['title']}》 {data['author']}  "
+          f"库存 {data['stock']}  定价 {data['price']}  "
+          f"出版社 {data['publisher']}")
+    return 0
+
+
+def cmd_borrow(args):
+    try:
+        r = borrow(args.reader_id, args.book_id)
+    except StockEmpty as e:
+        print(f"借阅失败：{e}")
+        return 1
+    with SessionLocal() as s:
+        b = s.get(Book, args.book_id)
+        print(f"借阅成功：loan_id={r['loan_id']}  "
+              f"《{b.title}》 剩余库存 {b.stock}")
+        bump_hot(b.title)
+    return 0
+
+
+def cmd_top(args):
+    for i, (title, n) in enumerate(hot_books(args.n), 1):
+        print(f"{i}. {title}  借出 {n} 次")
+    return 0
+
+
+def cmd_seed(args):
+    seed()
+    return 0
+
+
+def cmd_return(args):
+    print(give_back(args.loan_id))
+    return 0
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("seed").set_defaults(func=cmd_seed)
+
+    p1 = sub.add_parser("show")
+    p1.add_argument("book_id", type=int)
+    p1.set_defaults(func=cmd_show)
+
+    p2 = sub.add_parser("borrow")
+    p2.add_argument("reader_id", type=int)
+    p2.add_argument("book_id", type=int)
+    p2.set_defaults(func=cmd_borrow)
+
+    p3 = sub.add_parser("return")
+    p3.add_argument("loan_id", type=int)
+    p3.set_defaults(func=cmd_return)
+
+    p4 = sub.add_parser("top")
+    p4.add_argument("-n", type=int, default=5)
+    p4.set_defaults(func=cmd_top)
+
+    args = ap.parse_args()
+    sys.exit(args.func(args))</pre></div>
+<p><b>现在是验收时刻。按顺序跑这五条，输出应该和下面一致</b>（TTL 的数字每次不同，因为加了随机抖动）。</p>
+<div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre>python main.py seed
+python main.py show 1
+python main.py show 1
+python main.py borrow 1 1
+python main.py show 1</pre></div>
+<pre class="out">重建完成：6 家出版社 / 12 本书 / 8 位读者
+[缓存未命中] 从数据库读 lib:book:1，写入 TTL=337s
+《三体》 刘慈欣  库存 4  定价 23.00  出版社 重庆出版社
+[缓存命中] lib:book:1
+《三体》 刘慈欣  库存 4  定价 23.00  出版社 重庆出版社
+[缓存失效] 已删除 book:1
+借阅成功：loan_id=1  《三体》 剩余库存 3
+[缓存未命中] 从数据库读 lib:book:1，写入 TTL=318s
+《三体》 刘慈欣  库存 3  定价 23.00  出版社 重庆出版社</pre>
+<div class="ok"><b>这份输出里要盯住四件事，它们分别证明一个机制生效了：</b><br>① <b>第二次 <code>show</code> 是「缓存命中」且 TTL 变短了</b>（337 → 318）——说明缓存真的写进去了、又在正常倒计时；<br>② <b><code>borrow</code> 之后出现了「缓存失效」</b>——说明写操作确实清了缓存；<br>③ <b>紧接着的 <code>show</code> 又是「未命中」，且库存变成 3</b>——这才叫真正读到了新值，而不是缓存里那个 4；<br>④ <b>TTL 是 337 和 318 这种「非整数」</b>——300 加上 0~60 的随机数，<b>抖动生效了</b>。如果你的 TTL 一直是 300，说明抖动那段没写对。</div>
+<p><b>再验两件更要紧的事：不超卖、不漏还。</b></p>
+<div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre># 库存只有 3 了，连借 5 次，看会不会超卖
+for i in $(seq 1 5); do python main.py borrow 2 1; done</pre></div>
+<pre class="out">借阅成功：loan_id=2  《三体》 剩余库存 2
+借阅成功：loan_id=3  《三体》 剩余库存 1
+借阅成功：loan_id=4  《三体》 剩余库存 0
+借阅失败：book_id=1 库存不足或不存在
+借阅失败：book_id=1 库存不足或不存在</pre>
+<div class="note"><b>第 4、5 次必须失败，库存必须停在 0 而不是 -1 或 -2。</b><br>如果变成负数，说明你写成了「先 <code>SELECT</code> 查库存、再 <code>UPDATE</code> 减一」，回去看第 7 节那个 ok 框。<br><br><b>顺手验一下真并发（更能说明问题）：</b></div>
+<div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre>for i in $(seq 1 10); do
+  python main.py borrow 3 1 &amp;
+done
+wait</pre></div>
+<div class="note"><code>&amp;</code> 是把命令扔到后台，<code>wait</code> 等全部结束，<b>10 个进程真的同时在抢</b>。<b>结果应该是 0 次成功（库存已经是 0），且没有任何一条报出负数库存。</b><br><b>为什么不用 <code>xargs -P</code>：</b>BSD 的 <code>-I</code> 隐含 <code>-L 1</code>，跟 <code>-P</code> 组合时行为不直观；<code>for</code> + <code>&amp;</code> 在 Mac 和 Linux 上写法完全一样。</div>
+<div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre>python main.py top
+mysql -u root -p bookloop -e "SELECT id,title,stock FROM book ORDER BY id LIMIT 3\G"
+redis-cli --scan --pattern 'lib:*' | sort</pre></div>
+<pre class="out">1. 三体  借出 4 次
+*************************** 1. row ***************************
+   id: 1
+title: 三体
+stock: 0
+*************************** 2. row ***************************
+   id: 2
+title: 数据库系统概念
+stock: 2
+*************************** 3. row ***************************
+   id: 3
+title: 活着
+stock: 5
+lib:book:1
+lib:book:2
+lib:hot:books</pre>
+<div class="note"><b>这里用 <code>\G</code> 而不是默认的表格输出，是因为中文会把对齐搞乱。</b><code>\G</code> 是「竖排」：每行一个字段，<b>不用管列宽</b>。中文表格的对齐问题在终端里是通病——冒号前那个空格数由最长的字段名决定（<code>title</code>/<code>stock</code> 都是 5 个字符，所以 <code>id</code> 前面补 3 个空格），<b>肉眼数是数不准的，用 <code>\G</code> 一劳永逸。</b></div>
+<div class="purple"><b>这一步在做「三处对账」：</b><br>· <b>排行榜说三体借了 4 次 → 数据库里库存从 4 减到 0</b>，正好 4 本，对上了。（第 4、5 次借失败时我们<b>没有</b>调 <code>bump_hot</code>，所以分数没被虚增——这是对的）；<br>· <b>活着的库存还是 5、排行榜里根本没有它</b>——<b>ZSET 只记被 <code>ZINCRBY</code> 过的成员，没人借过的书压根不在这个 key 里</b>，所以不会出现「0 次借阅」这种占位项；<br>· <b>Redis 里只有 3 个 key</b>（book:1、book:2、hot:books），没有多出来的垃圾——<b>说明前缀统一、没有漏删</b>。<br><br><b>「对账」这个动作要养成习惯：同一件事在库里、在缓存里、在日志里各是什么数，三者对不上就一定有 bug。</b>这周踩过的每一个坑，本质上都是某处对不上。</div>
+</section>
+
+<section>
+  <h2><span class="n">9</span>排错对照表：这周报过的错，一次查完</h2>
+<p>左边是报错原文（复制去搜也行），中间是真正的原因，右边是动手改什么。<b>这张表建议贴在项目目录的 notes.md 里。</b></p>
+<table>
+<tr><th>报错关键字</th><th>真正的原因</th><th>怎么改</th></tr>
+<tr><td><code>Incorrect string value: '\xF0\x9F...'</code></td><td>列字符集是 <code>utf8mb3</code>，塞进了 4 字节字符</td><td>表改 <code>utf8mb4</code>，连接 URL 也带上 <code>charset=utf8mb4</code></td></tr>
+<tr><td><code>Access denied for user</code>（1045）</td><td>密码错 / 用户没这个库的权限 / 连的是 <code>localhost</code> 走 socket 而非 TCP</td><td>先用 <code>mysql -u root -p</code> 手动连一次确认；主机写 <code>127.0.0.1</code></td></tr>
+<tr><td><code>Can't connect to MySQL server</code>（2003）</td><td>服务没起 / 端口不对 / 防火墙</td><td><code>brew services list</code> 看状态，<code>lsof -i :3306</code> 看端口</td></tr>
+<tr><td><code>Unknown database 'bookloop'</code>（1049）</td><td>库还没建，或名字拼错</td><td><code>CREATE DATABASE bookloop DEFAULT CHARSET utf8mb4</code></td></tr>
+<tr><td><code>cryptography is required</code></td><td>MySQL 8 的 <code>caching_sha2_password</code> 需要它，但 pip 不会自动装</td><td><code>pip install cryptography</code></td></tr>
+<tr><td><code>not all arguments converted</code></td><td>传的是 <code>(x)</code> 不是 <code>(x,)</code></td><td>补那个逗号：<b>单元素元组靠逗号定义</b></td></tr>
+<tr><td><code>Object of type Decimal is not JSON serializable</code></td><td>缓存层 <code>json.dumps</code> 遇到了 <code>Decimal</code></td><td>存之前转 <code>str()</code>，别转 <code>float</code></td></tr>
+<tr><td><code>OOM command not allowed</code></td><td>Redis 到了 <code>maxmemory</code> 且策略是 <code>noeviction</code></td><td>设 <code>maxmemory-policy allkeys-lru</code>，或查是谁在乱写 key</td></tr>
+<tr><td><code>Instance &lt;X&gt; is already attached to session</code></td><td>同一个 ORM 对象被 <code>add</code> 进两个 Session</td><td>跨 Session 传主键 id，不传对象</td></tr>
+<tr><td><code>(2013, Lost connection to MySQL server</code></td><td>连接空闲超时被服务端关了，池里捞出死连接</td><td><code>pool_pre_ping=True</code> + <code>pool_recycle=3600</code></td></tr>
+<tr><td><code>(1040, Too many connections</code></td><td><code>pymysql</code> 的连接没 <code>close()</code></td><td><code>with conn</code> 不关连接，要额外 <code>finally: conn.close()</code></td></tr>
+<tr><td>缓存和库不一致</td><td>写库后忘了删缓存，或删在了提交之前</td><td><b>库提交成功 → 再删缓存</b>，顺序不能反</td></tr>
+</table>
+<div class="danger"><b>最容易误判的一类是「本机能连、脚本连不上」。</b><br><code>mysql -u root -p</code> 能连是因为它走<b>Unix socket</b>；而 Python 用 <code>pymysql</code> 走的是 <b>TCP 3306</b>。两条路，两套权限。<br><b>所以排查时要用 <code>mysql -h 127.0.0.1 -P 3306 -u root -p</code> 复现</b>——强制走 TCP，能连上才说明 Python 那边也没问题。</div>
+</section>
+
+<section>
+  <h2><span class="n">10</span>笔记、验收标准、下周</h2>
+<p><b>本周笔记只有一件事要做：写下「你现在能讲清楚的三件事」。</b>不是抄知识点，是挑三个你真能对着别人讲两分钟的。</p>
+<div class="codebox run off" data-run="notes.md"><button class="copy">复制</button><pre># 第 5 周复盘（D029–D035）
+
+## 自测结果
+- 20 题里独立答对：__ 题
+- 答错的题号：__，回去补了哪一节：__
+
+## 我能讲清楚的三件事
+1. 为什么 utf8 存不了 emoji，utf8mb4 可以
+2. 为什么 UPDATE ... WHERE stock &gt; 0 比「先查再改」安全
+3. 缓存穿透 / 击穿 / 雪崩的区别，各用什么解法
+
+## 项目跑通记录
+- seed / show / borrow / return / top 五个命令都能跑
+- 不超卖验证：库存 4 的书连借 5 次，成功 4 次失败 1 次，库存停在 0
+- 缓存验证：borrow 之后 show 是「未命中」，读到的是新库存
+- 排行榜：ZSET 里三体的分数是 4
+
+## 我踩过的坑（写真实的，别抄上面的表）
+- 
+- 
+
+## 下周要用的东西
+- FastAPI（Web 框架）
+- 把 service.py 包成 HTTP 接口</pre></div>
+<div class="ok"><b>项目验收标准（四条，缺一条都不算完成）：</b><br>① 五个子命令全部能跑，输出和本课一致；<br>② <b>库存 4 的书连借 5 次，成功 4 次、失败 1 次、库存停在 0</b>——不超卖；<br>③ <b><code>borrow</code> 之后紧跟的 <code>show</code> 显示「未命中」且库存是新的</b>——缓存失效生效；<br>④ <b>整份代码里搜不到一处 SQL 字符串拼接</b>（<code>grep -n 'execute(f"' *.py</code> 应该无输出）。</div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day35/database-service
+grep -n 'execute(f"' *.py
+grep -c . requirements.txt
+cd ~/python-learn &amp;&amp; gl "D029-D035 第5周 MySQL 与 Redis" </pre></div>
+<pre class="out">（第一条无输出，说明没有拼接 SQL）
+4
+[main 8f3c2a1] D029-D035 第5周 MySQL 与 Redis
+ 9 files changed</pre>
+<div class="purple"><b>第 5 周结束了。回头看这七天，你其实做了三件事：</b><br>· <b>把一个业务问题翻译成表结构</b>（D029–D031）——这是数据建模；<br>· <b>让它快起来、并且不出错</b>（D032）——这是索引与事务；<br>· <b>让代码去操作它，并加一层缓存</b>（D033–D035）——这是后端开发。<br><br><b>这三件事就是「后端工程师」的日常。</b>第 1 天你还在学 <code>print</code> 怎么换行，现在你有了一个带事务、带锁、带缓存失效的完整服务。<br><br><b>下周（第 6 周）FastAPI：把这个 service.py 包成 HTTP 接口。</b>到时候你会发现——<b>业务逻辑一行都不用重写</b>，只是多了一层「把 JSON 转成参数、把结果转成 JSON」的壳。<b>这正是这周坚持分层的原因。</b></div>
+</section>
+
+<footer>
+  <p>📌 D035 的产出是 <b><code>02_practice_and_note/day35/database-service/</code></b> 整个目录（六个 .py + requirements.txt + .gitignore + notes.md），<b>记得 <code>.venv</code> 不要进仓库</b>，<code>gl</code> 推上去。</p>
+  <p>下周 D036–D042：<b>FastAPI 与 Web 开发</b>——把今天这个 service.py 包成 HTTP 接口，第一个能看到网页的真项目。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

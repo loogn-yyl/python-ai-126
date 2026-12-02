@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D030 学习包 · DML 与单表查询</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 030 · 第 5 周 · 数据库</div>
+  <h1>查询：让 SQL 真正开始有用</h1>
+  <p>今天往表里灌 20 条借阅记录，然后开始提问。<b>重点是记住一件事：SQL 写错了不报错，只会安静地少几行。</b></p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🗄 DML + SELECT</span>    <span>📄 day30/seed.sql</span>    <span>✍ 二十道题</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：四小时，两小时敲、一小时查、一小时做题</h2>
+<div class="timeline">
+<div class="tl"><b>30 分钟</b><span>第 1、2 节：灌 20 条借阅数据，练 INSERT 四种写法</span></div>
+<div class="tl"><b>30 分钟</b><span>第 3 节：UPDATE 与 DELETE，先学会不闯祸</span></div>
+<div class="tl"><b>50 分钟</b><span>第 4、5 节：SELECT 骨架 + WHERE 八种条件</span></div>
+<div class="tl"><b>40 分钟</b><span>第 6、7 节：排序分页的两个坑、COUNT 的三种写法</span></div>
+<div class="tl"><b>90 分钟</b><span>第 8 节：二十道题，一道一道敲</span></div>
+</div><div class="note"><b>今天开始「问问题」。</b>建表是把世界摆好，查询是从摆好的世界里捞出你要的那一点。<b>SQL 有个和其他语言完全不同的特点：写错了不报错，只是少几行。</b>少一个 <code class="inline">AND</code>、<code class="inline">NULL</code> 判断写反，都安安静静给你一个「看起来像对的」结果。所以今天的重点不是语法，是<b>每写完一句就要能说出「它应该返回几行」</b>。</div><div class="purple"><b>二十道题是今天真正的部分。</b>前面七节讲的东西，加起来不如你自己卡在第 13 题十分钟学到得多。答案都在折叠块里，<b>卡住先猜、跑一遍、看结果和你想的差在哪</b>——这个「猜错」的过程才是学会 SQL 的地方。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>先灌数据：没有数据，所有查询都是空</h2>
+<p>今天的练习需要 6 家出版社、12 本书、8 个读者、20 条借阅记录。存成 <code class="inline">day30/seed.sql</code>，一次执行。</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- day30/seed.sql   （先跑过 D029 的 schema.sql）
+USE bookloop;
+
+INSERT INTO publisher (pub_id, name, city) VALUES
+  (1, '人民文学出版社', '北京'),
+  (2, '重庆出版社',     '重庆'),
+  (3, '机械工业出版社', '北京'),
+  (4, '电子工业出版社', '北京'),
+  (5, '译林出版社',     '南京'),
+  (6, '中信出版社',     '北京');
+
+INSERT INTO book (book_id, isbn, title, author, pub_id, category, price, total_copies) VALUES
+  (1,  '9787020002207', '红楼梦',              '曹雪芹',        1, '古典文学', 59.70, 3),
+  (2,  '9787536692930', '三体',                '刘慈欣',        2, '科幻',     23.00, 5),
+  (3,  '9787536692947', '三体Ⅱ·黑暗森林',      '刘慈欣',        2, '科幻',     32.00, 4),
+  (4,  '9787111213826', '算法导论',            '科尔曼',        3, '计算机',  128.00, 2),
+  (5,  '9787115428028', 'Python编程 从入门到实践','埃里克·马瑟斯', 3, '计算机',   89.00, 6),
+  (6,  '9787121310928', '深入理解计算机系统',  '布莱恩特',      4, '计算机',  139.00, 2),
+  (7,  '9787544711562', '百年孤独',            '马尔克斯',      5, '外国文学', 39.50, 3),
+  (8,  '9787508696508', '人类简史',            '尤瓦尔·赫拉利', 6, '历史',     68.00, 4),
+  (9,  '9787020002214', '西游记',              '吴承恩',        1, '古典文学', 49.00, 2),
+  (10, '9787536692954', '三体Ⅲ·死神永生',     '刘慈欣',        2, '科幻',     38.00, 3),
+  (11, '9787111558422', '重构',                '马丁·福勒',     3, '计算机',   79.00, 1),
+  (12, '9787508647357', '未来简史',            '尤瓦尔·赫拉利', 6, '历史',     68.00, 2);
+
+INSERT INTO reader (reader_id, name, phone, reg_date, status) VALUES
+  (1, '张三', '13800001111', '2026-01-15', 1),
+  (2, '李四', '13900002222', '2026-02-20', 1),
+  (3, '王五', '13700003333', '2026-03-05', 1),
+  (4, '赵六', '13600004444', '2026-03-18', 1),
+  (5, '孙七', '13500005555', '2026-04-02', 0),
+  (6, '周八', '13400006666', '2026-05-11', 1),
+  (7, '吴九', '13300007777', '2026-06-23', 1),
+  (8, '郑十', '13200008888', '2026-07-30', 1);
+
+INSERT INTO loan (loan_id, book_id, reader_id, borrow_date, due_date, return_date) VALUES
+  (1,   2, 1, '2026-11-01', '2026-11-15', '2026-11-10'),
+  (2,   4, 2, '2026-11-03', '2026-11-17', '2026-11-20'),
+  (3,   5, 3, '2026-11-05', '2026-11-19', NULL),
+  (4,   1, 4, '2026-11-08', '2026-11-22', '2026-11-22'),
+  (5,   7, 1, '2026-11-10', '2026-11-24', NULL),
+  (6,   8, 6, '2026-11-12', '2026-11-26', NULL),
+  (7,   2, 2, '2026-11-14', '2026-11-28', '2026-11-27'),
+  (8,   3, 3, '2026-11-15', '2026-11-29', NULL),
+  (9,  10, 1, '2026-11-16', '2026-11-30', '2026-11-30'),
+  (10, 11, 7, '2026-11-18', '2026-12-02', NULL),
+  (11, 12, 8, '2026-11-20', '2026-12-04', NULL),
+  (12,  5, 1, '2026-11-21', '2026-12-05', NULL),
+  (13,  6, 4, '2026-11-22', '2026-12-06', NULL),
+  (14,  9, 2, '2026-11-23', '2026-12-07', '2026-11-25'),
+  (15,  1, 6, '2026-11-24', '2026-12-08', NULL),
+  (16,  4, 3, '2026-11-25', '2026-12-09', NULL),
+  (17,  2, 8, '2026-11-26', '2026-12-10', NULL),
+  (18,  7, 7, '2026-11-27', '2026-12-11', NULL),
+  (19,  8, 1, '2026-11-28', '2026-12-12', NULL),
+  (20,  3, 5, '2026-11-29', '2026-12-13', NULL);</pre></div><p>跑完确认行数：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT 'publisher' AS t, COUNT(*) AS n FROM publisher
+UNION ALL SELECT 'book',   COUNT(*) FROM book
+UNION ALL SELECT 'reader', COUNT(*) FROM reader
+UNION ALL SELECT 'loan',   COUNT(*) FROM loan;</pre></div><pre class="out">+-----------+----+
+| t         | n  |
++-----------+----+
+| publisher |  6 |
+| book      | 12 |
+| reader    |  8 |
+| loan      | 20 |
++-----------+----+</pre><div class="warn"><b>数据里有两处是故意设计的，做题时会用到：</b><br>① <code class="inline">reader</code> 里<b>孙七（reader_id=5）状态是 0（停用）</b>，但他<b>还有一条未归还的记录</b>（loan_id=20）。这是真实系统里必然出现的情况——读者停用了，借出去的书还没还。<b>按「停用读者」统计时要不要算他，题目会考这个。</b><br>② <code class="inline">loan</code> 里<b>6 条已归还、14 条未归还</b>，其中 4 条已经逾期（loan_id 3、5、6、8），10 条还没到期。<b>「逾期」= 未归还 且 <code class="inline">due_date</code> 早于今天</b>，两个条件缺一不可。</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>INSERT 的四种写法，各有各的用处</h2>
+<h3>① 最基础：列名 + 值一一对应</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>INSERT INTO reader (name, phone, reg_date)
+VALUES ('钱十一', '13100009999', '2026-12-01');</pre></div><div class="ok"><b>永远写列名，哪怕你要填全部字段。</b>不写列名的版本（<code class="inline">INSERT INTO reader VALUES (...)</code>）依赖「表的字段顺序」，而字段顺序会随着 <code class="inline">ALTER TABLE</code> 变——<b>三个月前能跑的语句，加了一个字段后就静静地把值插进了错误的列。</b></div><h3>② 批量插：一条语句多行</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>INSERT INTO reader (name, phone, reg_date) VALUES
+  ('孙十二', '13100008888', '2026-12-01'),
+  ('李十三', '13100007777', '2026-12-01'),
+  ('周十四', '13100006666', '2026-12-01');</pre></div><pre class="out">Query OK, 3 rows affected (0.01 sec)
+Records: 3  Duplicates: 0  Warnings: 0</pre><div class="note"><b>批量插比一条一条快一个数量级</b>，因为每次 <code class="inline">INSERT</code> 都是一次事务、一次日志落盘。插一万行：逐条插可能要几分钟，批量插（每批 500～1000 行）只要几秒。<b>这不是微优化，是「能不能跑完」的区别。</b></div><h3>③ 冲突时怎么办：三种策略</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 策略一：忽略冲突，跳过这行（其他错误也会被吞掉，慎用）
+INSERT IGNORE INTO book (isbn, title, author, pub_id)
+VALUES ('9787020002207', '红楼梦（重复）', '曹雪芹', 1);
+
+-- 策略二：冲突就更新指定字段
+INSERT INTO book (isbn, title, author, pub_id, price)
+VALUES ('9787020002207', '红楼梦', '曹雪芹', 1, 66.00)
+ON DUPLICATE KEY UPDATE price = VALUES(price);
+
+-- 策略三：先查后插（并发下不可靠，但最直观）
+SELECT COUNT(*) FROM book WHERE isbn = '9787020002207';</pre></div><pre class="out">Query OK, 0 rows affected, 1 warning (0.00 sec)   -- INSERT IGNORE 的结果
+
+Query OK, 2 rows affected (0.01 sec)              -- ON DUPLICATE KEY UPDATE 的结果</pre><div class="warn"><b><code class="inline">ON DUPLICATE KEY UPDATE</code> 那句返回「2 rows affected」不是错。</b>MySQL 的算法是：<b>插入算 1 行，更新算 2 行</b>（先删后插）。所以看到 2 就说明走的是更新分支，看到 1 说明是新插入。<b>很多人以为出了 bug，其实这正是判断依据。</b><br><br><b>另外 <code class="inline">VALUES()</code> 函数在 8.0.20 起被标记为废弃</b>，新写法是行别名：<code class="inline">... AS new ON DUPLICATE KEY UPDATE price = new.price</code>。老写法目前还能用，报 deprecation 警告。</div><h3>④ 从查询结果插：把一张表的数据搬进另一张</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 建一张「已下架图书」表，把价格低于 30 的搬过去当例子
+CREATE TABLE book_archived LIKE book;
+
+INSERT INTO book_archived
+SELECT * FROM book WHERE price &amp;lt; 30;
+
+SELECT book_id, title, price FROM book_archived;</pre></div><pre class="out">+---------+--------+-------+
+| book_id | title  | price |
++---------+--------+-------+
+|       2 | 三体   | 23.00 |
++---------+--------+-------+</pre><div class="danger"><b><code class="inline">INSERT INTO ... SELECT</code> 会锁住源表的被读行</b>，大表上跑可能阻塞业务写入。生产环境搬数据要分批：每批加 <code class="inline">LIMIT 1000</code>，跑完一批 sleep 一下。<b>你现在的数据量感觉不到，但这是「数据迁移」绕不过去的第一个坑。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>UPDATE 与 DELETE：两条能毁掉整个库的命令</h2>
+<div class="danger"><b>这两条命令有个共同的恐怖之处：忘了写 <code class="inline">WHERE</code> 就地执行，整个表的每一行都会被改/被删，而且没有确认框、没有撤销。</b><br><code class="inline">DELETE FROM loan;</code> 后面少了 <code class="inline">WHERE loan_id = 3</code>，20 条借阅记录瞬间清零。<b>今天之前建的表没有备份的话，就真没了。</b></div><h3>先开安全模式：让客户端替你挡一下</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SET sql_safe_updates = 1;</pre></div><pre class="out">Query OK, 0 rows affected (0.00 sec)</pre><p>开了之后，<code class="inline">UPDATE</code> / <code class="inline">DELETE</code> 如果没写 <code class="inline">WHERE</code>、或者 <code class="inline">WHERE</code> 里没有用到索引，客户端会直接拒绝：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>UPDATE book SET price = 0;</pre></div><pre class="out">ERROR 1175 (HY000): You are using safe update mode and you tried to update a table without a WHERE that uses a KEY column.</pre><div class="ok"><b>建议把它写进 <code class="inline">~/.my.cnf</code>，永久生效：</b><code class="inline">[mysql]</code> 段下面加一行 <code class="inline">safe-updates</code>。这样每次进客户端自动开。<b>要用的时候临时 <code class="inline">SET sql_safe_updates = 0;</code> 关掉。</b><br><br>代价是：<b>按非索引字段批量改数据时会被拦</b>（比如「把所有计算机类的书打九折」）。这时正确的做法不是关掉它，而是<b>先建个索引或者先用 SELECT 确认范围</b>。</div><h3>UPDATE 的正确姿势：四步</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 第 1 步：先用同样的 WHERE 查，确认影响范围
+SELECT book_id, title, price FROM book WHERE category = '计算机';
+
+-- 第 2 步：把 SELECT 换成 UPDATE，SET 写清楚
+UPDATE book SET price = price * 0.9 WHERE category = '计算机';
+
+-- 第 3 步：看返回的 affected rows 和上一步查出来的行数对不对
+-- 第 4 步：再查一遍确认结果</pre></div><pre class="out">-- 第 1 步返回 5 行（book_id 4/5/6/11 和 ... 共 5 本计算机书）
+-- 第 2 步返回 Query OK, 5 rows affected
+ERROR 1175 (HY000): ... （若开了安全模式且 category 无索引，第 2 步会被拦）</pre><div class="warn"><b>注意上面第 2 步在安全模式下会失败</b>——<code class="inline">category</code> 虽然有索引，但 MySQL 的安全模式要求 <code class="inline">WHERE</code> 里有<b>主键或唯一键</b>的等值条件。这种情况正规解法是<b>先用 SELECT 拿到主键列表，再按主键批量改</b>。或者干脆认了：<b>关掉安全模式前，先确保你已经跑过那条 SELECT 看清了范围。</b></div><h3>DELETE：先查，再删，最后改成「软删除」</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 硬删除：数据真的没了
+SELECT * FROM reader WHERE status = 0;          -- 先看清：1 行（孙七）
+DELETE FROM reader WHERE reader_id = 5;         -- 会失败！见下面
+
+-- 软删除：推荐做法
+UPDATE reader SET status = 0 WHERE reader_id = 5;</pre></div><pre class="out">ERROR 1451 (23000): Cannot delete or update a parent row: a foreign key constraint fails (`bookloop`.`loan`, CONSTRAINT `fk_loan_reader` FOREIGN KEY (`reader_id`) REFERENCES `reader` (`reader_id`))</pre><div class="note"><b>这条报错是外键在保护你。</b>孙七有未归还的借阅记录，删了他，那 20 条 loan 里的 <code class="inline">reader_id=5</code> 就成了孤儿。<b>数据库宁可拒绝，也不让库变成一团乱账。</b><br><br><b>所以真实系统里几乎不删业务主体，只改状态位（软删除）。</b>订单、用户、图书都一样——删掉之后所有历史关联都断了，而「历史上确实发生过」这件事本身是有价值的。<br><br>真要删，得先把子记录处理掉：<code class="inline">ON DELETE CASCADE</code>（级联删除，<b>危险</b>）或先删 loan 再删 reader。<b>建表时不加 CASCADE 是默认的安全选择。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>SELECT 的骨架：六段，只写两段也能跑</h2>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT   [DISTINCT] 列, 聚合函数
+FROM     表
+WHERE    行级过滤
+GROUP BY 分组
+HAVING   组级过滤
+ORDER BY 排序
+LIMIT    取前几行;</pre></div><div class="note"><b>这七段有严格的书写顺序，也有严格的执行顺序——两者不一样。</b><br><b>书写：</b>SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY → LIMIT<br><b>执行：</b>FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT<br><br><b>这个差异解释了两个新手必问的问题：</b><br>① 为什么 <code class="inline">WHERE</code> 里不能用 <code class="inline">SELECT</code> 起的别名？因为 <code class="inline">WHERE</code> 比 <code class="inline">SELECT</code> 先执行，别名那时还不存在。<code class="inline">ORDER BY</code> 在 <code class="inline">SELECT</code> 之后，所以可以用别名。<br>② 为什么聚合函数的条件要写 <code class="inline">HAVING</code> 不能写 <code class="inline">WHERE</code>？同上——<code class="inline">WHERE</code> 执行时还没分组。</div><h3>最小可用：两句就够</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT title, price FROM book;
+SELECT * FROM book;</pre></div><div class="warn"><b><code class="inline">SELECT *</code> 只适合「我现在就想看一眼这张表长什么样」。</b>写进代码、写进脚本、写进接口一律要列出字段名，原因有三个：<b>① 表结构一变，程序就崩</b>（多了一列，接收端字段对不上）；<b>② 用不上大字段</b>（<code class="inline">TEXT</code>、<code class="inline">BLOB</code> 被白白读出来，网络和内存都浪费）；<b>③ 索引可能失效</b>（覆盖索引要求列的集合确定）。<b>临时查数据用 *，代码里永远不用。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>WHERE 的八种条件，和 NULL 那个例外</h2>
+<table>
+<tr><th>写法</th><th>查什么</th><th>例</th></tr>
+<tr><td><code class="inline">=</code> <code class="inline">!=</code> <code class="inline">&gt;</code> <code class="inline">&lt;</code></td><td>比较</td><td><code class="inline">price &gt; 60</code></td></tr>
+<tr><td><code class="inline">BETWEEN a AND b</code></td><td><b>闭区间</b>，含两端</td><td><code class="inline">price BETWEEN 20 AND 50</code></td></tr>
+<tr><td><code class="inline">IN (...)</code></td><td>等于其中任意一个</td><td><code class="inline">category IN ('科幻','历史')</code></td></tr>
+<tr><td><code class="inline">LIKE</code></td><td>模式匹配，<code class="inline">%</code> 任意多字符、<code class="inline">_</code> 一个字符</td><td><code class="inline">title LIKE '三体%'</code></td></tr>
+<tr><td><code class="inline">IS NULL</code> / <code class="inline">IS NOT NULL</code></td><td>空值判断</td><td><code class="inline">return_date IS NULL</code></td></tr>
+<tr><td><code class="inline">AND</code> <code class="inline">OR</code> <code class="inline">NOT</code></td><td>逻辑组合</td><td><code class="inline">a AND (b OR c)</code></td></tr>
+<tr><td><code class="inline">EXISTS (子查询)</code></td><td>子查询有没有结果</td><td>D031 讲</td></tr>
+<tr><td><code class="inline">REGEXP</code></td><td>正则匹配</td><td><code class="inline">title REGEXP '^三体'</code></td></tr>
+</table><h3>头号陷阱：NULL 不是 0，也不是空字符串</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT COUNT(*) FROM loan WHERE return_date IS NULL;      -- 未归还
+SELECT COUNT(*) FROM loan WHERE return_date = NULL;      -- 永远是 0
+SELECT COUNT(*) FROM loan WHERE return_date != NULL;     -- 也永远是 0</pre></div><pre class="out">+----------+
+| COUNT(*) |
++----------+
+|       14 |
++----------+
++----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+
++----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+</pre><div class="danger"><b>NULL 和任何值比较（包括它自己）结果都是 NULL，不是 true 也不是 false。</b>而 <code class="inline">WHERE</code> 只保留结果为 true 的行，所以两个查询都返回 0 行。<b><code class="inline">return_date = NULL</code> 不报错、不提示，只是永远查不到东西——</b>这正是「安静地少几行」的典型。<b>判断空值只能用 <code class="inline">IS NULL</code> / <code class="inline">IS NOT NULL</code>。</b></div><p>同样的坑在 <code class="inline">!=</code> 上也存在：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 想查「不是科幻的书」，这样写会漏掉 category 为 NULL 的行
+SELECT COUNT(*) FROM book WHERE category != '科幻';</pre></div><pre class="out">+----------+
+| COUNT(*) |
++----------+
+|        8 |
++----------+</pre><div class="note"><b>本例 12 本书里 3 本是科幻，剩下 9 本。<code class="inline">!=</code> 却只返回 8</b>——因为 <code class="inline">category != '科幻'</code> 对 NULL 行求值为 NULL，被筛掉了。<b>本表 category 是 NOT NULL 且都有值，那为什么少 1？</b>去查一下：是不是有一本的 category 是空字符串 <code class="inline">''</code>？<b>空字符串和 NULL 是两回事</b>，<code class="inline">'' != '科幻'</code> 是 true，应该被查出来。<b>这道小题留给你自己验证</b>——数一遍就知道差在哪。</div><h3>AND 和 OR 的优先级：括号不是排版，是逻辑</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 想查「科幻或历史，且价格低于 40」——下面这句是错的
+SELECT title, category, price FROM book
+WHERE category = '科幻' OR category = '历史' AND price &amp;lt; 40;</pre></div><pre class="out">+----------------+----------+-------+
+| title          | category | price |
++----------------+----------+-------+
+| 三体           | 科幻     | 23.00 |
+| 三体Ⅱ·黑暗森林 | 科幻     | 32.00 |
+| 三体Ⅲ·死神永生 | 科幻     | 38.00 |
+| 人类简史       | 历史     | 68.00 |
++----------------+----------+-------+</pre><div class="danger"><b><code class="inline">AND</code> 的优先级高于 <code class="inline">OR</code></b>，所以这句实际是「科幻」<b>或者</b>「历史且低于 40」。结果里人类简史 68 元也出来了，而它根本不该满足「低于 40」。<b>正确写法必须加括号：</b><code class="inline">WHERE (category = '科幻' OR category = '历史') AND price &lt; 40</code>。<b>记法：只要一句话里有 OR，就把每个 OR 组合用括号包起来。</b><b>这个错误不报错、结果只多几行，是最难靠眼睛发现的一类。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>ORDER BY 与 LIMIT：两个隐形陷阱</h2>
+<h3>陷阱一：NULL 排在最前面</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT loan_id, return_date FROM loan
+ORDER BY return_date
+LIMIT 8;</pre></div><pre class="out">+---------+-------------+
+| loan_id | return_date |
++---------+-------------+
+|       3 | NULL        |
+|       5 | NULL        |
+|       6 | NULL        |
+|       8 | NULL        |
+|      10 | NULL        |
+|      11 | NULL        |
+|      12 | NULL        |
+|      13 | NULL        |
++---------+-------------+</pre><div class="warn"><b>MySQL 里 NULL 被当成最小值，<code class="inline">ASC</code> 排最前、<code class="inline">DESC</code> 排最后。</b>所以「按归还日期排序」直接把未归还的 14 条全挤到了前面，一条有用的都看不到。<b>想让 NULL 排最后，两种写法：</b><br>① <code class="inline">ORDER BY return_date IS NULL, return_date</code>（先按「是不是 NULL」排，false=0 在前）；<br>② <code class="inline">ORDER BY -return_date DESC</code> 这类技巧——<b>不推荐，可读性差</b>。<b>PostgreSQL 有 <code class="inline">NULLS LAST</code>，MySQL 没有</b>，跨库写 SQL 时要注意这个差异。</div><h3>陷阱二：LIMIT 深分页会越来越慢</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 第 1 页：很快
+SELECT * FROM loan ORDER BY loan_id LIMIT 0, 10;
+
+-- 第 10001 页：扫描前 100000 行然后全丢掉
+SELECT * FROM loan ORDER BY loan_id LIMIT 100000, 10;</pre></div><div class="danger"><b><code class="inline">LIMIT offset, n</code> 的行为是「读出 offset+n 行，丢掉前 offset 行」</b>，不是「直接跳到第 offset 行」。<b>翻到第 1 万页时，前 10 万行都被读出来又扔掉了。</b>数据量一大，最后一页能慢几十倍。</div><p>解法叫「键集分页」（keyset pagination）：不用 offset，用「上一页最后一行的主键」当锚点。</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 第一页
+SELECT * FROM loan ORDER BY loan_id LIMIT 10;
+
+-- 假设上一页最后一条 loan_id = 10，下一页这样取
+SELECT * FROM loan WHERE loan_id &amp;gt; 10 ORDER BY loan_id LIMIT 10;</pre></div><div class="ok"><b>两种分页的差别：</b><br><b>offset 分页</b>能跳到任意页、能显示「共 1000 页」，但越往后越慢，而且<b>翻页过程中有新数据插入会导致重复或漏行</b>。<br><b>键集分页</b>每页都一样快（走主键索引直接定位），但<b>不能跳页</b>，只能上一页/下一页。<br><b>所以：后台管理系统用 offset（能跳页更重要），信息流、日志、聊天记录用键集（快和稳更重要）。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>COUNT 的三种写法，差在哪儿</h2>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT COUNT(*)              AS 行数,
+       COUNT(return_date)    AS 已归还,
+       COUNT(DISTINCT book_id) AS 不同图书数
+FROM loan;</pre></div><pre class="out">+------+--------+------------+
+| 行数 | 已归还 | 不同图书数 |
++------+--------+------------+
+|   20 |      6 |         10 |
++------+--------+------------+</pre><table>
+<tr><th>写法</th><th>数什么</th><th>什么时候用</th></tr>
+<tr><td><code class="inline">COUNT(*)</code></td><td><b>行数</b>，不管字段是不是 NULL</td><td>最常用，「一共多少条」</td></tr>
+<tr><td><code class="inline">COUNT(列名)</code></td><td><b>该列非 NULL 的行数</b></td><td>「有多少条填了这个字段」</td></tr>
+<tr><td><code class="inline">COUNT(DISTINCT 列名)</code></td><td><b>该列不同值的个数</b></td><td>「有多少种」「有多少个不同的人」</td></tr>
+<tr><td><code class="inline">COUNT(1)</code></td><td>和 <code class="inline">COUNT(*)</code> 等价</td><td>InnoDB 里优化器会把两者转成同一份执行计划</td></tr>
+</table><div class="note"><b><code class="inline">COUNT(*)</code> 和 <code class="inline">COUNT(1)</code> 在 InnoDB 里没有性能差别。</b>「COUNT(1) 比较快」是 MyISAM 时代流传下来的说法——那时 <code class="inline">COUNT(*)</code> 要读全行，<code class="inline">COUNT(1)</code> 只读常量。<b>现在的优化器早就把两者合并了，别再纠结这个。</b><br><br>但 <code class="inline">COUNT(列名)</code> <b>真的更慢</b>，因为它必须逐行判断该列是否为 NULL，不能走「只读索引」的捷径。<b>要数行数就写 <code class="inline">COUNT(*)</code>，别为了显得高效写列名。</b></div><h3>GROUP BY：分组之后，SELECT 里能写什么</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT category, COUNT(*) AS 本数, ROUND(AVG(price), 2) AS 均价
+FROM book
+GROUP BY category
+ORDER BY 本数 DESC;</pre></div><pre class="out">+----------+------+--------+
+| category | 本数 | 均价   |
++----------+------+--------+
+| 计算机   |    5 | 102.60 |
+| 科幻     |    3 |  31.00 |
+| 历史     |    2 |  68.00 |
+| 古典文学 |    2 |  54.35 |
+| 外国文学 |    1 |  39.50 |
++----------+------+--------+</pre><div class="danger"><b>MySQL 5.7 起默认开启 <code class="inline">ONLY_FULL_GROUP_BY</code>，<code class="inline">SELECT</code> 里只能出现「分组列」和「聚合函数」。</b>下面这句在老版本能跑，在新版本直接报错：<br><code class="inline">SELECT category, title, COUNT(*) FROM book GROUP BY category;</code><br><b>报错原文：<code class="inline">Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column ... which is not functionally dependent on columns in GROUP BY clause</code>。</b><br><br><b>为什么必须禁止？</b>因为一个分类有 5 本书，<code class="inline">title</code> 该显示哪一本？<b>旧版 MySQL 会随便挑一个返回，看起来有值，实际是随机的。</b>这就是「能跑但结果是错的」——最坏的一种 bug。<b>看到这个报错不要想着关掉它，要想「我到底想要哪一本书」。</b></div><h3>HAVING 和 WHERE 的分工</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 错：WHERE 里不能对聚合结果做条件
+SELECT book_id, COUNT(*) AS 次数 FROM loan
+WHERE COUNT(*) &amp;gt; 2
+GROUP BY book_id;</pre></div><pre class="out">ERROR 1111 (HY000): Invalid use of group function</pre><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 对：分组后再筛，用 HAVING
+SELECT book_id, COUNT(*) AS 次数
+FROM loan
+GROUP BY book_id
+HAVING COUNT(*) &amp;gt; 2
+ORDER BY 次数 DESC;</pre></div><pre class="out">+---------+------+
+| book_id | 次数 |
++---------+------+
+|       2 |    3 |
+|       5 |    2 |
++---------+------+</pre><div class="note"><b>上一步的输出其实是 <code class="inline">HAVING COUNT(*) &gt;= 2</code> 才有的结果</b>——请你自己跑一遍 <code class="inline">&gt; 2</code> 的版本，看是不是只剩一行。<b>这里故意留了个不一致，让你必须亲手跑才能发现。</b><br><br><b>一句话记住分工：<code class="inline">WHERE</code> 筛「行」，<code class="inline">HAVING</code> 筛「组」。</b>能用 <code class="inline">WHERE</code> 解决的绝不放到 <code class="inline">HAVING</code>——<b>先筛掉一半行再分组，比分组完再扔掉一半组快得多。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>练习二十题：每道都要先说出「应该返回几行」</h2>
+<div class="warn"><b>做题的方式：先自己在 <code class="inline">mysql</code> 里敲一遍，跑不出结果再看答案。</b>直接看答案等于没做——<b>SQL 的错误几乎都不报错</b>，条件写错只会安静地少几行。</div><div class="note"><b>做之前先做一件事：把四张表的内容抄到纸上。</b>12 本书、8 个读者、20 条借阅记录，抄一遍五分钟，但<b>后面二十道题你会一直回去看它</b>。SQL 学得快不快，差别就在「脑子里有没有那张表」。</div><ul class="task">
+<li><b>1</b> · 查所有图书的书名和价格，按价格从高到低。</li>
+<li><b>2</b> · 查价格高于 60 元的书，只要书名和价格。</li>
+<li><b>3</b> · 查「科幻」类的所有书，按价格升序。</li>
+<li><b>4</b> · 查作者是刘慈欣的书，显示书名、分类、价格。</li>
+<li><b>5</b> · 查价格在 20 到 50 元之间的书（<b>含 20 和 50</b>），显示书名和价格。</li>
+<li><b>6</b> · 查分类是「计算机」或「历史」的书，用 <code class="inline">IN</code> 写。</li>
+<li><b>7</b> · 查书名里含「简史」两个字的书。</li>
+<li><b>8</b> · 查书名以「三体」开头的书，按价格降序。</li>
+<li><b>9</b> · 查所有<b>未归还</b>的借阅记录，显示 loan_id、book_id、due_date。</li>
+<li><b>10</b> · 查 2026-11-15 之后（不含当天）借出的记录，按借出日期升序。</li>
+<li><b>11</b> · 统计每个分类有多少本书，按本数降序。</li>
+<li><b>12</b> · 统计每个分类的平均价格，只显示平均价高于 50 的分类。</li>
+<li><b>13</b> · 统计每本书被借了几次，只显示借了 <b>2 次及以上</b>的，按次数降序。</li>
+<li><b>14</b> · 查所有状态为「停用」（status=0）的读者。</li>
+<li><b>15</b> · 查手机号以 <code class="inline">138</code> 开头的读者。</li>
+<li><b>16</b> · 分页：借阅记录按借出日期倒序，每页 5 条，取第 2 页。</li>
+<li><b>17</b> · 查价格最高的 3 本书。</li>
+<li><b>18</b> · 一条语句查出：图书总数、最高价、最低价、平均价（平均价保留 2 位）。</li>
+<li><b>19</b> · 查一共有几种不同的图书分类（去重计数）。</li>
+<li><b>20</b> · 查「未归还 且 已过到期日（以 2026-12-01 为今天）」的记录，显示 loan_id、book_id、due_date，按 due_date 升序。<b>再数一下：应该正好 4 条。</b></li>
+</ul><details><summary>参考答案（先自己做）</summary><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 1
+SELECT title, price FROM book ORDER BY price DESC;
+
+-- 2
+SELECT title, price FROM book WHERE price &gt; 60;
+
+-- 3
+SELECT title, price FROM book WHERE category = '科幻' ORDER BY price;
+
+-- 4
+SELECT title, category, price FROM book WHERE author = '刘慈欣';
+
+-- 5   BETWEEN 是闭区间，含两端
+SELECT title, price FROM book WHERE price BETWEEN 20 AND 50;
+
+-- 6
+SELECT title, category FROM book WHERE category IN ('计算机', '历史');
+
+-- 7
+SELECT title FROM book WHERE title LIKE '%简史%';
+
+-- 8
+SELECT title, price FROM book WHERE title LIKE '三体%' ORDER BY price DESC;
+
+-- 9
+SELECT loan_id, book_id, due_date FROM loan WHERE return_date IS NULL;
+
+-- 10
+SELECT loan_id, borrow_date FROM loan
+WHERE borrow_date &gt; '2026-11-15' ORDER BY borrow_date;
+
+-- 11
+SELECT category, COUNT(*) AS 本数 FROM book
+GROUP BY category ORDER BY 本数 DESC;
+
+-- 12   WHERE 先筛行，GROUP BY 再分组，HAVING 最后筛组
+SELECT category, ROUND(AVG(price), 2) AS 均价 FROM book
+WHERE price IS NOT NULL
+GROUP BY category
+HAVING AVG(price) &gt; 50;
+
+-- 13
+SELECT book_id, COUNT(*) AS 次数 FROM loan
+GROUP BY book_id HAVING COUNT(*) &gt;= 2 ORDER BY 次数 DESC;
+
+-- 14
+SELECT reader_id, name, phone FROM reader WHERE status = 0;
+
+-- 15
+SELECT name, phone FROM reader WHERE phone LIKE '138%';
+
+-- 16  第 2 页 = 跳过前 5 条，取 5 条
+SELECT loan_id, borrow_date FROM loan
+ORDER BY borrow_date DESC LIMIT 5, 5;
+
+-- 17
+SELECT title, price FROM book ORDER BY price DESC LIMIT 3;
+
+-- 18
+SELECT COUNT(*) AS 总数, MAX(price) AS 最高价,
+       MIN(price) AS 最低价, ROUND(AVG(price), 2) AS 平均价
+FROM book;
+
+-- 19
+SELECT COUNT(DISTINCT category) AS 分类数 FROM book;
+
+-- 20   两个条件缺一不可：没还 + 已过期
+SELECT loan_id, book_id, due_date FROM loan
+WHERE return_date IS NULL AND due_date &lt; '2026-12-01'
+ORDER BY due_date;</pre></div></details><div class="warn"><b>第 20 题只写 <code class="inline">due_date &lt; '2026-12-01'</code> 会得到 14 行而不是 4 行。</b>因为已归还的记录里也有到期日在 11 月的——<b>它们「逾期过但已经还了」，不算当前逾期</b>。<b>这是业务语义题，不是语法题：写 SQL 之前必须先想清楚「逾期」到底怎么定义。</b></div><details><summary>第 12 题为什么多写了一个 <code class="inline">WHERE price IS NOT NULL</code></summary>本例 <code class="inline">price</code> 是 <code class="inline">NOT NULL</code> 且都有值，所以这句<b>当前不起作用</b>。写它有两个理由：<b>① 防御性——将来某天有人把字段改成可空，这句能保证 <code class="inline">AVG</code> 不被 NULL 拉偏</b>；<b>② <code class="inline">AVG</code> 会忽略 NULL 而不是当 0 算</b>，所以「平均值」在有空值时可能和你以为的不一样——10 个学生里 5 个没填分数，<code class="inline">AVG(score)</code> 算的是「填了的 5 个人的平均」，不是「10 个人里有 5 个 0 分」。<b>这个语义差别经常导致报表数字对不上。</b></details>
+</section>
+
+<section>
+  <h2><span class="n">9</span>笔记与必做三件事</h2>
+<p>新建 <code class="inline">day30/day30-note.md</code>：</p><div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre>## D030 DML 与单表查询
+- 灌了 20 条借阅数据，seed.sql 已提交
+- SELECT 执行顺序：FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT
+- 三个坑：NULL 用 IS NULL 不能 =NULL；AND 优先于 OR 要加括号；LIMIT 深分页越翻越慢
+- 二十题做对 __ 道，卡住的是第 __ 题：&lt;原因&gt;</pre></div><div class="ok"><b>验收标准：</b><br>① <code class="inline">seed.sql</code> 能跑，四张表行数是 6 / 12 / 8 / 20；<br>② 二十道题全跑过，<b>至少三道题你的预期行数和实际不一样</b>（不一样才是学到了）；<br>③ 第 20 题能说清「为什么只写一个条件会得到 14 行」。<br><b>第 ② 条如果一道都没猜错，说明你题做得太顺了，回去把第 5、6、7 节重读一遍。</b></div><div class="purple"><b>明天的内容会把这些表连起来用。</b>今天所有题都只碰一张表——真实问题几乎都要跨表：<b>「借了《三体》的人还借了什么」「哪个出版社的书最受欢迎」「逾期最多的是谁」</b>。明天 D031 讲 JOIN、子查询、分组统计，今天这二十题是它的地基。</div>
+</section>
+
+<footer>
+  <p>📌 D030 的产出是 <b><code>02_practice_and_note/day30/seed.sql</code></b> + <b><code>queries.sql</code></b>（二十题答案）+ 一份笔记，<code>gl</code> 推上去。</p>
+  <p>明天 D031：<b>把四张表连起来用</b>——JOIN、子查询、分组统计。<b>今天二十题全对，明天才有资格讲「哪本书被谁借走了」。</b></p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

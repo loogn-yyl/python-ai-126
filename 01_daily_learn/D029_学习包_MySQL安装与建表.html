@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D029 学习包 · MySQL 安装与建表</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 029 · 第 5 周 · 数据库</div>
+  <h1>建表：把「一张什么都能装的表」拆成四张对的表</h1>
+  <p>今天一行查询都不写。<b>要做的是把「图书借阅」这件事，拆成四张各自只管一件事的表</b>，并把「不许出错」的规则交给数据库自己守着。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🗄 MySQL 26.10</span>    <span>📄 day29/schema.sql</span>    <span>📚 图书借阅</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>开课前：MySQL 怎么开、怎么关</h2>
+<p>正式学之前，先解决一件每天都要用的事：<b>它现在到底在不在跑？我不想让它跑，怎么关干净？</b>这两个问题答不上来，后面每天开工前都要卡一次。</p><h3>先看状态：四个字段各管一件事</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>brew services list | grep -i mysql</pre></div><pre class="out act">mysql started         loogn ~/Library/LaunchAgents/sh.brew.mysql.plist</pre><table>
+<tr><th>字段</th><th>这里是</th><th>含义</th></tr>
+<tr><td>① 包名</td><td>mysql</td><td>Homebrew 里的名字。装了多个版本时会有 mysql@8.4 之类的行</td></tr>
+<tr><td>② 状态</td><td>started</td><td><b>plist 已被 launchd 加载。</b>注意它<b>不等于</b>进程健康——启动失败又退出的服务同样显示 <code class="inline">started</code></td></tr>
+<tr><td>③ 运行用户</td><td>loogn</td><td>以谁的身份在跑。这里出现 <code class="inline">root</code>，说明当初是用 <code class="inline">sudo brew services start</code> 起的</td></tr>
+<tr><td>④ plist 路径</td><td>~/Library/LaunchAgents/...</td><td><b>用户级</b>自启配置的位置；<code class="inline">/Library/LaunchDaemons/</code> 则是系统级</td></tr>
+</table><div class="warn"><b><code class="inline">started</code> 是「结果」的展示，不是「原因」。</b><br>你现在打开终端什么都没敲，它照样显示 <code class="inline">started</code>——因为服务是<b>你登录 macOS 那一刻</b>由系统拉起来的，跟你敲过什么命令无关。<code class="inline">brew list</code> 那条命令相当于「看看冰箱里有什么」，看一眼不会让冰箱开始制冷。<br><br><b>反证很好做：</b>如果启动真靠你敲命令，那你不敲的时候 MySQL 就不该在跑。但重启 Mac、登录后一个终端都不开，活动监视器里搜 <code class="inline">mysqld</code> 依然有它。</div><h3>三条命令，覆盖全部需求</h3><table>
+<tr><th>想做什么</th><th>Mac（brew services）</th><th>Linux 上的等价物</th></tr>
+<tr><td>启动，并登录后自动起</td><td><code class="inline">brew services start mysql</code></td><td><code class="inline">sudo systemctl enable --now mysql</code></td></tr>
+<tr><td>启动，但<b>不</b>注册自启</td><td><code class="inline">brew services run mysql</code></td><td><code class="inline">sudo systemctl start mysql</code>（不 enable 就是这个效果）</td></tr>
+<tr><td>停掉，并取消自启</td><td><code class="inline">brew services stop mysql</code></td><td><code class="inline">sudo systemctl disable --now mysql</code></td></tr>
+<tr><td>只看状态</td><td><code class="inline">brew services list</code></td><td><code class="inline">systemctl status mysql</code></td></tr>
+<tr><td>看启动失败的原因</td><td><code class="inline">tail -f $(brew --prefix)/var/mysql/*.err</code></td><td><code class="inline">journalctl -u mysql -f</code></td></tr>
+</table><div class="note"><b>Mac 上没有 <code class="inline">systemctl</code>，但概念是一一对应的：</b><code class="inline">brew services start</code> = <code class="inline">enable --now</code>（启 + 注册自启），<code class="inline">run</code> = 只 <code class="inline">start</code>（启、不注册），<code class="inline">stop</code> = <code class="inline">disable --now</code>（停 + 注销）。<b>把这张表记住，两边就不容易说岔。</b></div><h3>「开机自启」和「登录自启」是两件事</h3><div class="warn">Homebrew 装的服务，plist 默认写在 <code class="inline">~/Library/LaunchAgents/</code>——这是<b>用户级</b>，规则是「<b>你这个账号登录之后</b>才加载」。所以严格讲<b>它不是开机自启</b>：开机停在登录界面、不输密码进桌面，MySQL 就是停的。<br><br>只有 <code class="inline">sudo brew services start mysql</code> 才写进 <code class="inline">/Library/LaunchDaemons/</code>，那才是<b>真正的开机自启</b>（不用登录）。<b>但日常学习别用 sudo 版</b>——进程会以 root 跑，以后生成的数据文件属主就是 root，哪天想手动改配置得一路 sudo，很别扭。<br><br><b>对你来说体感是一样的：开机 → 登录 → MySQL 已经在跑了。</b>要分辨是哪种，就看 <code class="inline">brew services list</code> 第四列的路径。</div><h3>关掉它：三种「关」不是一回事</h3><table>
+<tr><th>你的意图</th><th>命令</th><th>关掉之后</th></tr>
+<tr><td>彻底关、以后也别自己起</td><td><code class="inline">brew services stop mysql</code></td><td>进程停 + plist 从 launchd 卸载。重启、重新登录都不会再起来</td></tr>
+<tr><td>这次先关，但留着自启配置</td><td>brew 里<b>没有</b>这一档</td><td>launchd 给这些服务设了 <code class="inline">KeepAlive</code>，光 <code class="inline">kill</code> 掉 mysqld 会被立刻拉回来；要停就得 unload，而 unload 就等于 stop。<b>所以在 brew 里「停」和「取消自启」是同一个动作。</b></td></tr>
+<tr><td>这次跑一下、别注册自启</td><td><code class="inline">brew services run mysql</code></td><td>加载这一次但不 enable。下次登录不会自己起，<b>适合「学的时候开、学完不用管」</b></td></tr>
+</table><div class="ok"><b>推荐你现在的用法：</b><br>· 想让它乖乖待着不自启 → <code class="inline">brew services stop mysql</code>；<br>· 每次学习前临时用一下 → <code class="inline">brew services run mysql</code>，退出终端它继续跑，<b>但重启就没了</b>，正好省心。<br><br><b>另外说句实话：这台 24GB 内存，MySQL 空闲也就占几百 MB，其实不关也没事。</b>关它的真正理由是<b>省心</b>——不用记「我现在到底开还是关」，而不是省资源。<b>如果你经常忘了开，那就让它一直 start，反而更省事。</b></div><div class="note"><b>停掉之后 <code class="inline">~/Library/LaunchAgents/sh.brew.mysql.plist</code> 这个文件还在，别被骗了。</b><br><code class="inline">brew services stop</code> 做的是「从 launchd 卸载」，<b>不是删文件</b>。<b>文件还在 ≠ 还会自启</b>——判断标准只有一个：<code class="inline">launchctl list | grep mysql</code> 有没有输出，没有输出就是真的没加载。<br><br><b>反过来，如果你手动把 plist 删了但没卸载</b>，本次会话它还在跑，重启后才消失——因为 launchd 早就把它读进内存了。</div><h3>怎么确认「真的在跑」和「真的关了」</h3><div class="note"><b>判断服务在不在跑，判据只有一条：端口有没有人在听。</b><code class="inline">brew services list</code> 显示 <code class="inline">started</code> 只说明 plist 加载成功，不代表 mysqld 进程健康——它可能启动到一半就失败退出了。<b>永远用下面两条确认。</b></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>mysqladmin -uroot ping</pre></div><pre class="out">mysqld is alive</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>lsof -iTCP:3306</pre></div><pre class="out">COMMAND   PID   USER   FD   TYPE  DEVICE SIZE/OFF NODE NAME
+mysqld   1892  loogn   22u  IPv6 0x8f...  0t0  TCP *:3306 (LISTEN)</pre><table>
+<tr><th>想确认什么</th><th>跑什么</th><th>关干净的样子</th></tr>
+<tr><td>进程在不在</td><td><code class="inline">lsof -iTCP:3306</code></td><td><b>一行输出都没有</b></td></tr>
+<tr><td>能不能接受连接</td><td><code class="inline">mysqladmin -uroot ping</code></td><td>报 <code class="inline">Can't connect to local MySQL server</code></td></tr>
+<tr><td>launchd 还记不记得它</td><td><code class="inline">launchctl list | grep mysql</code></td><td><b>没有输出</b>才算注销干净</td></tr>
+</table><div class="warn"><b>三条都要查一遍，只看一条会误判。</b>典型误判：<code class="inline">lsof</code> 没输出就以为关干净了，但 <code class="inline">launchctl list</code> 里还有——下次登录它又自己起来了。</div><h3>今天四小时怎么花</h3><div class="timeline">
+<div class="tl"><b>40 分钟</b><span>第 0、1 节：把服务管住，确认版本与连接方式</span></div>
+<div class="tl"><b>50 分钟</b><span>第 2、3 节：三范式，用一张错表推出来</span></div>
+<div class="tl"><b>50 分钟</b><span>第 4 节：数据类型，五个必须一次选对的</span></div>
+<div class="tl"><b>60 分钟</b><span>第 5、6 节：写四张表的 DDL + 约束</span></div>
+<div class="tl"><b>40 分钟</b><span>第 7、8 节：改表、看表结构、练习八道</span></div>
+</div><div class="note"><b>今天一行查询都不写。</b>建表是唯一一件「做错了后面全得返工」的事——字段类型选错、字符集选错、该有的索引没建，等数据涨到十万行才发现，改起来就是一次停机。<b>所以今天慢一点是值得的。</b></div><div class="purple"><b>图书借阅这套表，第 5 周七天全部沿用，直到 D035 做成一个带缓存的小服务。</b>今天建的四张表会一直用，所以字段名、类型、约束都要想清楚再敲。后面觉得哪里不对，用 <code class="inline">ALTER TABLE</code> 改就是了——<b>数据库允许你改主意，代价是数据要跟着迁移。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>先确认你手上是什么：版本、连接方式、怎么进出</h2>
+<h3>三行命令，先看清版本</h3><div class="codebox run off" data-run="Mac 终端"><button class="copy">复制</button><pre>brew list --versions mysql
+brew services list | grep -i mysql
+mysql --version</pre></div><pre class="out act">mysql 26.10.0.1
+mysql started         loogn ~/Library/LaunchAgents/sh.brew.mysql.plist
+mysql  Ver 26.10.0 for macos27.2 on arm64 (Homebrew)</pre><div class="note"><b>三行输出各说一件事，逐行读：</b><br><b>① <code class="inline">26.10.0.1</code></b>：前四段是上游版本 <code class="inline">26.10.0</code>，最后那个 <code class="inline">.1</code> 是 <b>Homebrew 的打包修订号</b>（同一个上游版本第 2 次改配方），和你无关。<br><b>② <code class="inline">started loogn ~/Library/LaunchAgents/...</code></b>：三个字段是 <b>状态 / 运行用户 / plist 路径</b>。注意路径在 <code class="inline">~</code> 下——<b>这是用户级服务，只在你这个账号登录后才启动</b>（第 0 节细说）。<br><b>③ <code class="inline">for macos27.2 on arm64</code></b>：<b>arm64 表示 Apple Silicon 原生编译</b>，没走 Rosetta 转译，性能是满的。如果这里出现 <code class="inline">x86_64</code>，说明装成了 Intel 版，得卸了重装。</div><div class="warn"><b>你机器上的版本号多半和这里不同，这不是问题，有三处差异要看：</b><br><b>① 8.0.16 之前的 <code class="inline">CHECK</code> 约束会被解析但不生效</b>——写了等于没写，也不报错（第 6 节细说）。<br><b>② 8.4 起 <code class="inline">mysql_native_password</code> 默认关闭，9.0 起彻底移除</b>，老教程里 <code class="inline">ALTER USER ... IDENTIFIED WITH mysql_native_password</code> 会直接报错。<b>你现在是 26.x，这条已经彻底不存在了</b>——D033 里「连不上时想改认证插件」那条歪路，在你这里根本走不通，<b>只能装 <code class="inline">cryptography</code>，反而少一个坑。</b><br><b>③ 8.0 默认字符集已经是 <code class="inline">utf8mb4</code></b>，5.7 是 <code class="inline">latin1</code>，后者必须手动指定，否则中文存不进去。</div><p>确认版本号：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT VERSION();</pre></div><pre class="out">+-----------+
+| VERSION() |
++-----------+
+| 26.10.0   |
++-----------+</pre><h3>三种连进去的方式，行为不一样</h3><table>
+<tr><th>写法</th><th>走什么</th><th>什么时候用</th></tr>
+<tr><td><code class="inline">mysql -uroot</code></td><td>Unix socket（<code class="inline">/tmp/mysql.sock</code>）</td><td>本机日常，最快，不占端口</td></tr>
+<tr><td><code class="inline">mysql -h 127.0.0.1 -P 3306 -uroot</code></td><td>TCP 回环</td><td>验证「别的机器能不能连」之前先验这条</td></tr>
+<tr><td><code class="inline">mysql -h 0.0.0.0 -P 3306 -uroot</code></td><td>TCP 对外监听</td><td>手机或别的机器连过来时才需要</td></tr>
+</table><div class="note"><b>socket 和 TCP 是两条完全独立的路。</b>这和 D027 里 <code class="inline">ssh.socket</code> 那个坑同一个道理：<code class="inline">mysql -uroot</code> 能进，<b>不代表</b>别的程序连得上——很多程序走 TCP，而 MySQL 可能只监听了回环，或者干脆只开了 socket。<b>所以「本地能进」和「别人能连」要分两次验。</b></div><p>看它到底在听哪些地址：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>sudo lsof -nP -iTCP:3306 -sTCP:LISTEN</pre></div><pre class="out">COMMAND   PID   USER   FD   TYPE  DEVICE SIZE/OFF NODE NAME
+mysqld   1892  loogn   22u  IPv6 0x8f...  0t0  TCP *:3306 (LISTEN)</pre><div class="warn">注意输出里的 <code class="inline">*:3306</code> 和 <code class="inline">IPv6</code>：<b>MySQL 默认监听所有地址，本机局域网内其他设备是可以连上来的</b>（只要 root 允许远程登录）。如果你只是自己学，可以在 <code class="inline">my.cnf</code> 里加 <code class="inline">bind-address = 127.0.0.1</code> 收紧——<b>这是本机数据库最容易被忽略的一条安全设置。</b></div><h3>进去和出来：mysql&gt; 提示符下的三条规则</h3><p>第 0 节确认服务在跑、上面确认版本无误，接下来就是进客户端——只有一行命令。<b>但进去之后，键盘的行为和终端里完全不一样</b>——这是第一天最容易浪费时间的三个地方。</p><table>
+<tr><th>场景</th><th>命令</th><th>说明</th></tr>
+<tr><td>没设过密码（Homebrew 默认）</td><td><code class="inline">mysql -u root</code></td><td>直接进。装完没改过密码就是这个</td></tr>
+<tr><td>设过密码</td><td><code class="inline">mysql -u root -p</code></td><td><b>回车后单独提示输密码</b>，输入时屏幕一个字符都不显示</td></tr>
+<tr><td>进的同时选中数据库</td><td><code class="inline">mysql -u root -p bookloop</code></td><td>省掉进去再 <code class="inline">USE</code> 一次</td></tr>
+<tr><td>强制走 TCP</td><td>在上面任意一条里加 <code class="inline">-h 127.0.0.1 -P 3306</code></td><td>socket 走不通、或要模拟「别人连过来」时用；正好接上一小节那张表</td></tr>
+</table><div class="danger"><b><code>-p</code> 后面绝对不要紧跟密码。</b><code class="inline">mysql -u root -pMyPass</code> 虽然能登进去，但有两个后果：<b>① 明文密码被写进 <code class="inline">~/.zsh_history</code></b>，翻历史就能看到；<b>② 登录那几秒 <code class="inline">ps aux</code> 里能看到完整命令行</b>，同机器上任何人可读。<br><b><code>-p</code> 后面什么都不写，让它单独弹提示——这是唯一正确的写法。</b></div><p>进去之后，欢迎信息末尾是一个 <code class="inline">mysql&gt;</code> 提示符：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>mysql -uroot</pre></div><pre class="out">Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 12
+Server version: 26.10.0 Homebrew
+...
+Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
+
+mysql&gt; </pre><div class="warn"><b>规则一：分号才是「执行」，回车只是「换行」。</b><br>在终端里敲完一行按回车就跑，在 <code class="inline">mysql&gt;</code> 里不是——<b>你必须用 <code class="inline">;</code> 结尾，它才开始执行。</b>忘写分号按回车，提示符会从 <code class="inline">mysql&gt;</code> 变成 <code class="inline">-&gt;</code>，<b>意思不是出错，是「我还在等你把这条写完」。</b></div><div class="warn"><b>规则二：卡在 <code class="inline">-&gt;</code> 出不来，用 <code class="inline">\c</code> 取消。</b><br>最常见的卡法是不小心打了个单引号：<code class="inline">SELECT 'abc;</code> ——MySQL 以为字符串还没结束，分号也被当成字符串内容，于是永远等下去。这时候<b>再敲分号也没用</b>，要用 <code class="inline">\c</code>（clear）把当前这条整个丢掉。<br>提示符还能告诉你卡在哪个引号里：<code class="inline">'&gt;</code> 是等单引号闭合，<code class="inline">"&gt;</code> 是等双引号，<code class="inline">-&gt;</code> 是等分号。</div><div class="warn"><b>规则三：<code class="inline">Ctrl+C</code> 不退出客户端。</b><br>在终端里 <code class="inline">Ctrl+C</code> 能杀掉前台进程，在 <code class="inline">mysql&gt;</code> 里它只是<b>放弃当前正在输入的这一条</b>，人还在里面。<b>很多人按了三四次发现没退出，以为卡死了</b>——其实它工作得好好的。<br><br>真正退出的三种写法，完全等价：</div><table>
+<tr><th>写法</th><th>说明</th></tr>
+<tr><td><code class="inline">exit</code></td><td>最常用。<b>不用加分号</b>，它不是 SQL，是客户端的内置命令</td></tr>
+<tr><td><code class="inline">quit</code></td><td>同上，等价</td></tr>
+<tr><td><code class="inline">\q</code></td><td>简写。注意<b>不能写成 <code>\q;</code></b></td></tr>
+<tr><td><code class="inline">Ctrl+D</code></td><td><b>必须在空行按</b>——行内有内容时它删的是光标后面的字符</td></tr>
+</table><div class="note"><b>退出时有个细节要留心：未提交的事务会被回滚。</b><br><code class="inline">mysql</code> 客户端默认 <code class="inline">autocommit=1</code>，每条 <code class="inline">INSERT</code>/<code class="inline">UPDATE</code> 敲完就自动提交，<b>所以正常情况下你直接 <code class="inline">exit</code> 不会丢东西</b>。<br>但如果你手动开了 <code class="inline">START TRANSACTION;</code> 又没 <code class="inline">COMMIT;</code>，<b>退出连接等于断开事务，InnoDB 会自动回滚</b>——十几条记录白写了。<b>第 5 节讲事务时会专门验这一条。</b></div><div class="ok"><b>进去之后先用这两条确认自己没进错地方：</b></div><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT DATABASE();
+SELECT VERSION();</pre></div><pre class="out">+------------+
+| DATABASE() |
++------------+
+| bookloop   |
++------------+
+1 row in set (0.00 sec)
+
++-----------+
+| VERSION() |
++-----------+
+| 26.10.0   |
++-----------+
+1 row in set (0.00 sec)</pre><p><b><code class="inline">DATABASE()</code> 返回 NULL 说明你还没 <code class="inline">USE bookloop</code>，后面建表会报 <code class="inline">No database selected</code>。</b>这是第一天第二常见的报错（第一是分号）。</p><h3>密码这件事：去掉、忘掉、以及什么时候别去碰</h3><p>先判断现在是哪种状态——<b>不加 <code class="inline">-p</code> 直接连</b>：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>mysql -uroot</pre></div><table>
+<tr><th>结果</th><th>含义</th><th>该做什么</th></tr>
+<tr><td>直接进了 <code class="inline">mysql&gt;</code></td><td><b>根本没有密码</b>。Homebrew 装完的默认状态</td><td>什么都不用做，已经是你想要的样子</td></tr>
+<tr><td><code class="inline">ERROR 1045 (28000): Access denied ...</code></td><td><b>有密码</b>。你设过，或者装的时候别人设过</td><td>记得 → 情况一；忘了 → 情况二</td></tr>
+</table><p><b>情况一：密码记得，想彻底去掉。</b>进去之后执行两条：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT user, host, plugin FROM mysql.user WHERE user = 'root';
+ALTER USER 'root'@'localhost' IDENTIFIED BY '';</pre></div><pre class="out">+------+-----------+-----------------------+
+| user | host      | plugin                |
++------+-----------+-----------------------+
+| root | localhost | caching_sha2_password |
++------+-----------+-----------------------+</pre><div class="note"><b><code class="inline">IDENTIFIED BY ''</code> 里的空字符串就是「没有密码」。</b>改完 <code class="inline">exit</code> 出去，再 <code class="inline">mysql -uroot</code> 就应该直接进、不再问密码。<br><br><b>注意它只改了这一条账户记录：<code class="inline">'root'@'localhost'</code>。</b>如果 <code class="inline">mysql.user</code> 里还有 <code class="inline">'root'@'%'</code>，那是另一条，得单独改。<b>MySQL 的账号是「用户名 + 来源主机」两段，不是只有用户名。</b><br><br><b>执行完不需要 <code class="inline">FLUSH PRIVILEGES</code></b>——8.0 起账户管理语句立即生效。老教程里那一条是给 5.7 和 skip-grant-tables 模式准备的，正常模式写了也无害，但别以为不写就不生效。</div><p><b>情况二：密码忘了。</b>这是唯一需要动 <code class="inline">--skip-grant-tables</code> 的场合：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>brew services stop mysql
+mysqld --skip-grant-tables --skip-networking</pre></div><p>启动后<b>别关这个窗口</b>，另开一个终端：</p><div class="codebox run mac" data-run="新开一个 Mac 终端"><button class="copy">复制</button><pre>mysql -uroot
+FLUSH PRIVILEGES;
+ALTER USER 'root'@'localhost' IDENTIFIED BY '';</pre></div><p>然后回到第一个窗口按 <code class="inline">Ctrl+C</code> 停掉 mysqld，再：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>brew services start mysql</pre></div><div class="danger"><b><code class="inline">--skip-grant-tables</code> 的含义是「完全不看密码」——任何人连上来都是 root 权限。</b>所以必须同时加 <code class="inline">--skip-networking</code>，它让 MySQL 只开本机 socket、不监听 3306，<b>局域网里的人连不进来</b>。<br><br><b>这两件事只能做几分钟。</b>改完密码立刻停掉、恢复正常启动。有人把这台机器当常驻服务跑着 skip-grant-tables，等于把库门大开。</div><p><b>更好的选择：密码别删，写进配置文件。</b></p><p>在 <code class="inline">~/.my.cnf</code> 里放：</p><div class="codebox run off" data-run="文本文件 · ~/.my.cnf"><button class="copy">复制</button><pre>[client]
+user = root
+password = 你的密码</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>chmod 600 ~/.my.cnf</pre></div><div class="danger"><b>少写 <code class="inline">chmod 600</code> 的后果很隐蔽：MySQL 会「静默忽略」这个文件，然后照样问你要密码。</b>屏幕上只有一行 <code class="inline">mysql: [Warning] World-writable config file '/Users/你/.my.cnf' is ignored.</code>——<b>它不是报错，是「我不读它」</b>。很多人卡在这里反复改内容，其实问题在权限。<br><br><b>密码里有 <code class="inline">#</code>、<code class="inline">;</code> 或空格时必须加引号：</b><code class="inline">password = "abc#123"</code>。<code class="inline">#</code> 在 my.cnf 里是注释符，不加引号会把后半截当注释吃掉，接着报 <code class="inline">Access denied</code>——<b>看着像密码错了，其实是密码被截断了。</b></div><p>验证一下，应该不再问密码、直接返回 <code class="inline">root@localhost</code>：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>mysql -e "SELECT CURRENT_USER();"</pre></div><pre class="out">+----------------+
+| CURRENT_USER() |
++----------------+
+| root@localhost |
++----------------+</pre><div class="ok"><b>之后 <code class="inline">mysql</code> 一条命令就进，<code class="inline">mysql &lt; schema.sql</code> 也不用再加 <code class="inline">-uroot</code>。</b><br>密码是明文存在磁盘上，但 <code class="inline">chmod 600</code> 之后只有你自己能读——<b>这比「空密码」安全，也比每次手打省事</b>，而且不影响 <code class="inline">-p</code> 显式输密码的用法。D033 用 pymysql 连库时同理，密码放环境变量或这个文件，不写死在代码里。</div><h3>空密码的安全前提：只在 127.0.0.1 上听</h3><p>去掉密码之前，先确认一件事：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT @@bind_address;</pre></div><pre class="out">+----------------+
+| @@bind_address |
++----------------+
+| 127.0.0.1      |
++----------------+</pre><div class="warn"><b>返回 <code class="inline">127.0.0.1</code> → 空密码是安全的</b>，因为除了这台机器，外面根本连不进来。<br><b>返回 <code class="inline">*</code> 或 <code class="inline">0.0.0.0</code> → 危险。</b>这意味着 MySQL 在所有网卡上监听，同一个 Wi-Fi 下任何人执行 <code class="inline">mysql -h 你的IP -uroot</code> 就能拿走你的库、<code class="inline">DROP DATABASE</code>。<br><br>Homebrew 的 <code class="inline">/opt/homebrew/etc/my.cnf</code> 默认就写了 <code class="inline">bind-address = 127.0.0.1</code>，所以正常情况是安全的。<b>如果你的不是，先去那个文件里加上这一行再重启，别急着删密码。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>建库：字符集这一件事，一次做对省三年</h2>
+<p>建库只有一行，但这一行决定了以后所有表的中文能不能存、emoji 会不会变成问号。</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>CREATE DATABASE IF NOT EXISTS bookloop
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_0900_ai_ci;
+
+USE bookloop;</pre></div><div class="warn"><b>库名叫 <code class="inline">bookloop</code> 而不叫 <code class="inline">library</code>，不是随手起的——<code class="inline">LIBRARY</code> 从 MySQL 9.7 起变成了保留字。</b><br><br>原因是 9.x 新增了一条语句 <code class="inline">CREATE LIBRARY</code>，用来在库里定义可复用的 JavaScript / WebAssembly 代码块（存储函数可以直接调用它）。语法是 <code class="inline">CREATE LIBRARY [IF NOT EXISTS] 库名.库对象名 LANGUAGE JAVASCRIPT AS $$ ... $$</code>。<b>因为这条语句存在，标识符叫 <code class="inline">library</code> 就必须加反引号。</b><br><br>不加会怎样？就是你在这里会看到的：</div><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>CREATE DATABASE IF NOT EXISTS library
+  DEFAULT CHARACTER SET utf8mb4;</pre></div><pre class="out">ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'library
+DEFAULT CHARACTER SET utf8mb4' at line 1</pre><div class="note"><b>这条报错的读法：<code class="inline">near</code> 后面那段，就是解析器「看不懂的第一个词」。</b>它停在 <code class="inline">library</code> 上，说明前面的 <code class="inline">CREATE DATABASE IF NOT EXISTS</code> 都认了，到这个词不认。<b>遇到 1064，先看 near 指着谁，再想它是不是保留字。</b><br><br><b>怎么当场查证，不用翻文档：</b></div><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT WORD, RESERVED
+FROM information_schema.KEYWORDS
+WHERE WORD = 'LIBRARY';</pre></div><pre class="out">+---------+----------+
+| WORD    | RESERVED |
++---------+----------+
+| LIBRARY |        1 |
++---------+----------+</pre><div class="ok"><b><code class="inline">information_schema.KEYWORDS</code> 是 8.0.11 起才有的表，一行 SQL 就能问「这个词是不是保留字」，比搜文档快。</b><br><br><b>两条路都能走通，我们选了后者：</b><br>· <b>加反引号</b>：<code class="inline">CREATE DATABASE IF NOT EXISTS `library`</code> ——能建，但之后<b>每一条</b> <code class="inline">USE library;</code> 都得带反引号，漏一个就 1064，而且从网页复制时反引号最容易被吃掉。<br>· <b>换个名字</b>：<code class="inline">bookloop</code> ——改一次，后面 7 天所有 SQL 都不用惦记这件事。<b>业务代码里，宁可让名字朴素一点，也不要在每条语句上赌记性。</b><br><br><b>顺带记住这个模式：保留字只会增加，不会减少。</b>照 8.0 教程写的库名/表名/字段名，在 26.x 上可能刚好撞车——<code class="inline">KEYWORDS</code> 这张表就是你的兜底工具。</div><div class="danger"><b><code class="inline">utf8</code> 不是 UTF-8，是 <code class="inline">utf8mb3</code> 的别名。</b>它最多只占 3 个字节，<b>存不了 4 字节的字符</b>——emoji、部分生僻字、一些少数民族文字全都会失败。老教程里写 <code class="inline">CHARSET=utf8</code> 的，一律改成 <code class="inline">utf8mb4</code>。这是 MySQL 历史上最著名的一个命名事故，到 8.0 仍然保留着这个别名。</div><h3>校对规则选哪个</h3><table>
+<tr><th>校对规则</th><th>从哪个版本开始有</th><th>什么时候用</th></tr>
+<tr><td><code class="inline">utf8mb4_0900_ai_ci</code></td><td>8.0 新增</td><td>8.0 及以上的默认值，比较规则更准确，直接用</td></tr>
+<tr><td><code class="inline">utf8mb4_unicode_ci</code></td><td>5.5+</td><td>5.7 或需要和旧库保持一致时</td></tr>
+<tr><td><code class="inline">utf8mb4_general_ci</code></td><td>很早</td><td>老默认值，比较规则粗糙，新库别用</td></tr>
+<tr><td><code class="inline">utf8mb4_bin</code></td><td>很早</td><td>按字节比，区分大小写，存密码哈希或要严格相等时用</td></tr>
+</table><div class="note"><b><code class="inline">ai</code> / <code class="inline">ci</code> 两个后缀的意思：</b><code class="inline">ai</code> = accent insensitive（<code class="inline">e</code> 和 <code class="inline">é</code> 算相等），<code class="inline">ci</code> = case insensitive（<code class="inline">A</code> 和 <code class="inline">a</code> 算相等）。<b>这条直接影响 <code class="inline">WHERE title = 'Python'</code> 能不能查到 <code class="inline">python</code>。</b>很多人以为是 SQL 写错了，其实是校对规则在悄悄做大小写折叠。</div><p>确认建对了：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT SCHEMA_NAME, DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME
+FROM information_schema.SCHEMATA
+WHERE SCHEMA_NAME = 'bookloop';</pre></div><pre class="out">+-------------+----------------------------+------------------------+
+| SCHEMA_NAME | DEFAULT_CHARACTER_SET_NAME | DEFAULT_COLLATION_NAME |
++-------------+----------------------------+------------------------+
+| bookloop    | utf8mb4                    | utf8mb4_0900_ai_ci     |
++-------------+----------------------------+------------------------+</pre><div class="ok"><b>记住这条判据：看「生效值」不看「文件里怎么写」。</b><code class="inline">information_schema</code> 里的才是真的——这和 D027 里 <code class="inline">nginx -T</code>、<code class="inline">sshd -T</code> 是同一个思路，只是换了个工具。<b>这条规矩你会用一辈子。</b></div><h3>USE 是会话级的：为什么下次进来又忘了</h3><p><code class="inline">USE bookloop;</code> 只对<b>当前这一个连接</b>有效。<code class="inline">exit</code> 出去、重新 <code class="inline">mysql -uroot</code> 进来，选中的库就没了——<b>不是配置丢了，是它从来没被保存过</b>。MySQL 里没有任何「默认库」这种设置，每次连上来都要重新选。</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>mysql -uroot
+SELECT DATABASE();</pre></div><pre class="out">+------------+
+| DATABASE() |
++------------+
+| NULL       |
++------------+</pre><p>返回 <code class="inline">NULL</code> 就是「没选库」。这时候对表做任何操作都会报：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE book
+  ADD CONSTRAINT ck_book_price CHECK (price &gt;= 0);</pre></div><pre class="out">ERROR 1046 (3D000): No database selected</pre><p><b>两种改法，效果完全一样：</b></p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- ① 先选库。之后这个连接里所有语句都归它管
+USE bookloop;
+
+-- ② 或者给表名加库名前缀，一次性的语句用这个更省事
+ALTER TABLE bookloop.book
+  ADD CONSTRAINT ck_book_price CHECK (price &gt;= 0);</pre></div><div class="note"><b>脚本文件里用 <code class="inline">USE</code></b>，写一次管住后面几十条；<b>临时敲单条命令用 <code class="inline">库名.表名</code></b>，不用惦记当前在哪个库。两种都行，别记成「必须 USE」。</div><h3>三个错误号，对应失败在三个阶段</h3><p>MySQL 报错里这几个数字看多了会有肌肉记忆。同样的 <code class="inline">ALTER TABLE</code>，失败在不同阶段会给出不同的号：</p><table>
+<tr><th>错误号</th><th>原文</th><th>失败在哪一步</th><th>往回退到</th></tr>
+<tr><td><code class="inline">1064</code></td><td><code class="inline">You have an error in your SQL syntax ...</code></td><td><b>SQL 本身写错</b>：拼错、缺逗号、用了保留字</td><td>改这条语句本身</td></tr>
+<tr><td><code class="inline">1046</code></td><td><code class="inline">No database selected</code></td><td><b>没选库</b>：<code class="inline">SELECT DATABASE()</code> 是 NULL</td><td>加一句 <code class="inline">USE bookloop;</code></td></tr>
+<tr><td><code class="inline">1146</code></td><td><code class="inline">Table 'bookloop.book' doesn't exist</code></td><td><b>库选对了，但里面没这张表</b></td><td>回第 5 节，<code class="inline">schema.sql</code> 没跑成功</td></tr>
+</table><div class="ok"><b>看到数字就知道该往回退几步，不用瞎试。</b>这也是为什么报错要读<b>原文</b>而不是只看「失败了」——<code class="inline">1046</code> 和 <code class="inline">1146</code> 表面都是「找不到表」，但一个是没选库、一个是真没建，处理方式完全相反。</div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>三范式：用一张错表推出来，比背定义快十倍</h2>
+<p>先别背定义。看这张「什么都想装进去」的表：</p><table>
+<tr><th>借阅编号</th><th>读者姓名</th><th>联系电话</th><th>ISBN</th><th>书名</th><th>作者</th><th>出版社</th><th>出版社城市</th><th>借出日期</th></tr>
+<tr><td>1</td><td>张三</td><td>13800001111</td><td>9787020002207</td><td>红楼梦</td><td>曹雪芹</td><td>人民文学</td><td>北京</td><td>2026-11-01</td></tr>
+<tr><td>2</td><td>张三</td><td>13800001111</td><td>9787536692930</td><td>三体</td><td>刘慈欣</td><td>重庆出版社</td><td>重庆</td><td>2026-11-03</td></tr>
+<tr><td>3</td><td>李四</td><td>13900002222,13700003333</td><td>9787536692930</td><td>三体</td><td>刘慈欣</td><td>重庆出版社</td><td>重庆</td><td>2026-11-05</td></tr>
+</table><div class="warn"><b>这张表「能存」，但有四个病。三个范式就是按顺序治这四个病。</b></div><h3>第一范式：每个格子只能放一个值</h3><p>看第 3 行的联系电话：<code class="inline">13900002222,13700003333</code>。一格塞了两个号码，看起来省事，代价是<b>你没法查「13700003333 是谁」</b>——只能 <code class="inline">LIKE '%13700003333%'</code>，索引直接失效。</p><p>治法：一个号码一行，另建 <code class="inline">reader_phone</code> 表。本例简化为一格一号码，<b>把「多值」这类字段单独拆出去</b>就算满足 1NF。</p><h3>第二范式：非主键字段必须依赖「整个」主键，不能只依赖一部分</h3><p>假设主键是 <code class="inline">(读者姓名, ISBN)</code>——同一本书同一个人只能借一次，勉强算唯一。那么<b>书名只依赖 ISBN，和读者是谁完全无关</b>。这叫部分依赖。</p><p>后果很实际：张三和李四各借一本《三体》，<b>「刘慈欣」这三个字就存了两遍</b>。哪天发现作者写错了要改，得改两处；漏一处，库里就有两个版本的真相。</p><div class="note"><b>2NF 的根因是「复合主键里有与业务无关的部分」。</b>工程上的解法几乎是统一的：<b>给每张表加一个和业务无关的自增主键</b>（<code class="inline">id INT AUTO_INCREMENT</code>），让主键变成单一字段，2NF 的问题就自动消失了。<b>这就是为什么现代建表几乎都用代理主键。</b></div><h3>第三范式：非主键字段不能依赖另一个非主键字段</h3><p>看「出版社」和「出版社城市」：城市不依赖借阅编号，<b>它依赖出版社</b>。而出版社也不是主键。这就是传递依赖。</p><p>同样的问题：人民文学出版社的「北京」会在每一行重复，出版社搬家了要改几百行。<b>治法是把出版社拆成独立的表，书表里只留一个 <code class="inline">pub_id</code>。</b></p><h3>治完之后的四张表</h3><div class="tree">publisher（出版社）    book（图书）
+├ pub_id   PK          ├ book_id      PK
+├ name     UNIQUE      ├ isbn         UNIQUE
+└ city                 ├ title / author
+                       ├ pub_id       FK → publisher
+reader（读者）         ├ category / price
+├ reader_id PK         └ total_copies
+├ name
+└ phone     UNIQUE     loan（借阅记录）
+                       ├ loan_id      PK
+                       ├ book_id      FK → book
+                       ├ reader_id    FK → reader
+                       ├ borrow_date / due_date
+                       └ return_date  可空</div><div class="ok"><b>一句话记住三个范式：</b>1NF 一格一个值；2NF 别让字段只依赖主键的一部分；3NF 别让字段依赖另一个普通字段。<b>它们治的是同一件事——同一个事实只在一个地方存一次。</b></div><div class="warn"><b>但范式不是宗教。</b>报表、日志、历史快照这类场景，故意冗余反而是对的：订单里存一份「下单时的商品名和价格」，因为商品改名涨价后，历史订单不能跟着变。<b>判断标准是「这个值以后该不该变」：该跟着源变的用关联，不该变的就抄一份存下来。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>数据类型：五个必须一次选对的</h2>
+<h3>① 金额绝对不能用 FLOAT / DOUBLE</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT 0.1 + 0.2 = 0.3;            -- DECIMAL 字面量
+SELECT 0.1E0 + 0.2E0 = 0.3E0;      -- 带 E 是 DOUBLE 字面量
+SELECT CAST(0.1 AS DOUBLE) + CAST(0.2 AS DOUBLE) = 0.3;</pre></div><pre class="out">+-------------------+
+| 0.1 + 0.2 = 0.3   |
++-------------------+
+|                 1 |
++-------------------+
++-----------------------+
+| 0.1E0 + 0.2E0 = 0.3E0 |
++-----------------------+
+|                     0 |
++-----------------------+
++-----------------------------------------------------+
+| CAST(0.1 AS DOUBLE) + CAST(0.2 AS DOUBLE) = 0.3     |
++-----------------------------------------------------+
+|                                                   0 |
++-----------------------------------------------------+</pre><div class="danger"><b>同一句 <code class="inline">0.1+0.2=0.3</code>，第一种返回 1（相等），后两种返回 0（不等）。</b>区别只在字面量类型：<b>不带 <code class="inline">E</code> 的数字是 DECIMAL（精确十进制），带 <code class="inline">E</code> 的才是 DOUBLE（二进制浮点）。</b>二进制浮点表示不了 0.1，就像十进制表示不了 1/3。<b>存钱、存单价、存任何要对账的数字，一律 <code class="inline">DECIMAL(10,2)</code>。</b></div><h3>② 主键：INT UNSIGNED 还是 BIGINT</h3><table>
+<tr><th>类型</th><th>上限</th><th>用在哪</th></tr>
+<tr><td><code class="inline">INT UNSIGNED</code></td><td>约 42.9 亿</td><td>图书、读者、分类这类「不会暴涨」的主表</td></tr>
+<tr><td><code class="inline">BIGINT UNSIGNED</code></td><td>约 1844 亿亿</td><td>借阅记录、日志、订单这类只增不减的流水表</td></tr>
+<tr><td><code class="inline">MEDIUMINT</code></td><td>约 838 万</td><td>几乎不用，省那 1 字节不值得</td></tr>
+</table><div class="note"><b><code class="inline">UNSIGNED</code> 白拿一倍上限，前提是这个字段永远不会有负数。</b>主键、数量、价格（非负）都可以加；<b>但「差值」类字段别加</b>——两个无符号数相减得到负数时会报错或回绕，这是踩过很多次的坑。</div><h3>③ 字符串：VARCHAR 的长度不是越大越安全</h3><table>
+<tr><th>类型</th><th>特点</th><th>该用在哪</th></tr>
+<tr><td><code class="inline">CHAR(n)</code></td><td>定长，不足补空格，读取时去掉</td><td>长度固定的：ISBN 13 位、手机号 11 位、性别 1 位</td></tr>
+<tr><td><code class="inline">VARCHAR(n)</code></td><td>变长，n 是<b>字符数</b>不是字节</td><td>书名、作者、地址这类长短不一的</td></tr>
+<tr><td><code class="inline">TEXT</code></td><td>不参与行内存储，不能设默认值</td><td>简介、备注这类大段文字</td></tr>
+</table><div class="warn"><b><code class="inline">VARCHAR(255)</code> 一把梭是最常见的偷懒。</b>代价有三个：① 建索引时 MySQL 按最坏情况估算长度，<b>联合索引容易超限</b>；② 内存里排序、临时表都按定义长度分配；③ 别人看表结构时看不出这个字段到底装什么。<b>按实际长度给，ISBN 就是 CHAR(13)。</b></div><h3>④ 时间：DATETIME 和 TIMESTAMP 差在「存的是几点」</h3><table>
+<tr><th>类型</th><th>字节</th><th>范围</th><th>存什么</th></tr>
+<tr><td><code class="inline">DATE</code></td><td>3</td><td>1000-01-01 ~ 9999-12-31</td><td>只有日期</td></tr>
+<tr><td><code class="inline">DATETIME</code></td><td>8（5.6.4 前）</td><td>1000-01-01 ~ 9999-12-31</td><td>字面值，不做时区转换</td></tr>
+<tr><td><code class="inline">TIMESTAMP</code></td><td>4</td><td>1970-01-01 ~ <b>2038-01-19</b></td><td>存 UTC，按会话时区显示</td></tr>
+</table><div class="danger"><b><code class="inline">TIMESTAMP</code> 有个 2038 年上限</b>（32 位秒数溢出），而且它的值会随 <code class="inline">time_zone</code> 变——导出再导入到不同时区的库，时间就漂了。<b>「什么时候发生的事」用 <code class="inline">DATETIME</code>；「系统什么时候记录的这一行」可以用 <code class="inline">TIMESTAMP DEFAULT CURRENT_TIMESTAMP</code>。</b>本项目借书、还书都用 <code class="inline">DATE</code>，因为没人关心几点几分借的。</div><h3>⑤ 布尔、枚举、JSON：都别急着用</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 三个写法，其实是同一个东西
+flag1 BOOLEAN,                 -- 就是 TINYINT(1) 的别名
+flag2 TINYINT NOT NULL DEFAULT 1,   -- 推荐：含义写在 COMMENT 里
+flag3 ENUM('正常','停用')       -- 能不用就不用</pre></div><div class="warn"><b><code class="inline">ENUM</code> 的三个隐患：</b>① 加一个选项要 <code class="inline">ALTER TABLE</code>（大表会锁）；② 底层存的是序号，<b>顺序一改数据全错</b>；③ 和别的系统对接时它既不是字符串也不是整数。<b>状态类字段用 <code class="inline">TINYINT</code> + 注释，把含义写在文档里，改起来只是改代码。</b></div><div class="note"><b>JSON 类型（5.7+）适合「结构不固定、且不按里面字段筛」的数据</b>，比如一份配置快照。一旦你要按 JSON 里的某个键做条件查询，就该拆成真字段——<b>JSON 里的键没有列统计信息，优化器基本帮不上忙。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>写 DDL：四张表，一次建对</h2>
+<p>下面这段存成 <code class="inline">~/python-learn/02_practice_and_note/day29/schema.sql</code>（后文简写成 <code class="inline">day29/schema.sql</code>），用 <code class="inline">mysql -uroot &lt; schema.sql</code> 一次执行。</p><h3>先把文件存下来：三种方式，选一种</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>mkdir -p ~/python-learn/02_practice_and_note/day29
+cd ~/python-learn/02_practice_and_note/day29</pre></div><table>
+<tr><th>方式</th><th>怎么做</th><th>适合</th></tr>
+<tr><td><b>一行命令</b>（最快）</td><td>敲 <code class="inline">cat &gt; schema.sql &lt;&lt;'EOF'</code> 回车 → 把下面那个 SQL 块<b>整段粘进来</b> → 最后<b>顶格</b>敲 <code class="inline">EOF</code> 回车</td><td>不想离开终端</td></tr>
+<tr><td><b>VS Code</b>（最稳）</td><td><code class="inline">code schema.sql</code> 打开 → 粘进去 → <code class="inline">Cmd+S</code> 保存</td><td>怕粘错、想看得见</td></tr>
+<tr><td><b>nano</b>（无插件）</td><td><code class="inline">nano schema.sql</code> → 粘进去 → <code class="inline">Ctrl+O</code> 回车 → <code class="inline">Ctrl+X</code></td><td>没装 VS Code 命令行</td></tr>
+</table><div class="warn"><b>heredoc 有两个坑，都跟 <code class="inline">EOF</code> 有关：</b><br>① <b>结尾的 <code class="inline">EOF</code> 必须顶格</b>，前面<b>一个空格都不能有</b>——它是在认「这一行是不是结束标记」，不是缩进风格问题，缩进了就永远结束不了；<br>② <b><code class="inline">&lt;&lt;'EOF'</code> 的单引号不能去掉</b>。带引号 = 原样写入，不带 = shell 会先解析一遍，SQL 里的 <code class="inline">$</code>、反引号、<code class="inline">\</code> 会被吃掉。<br><br><b>敲错了怎么退出：</b>按 <code class="inline">Ctrl+C</code>，<b>但已经写进去的半截文件会留在原地</b>，重新跑一遍整个命令覆盖掉就行。</div><p><b>下面是文件内容</b>，不是敲进 <code class="inline">mysql&gt;</code> 的：</p><div class="codebox run off" data-run="文本文件 · schema.sql"><button class="copy">复制</button><pre>-- day29/schema.sql
+CREATE DATABASE IF NOT EXISTS bookloop
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_0900_ai_ci;
+USE bookloop;
+
+DROP TABLE IF EXISTS loan;
+DROP TABLE IF EXISTS book;
+DROP TABLE IF EXISTS reader;
+DROP TABLE IF EXISTS publisher;
+
+CREATE TABLE publisher (
+  pub_id  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name    VARCHAR(80) NOT NULL,
+  city    VARCHAR(40) NOT NULL DEFAULT '',
+  UNIQUE KEY uk_publisher_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='出版社';
+
+CREATE TABLE book (
+  book_id      INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  isbn         CHAR(13)     NOT NULL,
+  title        VARCHAR(200) NOT NULL,
+  author       VARCHAR(80)  NOT NULL,
+  pub_id       INT UNSIGNED NOT NULL,
+  category     VARCHAR(20)  NOT NULL DEFAULT '未分类',
+  price        DECIMAL(8,2) NOT NULL DEFAULT 0.00,
+  total_copies SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_book_isbn (isbn),
+  KEY idx_book_pub (pub_id),
+  KEY idx_book_category (category),
+  CONSTRAINT fk_book_pub FOREIGN KEY (pub_id) REFERENCES publisher(pub_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='图书';
+
+CREATE TABLE reader (
+  reader_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name      VARCHAR(40) NOT NULL,
+  phone     CHAR(11)    NOT NULL,
+  reg_date  DATE        NOT NULL,
+  status    TINYINT     NOT NULL DEFAULT 1 COMMENT '1 正常 0 停用',
+  UNIQUE KEY uk_reader_phone (phone)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='读者';
+
+CREATE TABLE loan (
+  loan_id     BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  book_id     INT UNSIGNED NOT NULL,
+  reader_id   INT UNSIGNED NOT NULL,
+  borrow_date DATE NOT NULL,
+  due_date    DATE NOT NULL,
+  return_date DATE NULL DEFAULT NULL,
+  KEY idx_loan_book (book_id),
+  KEY idx_loan_reader (reader_id),
+  KEY idx_loan_due (due_date),
+  CONSTRAINT fk_loan_book   FOREIGN KEY (book_id)   REFERENCES book(book_id),
+  CONSTRAINT fk_loan_reader FOREIGN KEY (reader_id) REFERENCES reader(reader_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='借阅记录';</pre></div><h3>存完先看一眼，再执行</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 确认文件写进去了
+wc -l schema.sql
+head -3 schema.sql
+
+# 执行。root 没密码就不用 -p
+mysql -uroot &lt; schema.sql
+
+# 确认四张表都建出来了
+mysql -uroot bookloop -e "SHOW TABLES;"</pre></div><pre class="out">      56 schema.sql
+-- day29/schema.sql
+CREATE DATABASE IF NOT EXISTS bookloop
+  DEFAULT CHARACTER SET utf8mb4
++--------------------+
+| Tables_in_bookloop |
++--------------------+
+| book               |
+| loan               |
+| publisher          |
+| reader             |
++--------------------+</pre><div class="note"><b>执行没有任何输出才是对的。</b><code class="inline">mysql &lt; file.sql</code> 在非交互模式下，成功的语句不打印任何东西——<b>没消息就是好消息</b>。如果它吐出一行 <code class="inline">ERROR 1064</code> 或 <code class="inline">ERROR 1005</code>，就说明脚本有问题。<br><br><b>想看它到底做了些什么，加两个开关：</b><code class="inline">mysql -uroot -v &lt; schema.sql</code> 会逐条回显每条语句；再加 <code class="inline">--show-warnings</code> 连 warning 一起显示。<br><br><b>那时会看到 <code class="inline">Note (Code 1051): Unknown table</code></b>——来自 <code class="inline">DROP TABLE IF EXISTS</code>，<b>是预期内的</b>，因为库里还没有这些表。这条 note 恰好证明脚本<b>可以重复执行</b>（第 8 节第 1 题就让你连跑两遍验证）。</div><h3>四个建表时容易漏的细节</h3><table>
+<tr><th>细节</th><th>为什么</th><th>漏了会怎样</th></tr>
+<tr><td><code class="inline">DROP</code> 顺序：先子表后父表</td><td>有外键时父表不能被删</td><td>重跑脚本报 <code class="inline">Cannot drop table referenced by a foreign key</code></td></tr>
+<tr><td><code class="inline">ENGINE=InnoDB</code> 显式写</td><td>MyISAM 不支持事务和外键</td><td>在一台默认 MyISAM 的老机器上建出来，事务全部失效</td></tr>
+<tr><td>每张表单独写 <code class="inline">CHARSET</code></td><td>库的默认值可能被人改过</td><td>某张表混进 latin1，中文变成问号，且只有那张表有问题，极难查</td></tr>
+<tr><td>外键<b>自动</b>建索引</td><td>InnoDB 要求外键列有索引，没有会自动加</td><td>你以为没建索引其实建了；但反过来<b>手动建的索引名会和自动生成的重名冲突</b></td></tr>
+</table><div class="note"><b>为什么 <code class="inline">loan</code> 用 <code class="inline">BIGINT</code> 而其他表用 <code class="inline">INT</code>？</b>借阅记录是流水，只会越来越多（一个读者一年借 50 本，十万人就是五百万行）；而图书、读者、出版社是「主体」，数量有天花板。<b>主键类型要按「这张表将来有多少行」选，不是统一选大的。</b></div><div class="warn"><b>外键不是免费的。</b>每次插入、更新外键列，InnoDB 都要去父表加共享锁验证存在性；并发写入高的时候这会成为热点。所以大厂常常<b>禁用外键，改在应用层保证</b>。<b>你现在的量级完全该用外键</b>——它能在你写错数据时第一时间拦住你，这个价值远大于性能损失。<b>知道有这个取舍就行，别在第一天就提前优化。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>约束：数据库的最后一层防线</h2>
+<p>应用层可以写 <code class="inline">if not name: return</code>，但那要靠每个调用方都记得。约束是<b>数据库自己拒绝</b>，任何程序、任何 SQL 客户端、任何手工 <code class="inline">INSERT</code> 都绕不过去。</p><table>
+<tr><th>约束</th><th>管什么</th><th>本例用在哪</th></tr>
+<tr><td><code class="inline">PRIMARY KEY</code></td><td>唯一 + 非空，一张表只能一个</td><td>四张表的 <code class="inline">*_id</code></td></tr>
+<tr><td><code class="inline">UNIQUE</code></td><td>唯一，允许多个，允许 NULL（多个 NULL 不算重复）</td><td>ISBN、手机号、出版社名</td></tr>
+<tr><td><code class="inline">NOT NULL</code></td><td>不许为空</td><td>几乎所有业务字段</td></tr>
+<tr><td><code class="inline">DEFAULT</code></td><td>不写这个字段时的值</td><td><code class="inline">status=1</code>、<code class="inline">price=0.00</code></td></tr>
+<tr><td><code class="inline">FOREIGN KEY</code></td><td>值必须在父表里存在</td><td><code class="inline">book.pub_id</code> 等三处</td></tr>
+<tr><td><code class="inline">CHECK</code></td><td>自定义条件（<b>8.0.16+ 才真正生效</b>）</td><td>价格非负、库存不超总数</td></tr>
+</table><h3>CHECK 约束的那个坑：写了可能等于没写</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 8.0.16 之前：这句能执行成功，但约束不生效
+ALTER TABLE book
+  ADD CONSTRAINT ck_book_price CHECK (price &gt;= 0);
+
+-- 验证到底生不生效
+INSERT INTO book (isbn, title, author, pub_id, price)
+VALUES ('9999999999999', '测试负价', '测试', 1, -1.00);</pre></div><pre class="out">ERROR 3819 (HY000): Check constraint 'ck_book_price' is violated.</pre><p><b>前提：这个连接里已经 <code class="inline">USE bookloop;</code>。</b>忘了就报 <code class="inline">ERROR 1046 (3D000): No database selected</code>——1046 和 1146 怎么分，见第 2 节末尾那张「三个错误号」的表。</p><div class="danger"><b>上面这个报错只在 8.0.16 及以上出现。</b>如果你的版本更老，这条 <code class="inline">INSERT</code> 会<b>成功插入一条 -1.00 的记录，什么提示都没有</b>——这就是「看起来做了防护，实际什么都没防」的典型。<b>确认版本，然后记住：所有「不报错的配置」都要单独造一次错数据来验。</b></div><h3>验证约束真的在工作：三个故意失败的插入</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- ① 外键：pub_id 不存在
+INSERT INTO book (isbn, title, author, pub_id)
+VALUES ('9780000000001', '孤儿书', '某人', 9999);
+
+-- ② UNIQUE：ISBN 重复
+INSERT INTO book (isbn, title, author, pub_id)
+VALUES ('9787020002207', '红楼梦（重复）', '曹雪芹', 1);
+
+-- ③ NOT NULL：title 为空
+INSERT INTO book (isbn, title, author, pub_id)
+VALUES ('9780000000002', NULL, '某人', 1);</pre></div><pre class="out">ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint fails (`bookloop`.`book`, CONSTRAINT `fk_book_pub` FOREIGN KEY (`pub_id`) REFERENCES `publisher` (`pub_id`))
+
+ERROR 1062 (23000): Duplicate entry '9787020002207' for key 'book.uk_book_isbn'
+
+ERROR 1048 (23000): Column 'title' cannot be null</pre><div class="note"><b>把这三个报错原文抄进笔记。</b>它们是你以后排查数据问题的第一手线索：<code class="inline">1452</code> = 外键找不到父记录，<code class="inline">1062</code> = 唯一键冲突，<code class="inline">1048</code> = 非空被违反。<b>错误码比错误描述可靠——描述会随语言环境变，码不会。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>改表与看表：ALTER、DESC、SHOW CREATE TABLE</h2>
+<h3>三种看表结构的方式，用途不同</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>DESC book;                 -- 字段名、类型、是否可空、键、默认值
+SHOW INDEX FROM book;      -- 有哪些索引、哪一列、是否唯一
+SHOW CREATE TABLE book\G   -- 完整 DDL，含引擎、字符集、注释、外键</pre></div><pre class="out">mysql&gt; SHOW CREATE TABLE book\G
+*************************** 1. row ***************************
+       Table: book
+Create Table: CREATE TABLE `book` (
+  `book_id` int unsigned NOT NULL AUTO_INCREMENT,
+  `isbn` char(13) NOT NULL,
+  `title` varchar(200) NOT NULL,
+  ...
+  PRIMARY KEY (`book_id`),
+  UNIQUE KEY `uk_book_isbn` (`isbn`),
+  KEY `idx_book_pub` (`pub_id`),
+  CONSTRAINT `fk_book_pub` FOREIGN KEY (`pub_id`) REFERENCES `publisher` (`pub_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='图书'</pre><div class="ok"><b>备份表结构只认 <code class="inline">SHOW CREATE TABLE</code>。</b>它给出的是可以直接执行的完整语句，<code class="inline">DESC</code> 缺引擎、字符集、注释、外键。<b><code class="inline">\G</code> 结尾</b>是把结果竖着显示——宽表横排会折行折到看不清。这是 mysql 客户端独有的，别忘了。</div><h3>ALTER：加字段、改类型、改名、加索引</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 加字段（放最后）
+ALTER TABLE book
+  ADD COLUMN available SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER total_copies;
+
+-- 改类型：MODIFY 只能改属性，不能改名
+ALTER TABLE book MODIFY COLUMN title VARCHAR(255) NOT NULL;
+
+-- 改名 + 改类型：CHANGE 要写两遍列名，新的在前
+ALTER TABLE book CHANGE COLUMN available available_copies SMALLINT UNSIGNED NOT NULL DEFAULT 0;
+
+-- 加索引、删字段
+ALTER TABLE book ADD INDEX idx_book_title (title);
+ALTER TABLE book DROP COLUMN available_copies;</pre></div><div class="warn"><b><code class="inline">MODIFY</code> vs <code class="inline">CHANGE</code> 的区别只有一句话：要不要改名。</b><code class="inline">MODIFY 列名 新定义</code>（名字写一次）；<code class="inline">CHANGE 旧名 新名 新定义</code>（名字写两次）。<b>很多人用 CHANGE 时把名字写了一遍，结果列被改名成一个奇怪的名字</b>——这个错误不会报错，只会让你后面找不到列。</div><div class="danger"><b>大表 <code class="inline">ALTER</code> 慢不慢，取决于它走哪种算法，跟语句长短无关。</b><br>三条路：<code class="inline">INSTANT</code>（只改元数据，毫秒级）→ <code class="inline">INPLACE</code>（重建表但不阻塞读写）→ <code class="inline">COPY</code>（重建且阻塞，最慢）。<br><br><b>⚠ 旧教材的一个过时结论：</b>「加 <code class="inline">ADD COLUMN</code> 时写 <code class="inline">AFTER</code> 会重建整张表」——<b>那是 8.0.28 及更早的行为。8.0.29 起，加字段无论放末尾还是指定位置都能走 <code class="inline">INSTANT</code></b>，你这个 26.10 属于后者，加字段就是毫秒级。<br><b>到今天依然会重建的是「改已有字段」</b>：<code class="inline">MODIFY</code> 改类型、缩短长度、换字符集，这些躲不掉。<b>能加新字段就别改旧字段</b>，这条结论没过时。<br><br><b>别猜，让它报错：</b>执行时强制指定算法——<code class="inline">ALTER TABLE book ADD COLUMN x INT, ALGORITHM=INSTANT;</code>——<b>支持就毫秒完成，不支持直接报错，而不会偷偷降级去锁表几分钟</b>。这是线上改表的标准做法：宁可失败，也别默默把库锁住。<br><br><b>还有个反直觉的上限：</b>每次 INSTANT 加/删列都会给表增加一个 row version，<b>一张表最多 64 个</b>。反复 ALTER 攒满之后再加字段会直接报 <code class="inline">ERROR 4092 ... Please use COPY/INPLACE</code>，得先重建一次表。学习时随便折腾，生产上要数着用。</div><h3>好几条改动能不能合成一条 ALTER？</h3><p><b>能。</b>MySQL 允许一条 <code class="inline">ALTER TABLE</code> 里写多个 <code class="inline">ADD</code> / <code class="inline">ALTER</code> / <code class="inline">DROP</code> / <code class="inline">CHANGE</code>，逗号分隔（标准 SQL 每种只许一个，这是 MySQL 的扩展）：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE book
+  ADD COLUMN available SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER total_copies,
+  ADD CONSTRAINT ck_book_available CHECK (available &lt;= total_copies),
+  ADD INDEX idx_book_available (available);</pre></div><div class="warn"><b>但「合成一条」不等于「更快」。整条语句只按一种算法执行，取能满足所有子句里最慢的那个。</b><br><code class="inline">ADD COLUMN</code> 本来能走 <code class="inline">INSTANT</code>（毫秒），而 <b>加 <code class="inline">CHECK</code> 约束必须读一遍全表</b>确认已有数据不违规，这一步拿不到 INSTANT。<b>两者写在一起，整条就只能降级，那条 INSTANT 白白丢掉。</b><br><br><b>第二个理由：出错时定位不清。</b>合并写报一个 <code class="inline">3819</code>，你分不清是字段定义错了还是约束条件写错了；分开写，报错直接指着出错的那一条。<br><br><b>结论：表小（现在这种空表）随便合，图省事；表里有几百万行就分开，让能走 INSTANT 的先毫秒完成。</b><br><br><b>官方对这点有明文，只是写得很不起眼：</b>用 INSTANT 删列时，<b>「不能与同一语句中其他不支持 INSTANT 的动作合并」</b>（<code class="inline">DROP COLUMN</code> 小节下的限制条件）。同一句话反过来读就是：合并会拖累整条语句。</div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>练习八道</h2>
+<div class="warn"><b>做题的方式：先自己在 <code class="inline">mysql</code> 里敲一遍，跑不出结果再看答案。</b>直接看答案等于没做——<b>SQL 的错误几乎都不报错</b>，条件写错只会安静地少几行。</div><ul class="task">
+<li><b>第 1 题</b> · 把第 5 节的 DDL 存成 <code class="inline">day29/schema.sql</code>，用 <code class="inline">mysql -uroot &lt; schema.sql</code> 跑两遍。<b>两遍都必须成功</b>——第二遍靠的是开头的 <code class="inline">DROP TABLE IF EXISTS</code>。</li>
+<li><b>第 2 题</b> · 下面这张表分别违反第几范式？逐条写出理由。<br><code class="inline">order(order_no, customer_name, customer_phones, product_list, product_price, category_name, category_discount)</code><br><span style="color:#64748b">提示：<code class="inline">phones</code> 想 1NF，<code class="inline">product_list</code> 也是；<code class="inline">category_name</code> 依赖谁？<code class="inline">category_discount</code> 又依赖谁？</span></li>
+<li><b>第 3 题</b> · 给 <code class="inline">book</code> 加一个字段 <code class="inline">available</code>（可借册数），要求「不能小于 0，也不能大于 <code class="inline">total_copies</code>」。写出 <code class="inline">ALTER</code> 语句，然后用三条 <code class="inline">UPDATE</code> 分别试 <code class="inline">-1</code>、<code class="inline">total_copies+1</code> 和正常值，确认前两条被拦下。<br><span style="color:#64748b">提示：三条都要命中行才有效果——<b>空表上 <code class="inline">UPDATE</code> 改 0 行，一条错都不会报</b>，先插几行。<code class="inline">book</code> 有外键，插书之前得先有一条 <code class="inline">publisher</code>。另外字段若写成 <code class="inline">SMALLINT UNSIGNED</code>，<code class="inline">-1</code> 会被<b>类型</b>先挡住报 <code class="inline">1264</code>；想让它被 <code class="inline">CHECK</code> 挡住，就用有符号的 <code class="inline">SMALLINT</code>。</span></li>
+<li><b>第 4 题</b> · 把 <code class="inline">reader.phone</code> 从 <code class="inline">CHAR(11)</code> 改成 <code class="inline">VARCHAR(20)</code>，理由是「以后可能存带 +86 的号码」。改完用 <code class="inline">DESC reader</code> 确认，并说出：<b>为什么这个改动在表里有数据时可能变慢？</b></li>
+<li><b>第 5 题</b> · 一条 SQL 查出 <code class="inline">bookloop</code> 库里所有表的<b>表名、引擎、字符集、注释、行数估算</b>。提示：<code class="inline">information_schema.TABLES</code>。</li>
+<li><b>第 6 题</b> · 查 <code class="inline">bookloop</code> 库里所有字段：表名、字段名、类型、是否可空、默认值。按「表名 + 字段顺序」排好。提示：<code class="inline">information_schema.COLUMNS</code>，<code class="inline">ORDER BY TABLE_NAME, ORDINAL_POSITION</code>。</li>
+<li><b>第 7 题</b> · 故意制造三种失败：外键、唯一键、非空。把三条报错原文（含错误码）抄进笔记。<b>然后回答：如果只看到 <code class="inline">ERROR 1452</code>，第一反应应该查什么？</b></li>
+<li><b>第 8 题</b> · 用 <code class="inline">SHOW CREATE TABLE</code> 把四张表的 DDL 全部导出，拼成一个 <code class="inline">day29/schema_export.sql</code>。<b>验证方法：删库重建</b>——<code class="inline">DROP DATABASE bookloop;</code> 之后用导出的文件恢复，再 <code class="inline">SHOW TABLES</code> 应该看到四张表。这是你第一次做「备份与恢复」，D035 的小项目会正式用到。</li>
+</ul><details><summary>第 2 题参考答案（先自己做，再点开）</summary><b>1NF 违反两处：</b><code class="inline">customer_phones</code> 一格多号码；<code class="inline">product_list</code> 一格多商品。<br><b>2NF：</b>若主键是 <code class="inline">(order_no, product_id)</code>，<code class="inline">customer_name</code> 只依赖 <code class="inline">order_no</code>，<code class="inline">product_price</code> 只依赖 <code class="inline">product_id</code>，都是部分依赖。<br><b>3NF：</b><code class="inline">category_name</code> 依赖 <code class="inline">product_id</code>（传递）；<code class="inline">category_discount</code> 依赖 <code class="inline">category_name</code>，而 <code class="inline">category_name</code> 不是主键——<b>这是典型的传递依赖，也是这张表最隐蔽的病</b>。<br><b>治法：</b>拆成 <code class="inline">orders</code> / <code class="inline">order_items</code> / <code class="inline">products</code> / <code class="inline">categories</code> / <code class="inline">customer_phones</code> 五张表。</details><details><summary>第 5、6 题参考答案</summary><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 第 5 题
+SELECT TABLE_NAME, ENGINE, TABLE_COLLATION, TABLE_COMMENT, TABLE_ROWS
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = 'bookloop'
+ORDER BY TABLE_NAME;
+
+-- 第 6 题
+SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = 'bookloop'
+ORDER BY TABLE_NAME, ORDINAL_POSITION;</pre></div><div class="warn"><b><code class="inline">TABLE_ROWS</code> 是估算值，不是精确行数。</b>InnoDB 不保存准确行数（为了并发性能），这个数字来自采样统计，<b>小表可能差好几十，大表误差一般在 10% 以内</b>。要精确用 <code class="inline">SELECT COUNT(*) FROM 表名</code>——这句会真的扫一遍，所以只在大致判断时才用 <code class="inline">TABLE_ROWS</code>。</div></details>
+</section>
+
+<section>
+  <h2><span class="n">9</span>笔记与必做三件事</h2>
+<p>新建 <code class="inline">day29/day29-note.md</code>，只写这四行：</p><div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre>## D029 建表
+- 库：bookloop，utf8mb4 / utf8mb4_0900_ai_ci
+- 四张表：publisher / book / reader / loan，InnoDB
+- 三个范式一句话：1NF 一格一值；2NF 别只依赖部分主键；3NF 别依赖非主键字段
+- 踩到的坑：&lt;写你今天真实撞到的，没有就写「无」&gt;</pre></div><div class="ok"><b>今天的验收标准只有三条：</b><br>① <code class="inline">mysql -uroot &lt; schema.sql</code> 能连跑两次都成功；<br>② <code class="inline">SHOW TABLES</code> 出来四张表，<code class="inline">SHOW CREATE TABLE book\G</code> 里有 <code class="inline">utf8mb4</code> 和三个索引；<br>③ 三种失败（1452 / 1062 / 1048）都亲眼见过报错原文。<br><b>这三条都过，D029 就算完成；有一条没过，别往下走</b>——D030 开始往表里塞数据，表结构错了后面全部重来。</div>
+</section>
+
+<footer>
+  <p>📌 D029 的产出是 <b><code>02_practice_and_note/day29/schema.sql</code></b> + 一份四行笔记，<code>gl</code> 推上去。</p>
+  <p>明天 D030：<b>往表里塞数据，然后开始问问题</b>——INSERT / UPDATE / DELETE，以及 WHERE、ORDER BY、LIMIT 这些「让 SQL 变得有用」的东西。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

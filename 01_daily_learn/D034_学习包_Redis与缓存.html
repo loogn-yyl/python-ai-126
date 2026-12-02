@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D034 学习包 · Redis 与缓存实战</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 034 · 第 5 周 · 缓存</div>
+  <h1>Redis：把「查过的别再查一遍」做到极致</h1>
+  <p>昨天解决数据存在哪，今天解决数据怎么快。<b>Redis 挡在 MySQL 前面，但它会丢数据、会吃满内存、还会因为三个词——穿透、击穿、雪崩——让数据库瞬间被打穿。</b></p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>⚡ Redis</span>    <span>🧠 缓存三大问题</span>    <span>📄 day34/*.py</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：四小时，前半小时把 Redis 跑起来</h2>
+<div class="timeline">
+<div class="tl"><b>30 分钟</b><span>第 1 节：安装、启动、redis-cli 第一条命令</span></div>
+<div class="tl"><b>50 分钟</b><span>第 2 节：五种数据结构，各配一个真实场景</span></div>
+<div class="tl"><b>40 分钟</b><span>第 3、4 节：TTL 与内存淘汰</span></div>
+<div class="tl"><b>70 分钟</b><span>第 5 节：穿透、击穿、雪崩，三个词三种病</span></div>
+<div class="tl"><b>50 分钟</b><span>第 6、7 节：给图书查询加缓存 + 热门榜</span></div>
+</div>
+<div class="note"><b>昨天解决的是「数据存在哪」，今天解决的是「数据怎么快」。</b>Redis 把数据放在<b>内存</b>里，所以读一次是微秒级；MySQL 读一次是毫秒级——<b>差三个数量级。</b>但它容量小、可能丢，所以它<b>不能替代数据库，只能挡在数据库前面</b>。</div>
+<div class="purple"><b>今天最值钱的不是那五条命令，是第 5 节那三个词。</b>「缓存穿透、击穿、雪崩」是面试必问、也是线上真会出的事故。<b>而它们的解法都不难，难在你要能在写代码之前就想到「这里会出问题」。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>装好，连上，发一条命令</h2>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>brew install redis
+brew services start redis
+redis-cli ping</pre></div>
+<pre class="out">PONG</pre>
+<div class="ok"><b>看到 <code class="inline">PONG</code> 就成了。</b>如果报 <code class="inline">Could not connect to Redis at 127.0.0.1:6379: Connection refused</code>，按 D027 那套排错顺序走：<code class="inline">brew services list</code> 看服务在不在跑 → <code class="inline">lsof -nP -iTCP:6379</code> 看端口有没有人听 → <code class="inline">tail -f $(brew --prefix)/var/log/redis.log</code> 看启动日志。<b>判断依据永远是「端口有没有人在听」，不是「服务显示 started」。</b></div>
+<h3>redis-cli 的三个常用姿势</h3>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>redis-cli                      # 交互式，最常用
+redis-cli INFO server         # 看版本、运行时长、连接数
+redis-cli --scan --pattern 'book:*'   # 按模式找 key（比 KEYS 安全）</pre></div>
+<div class="danger"><b>线上绝对不要用 <code class="inline">KEYS *</code>。</b>它会<b>遍历整个库并阻塞所有其他命令</b>——百万级 key 的实例上，这一条能让服务停几秒。<b>要用 <code class="inline">SCAN</code></b>：<code class="inline">redis-cli --scan --pattern 'book:*'</code>，它是游标式分批遍历，不阻塞。<b>「KEYS 禁用于生产」是运维守则里排前几条的。</b></div>
+<h3>两个和 MySQL 完全不同的地方</h3>
+<table>
+<tr><th></th><th>MySQL</th><th>Redis</th></tr>
+<tr><td>数据在哪</td><td>磁盘（内存里有缓冲池）</td><td><b>全在内存</b>，磁盘只是备份</td></tr>
+<tr><td>重启后数据</td><td>一定在</td><td><b>可能丢</b>（取决于持久化配置）</td></tr>
+<tr><td>单次读耗时</td><td>毫秒级（0.1~10ms）</td><td><b>微秒级（0.05~0.5ms）</b></td></tr>
+<tr><td>容量</td><td>TB 级</td><td><b>GB 级</b>，受内存限制</td></tr>
+<tr><td>查询方式</td><td>SQL，任意条件</td><td><b>只能按 key 取</b>，没有 WHERE</td></tr>
+</table>
+<div class="note"><b>最后一行是最需要适应的：Redis 没有查询语言，只能「用 key 直接取」。</b>所以设计 Redis 缓存的第一步不是想「存什么」，而是<b>「key 长什么样」</b>。<br><br><b>key 的命名约定：</b><code class="inline">业务:对象:标识</code>，比如 <code class="inline">book:2</code>、<code class="inline">book:hot</code>、<code class="inline">user:5:session</code>。<b>冒号只是习惯，Redis 不解析它</b>——但这个习惯让 <code class="inline">SCAN</code> 能按前缀找，也让别人看得懂。</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>五种数据结构：不是「类型」，是「五种解题工具」</h2>
+<p><b>这一节的重点不是背命令，是建立「什么场景选哪个」的直觉。</b>选错了不是不能用，是要么多花内存，要么得多写几十行代码。</p>
+<h3>① String：最简单，也最常用</h3>
+<div class="codebox run off" data-run="redis-cli"><button class="copy">复制</button><pre>SET book:2 '{"title":"三体","price":"23.00"}'
+GET book:2
+
+SET visits 0
+INCR visits          -- 计数器：原子自增，并发安全
+INCRBY visits 5
+GET visits</pre></div>
+<pre class="out">OK
+{"title":"三体","price":"23.00"}
+OK
+(integer) 1
+(integer) 6
+"6"</pre>
+<div class="ok"><b>String 能存任意二进制，所以「缓存一个 JSON」是最常见的用法。</b>注意 <code class="inline">INCR</code> 是<b>原子</b>的——一千个并发请求同时 <code class="inline">INCR</code>，结果一定准确。<b>这就是为什么「阅读数」「点赞数」都放 Redis：用 MySQL 的 <code class="inline">UPDATE ... SET n = n + 1</code> 也能保证原子，但每次都要写磁盘、还要加行锁。</b></div>
+<h3>② Hash：对象的「字段级」读写</h3>
+<div class="codebox run off" data-run="redis-cli"><button class="copy">复制</button><pre>HSET user:5 name 张三 phone 13800001111 level 3
+HGET user:5 name
+HGETALL user:5
+HINCRBY user:5 level 1</pre></div>
+<pre class="out">(integer) 3
+"张三"
+1) "name"
+2) "张三"
+3) "phone"
+4) "13800001111"
+5) "level"
+6) "3"
+(integer) 4</pre>
+<div class="note"><b>Hash 和 String 存 JSON 的区别在哪？</b><br><b>String + JSON：</b>要改一个字段，得 <code class="inline">GET</code> 出来、反序列化、改、再序列化、<code class="inline">SET</code> 回去——<b>三次网络往返，而且并发下会互相覆盖。</b><br><b>Hash：</b><code class="inline">HSET user:5 level 4</code>，一条命令，只改那个字段。<br><b>所以：整体替换用 String，经常只改某几个字段用 Hash。</b><b>但注意 Hash 不能给单个字段设过期时间</b>（只有整个 key 能设）。</div>
+<h3>③ List：有序、可两端进出</h3>
+<div class="codebox run off" data-run="redis-cli"><button class="copy">复制</button><pre>LPUSH news:latest '文章A'
+LPUSH news:latest '文章B'
+LRANGE news:latest 0 -1
+LLEN news:latest
+LTRIM news:latest 0 99      -- 只保留最新 100 条</pre></div>
+<pre class="out">(integer) 1
+(integer) 2
+1) "文章B"
+2) "文章A"
+(integer) 2
+OK</pre>
+<div class="note"><b><code class="inline">LPUSH</code> 是从左边推入，所以后进的排前面</b>——这正好是「最新消息列表」要的顺序。<code class="inline">LTRIM</code> 是 List 的关键用法：<b>只保留前 N 条，老的自动丢</b>，非常适合「最近 100 条动态」这种需求。<br><br><b>List 还能当队列</b>：<code class="inline">LPUSH</code> 进、<code class="inline">RPOP</code> 出，就是先进先出（FIFO）。<b>但简单的消息队列现在更推荐用 Redis 5.0 的 Stream，或者直接上专业的 MQ</b>——List 当队列没有「消费确认」，进程挂了消息就丢了。</div>
+<h3>④ Set：去重 + 集合运算</h3>
+<div class="codebox run off" data-run="redis-cli"><button class="copy">复制</button><pre>SADD book:2:tags 科幻 中国 长篇 科幻
+SMEMBERS book:2:tags
+SCARD book:2:tags
+
+SADD book:3:tags 科幻 中国 长篇
+SINTER book:2:tags book:3:tags      -- 交集：共同标签
+SDIFF  book:2:tags book:3:tags      -- 差集：2 有 3 没有</pre></div>
+<pre class="out">(integer) 3
+1) "科幻"
+2) "中国"
+3) "长篇"
+(integer) 3
+(integer) 3
+1) "科幻"
+2) "中国"
+3) "长篇"
+(empty array)</pre>
+<div class="ok"><b><code class="inline">SADD</code> 加了两次「科幻」，但只存了一份</b>——这就是 Set 的价值：<b>去重是它天生的能力，不需要你写任何判断。</b><br><br><b>集合运算很适合「推荐」场景：</b>「同时喜欢 A 和 B 的人也喜欢 C」= <code class="inline">SINTER</code>；「看过 A 但没看过 B」= <code class="inline">SDIFF</code>。<b>这些用 MySQL 要写 JOIN 加子查询，Redis 一条命令。</b></div>
+<h3>⑤ ZSet：带分数的有序集合，排行榜专用</h3>
+<div class="codebox run off" data-run="redis-cli"><button class="copy">复制</button><pre>ZADD book:hot 3 2 2 3 1 10          -- 分数 成员
+ZINCRBY book:hot 1 2                 -- 《三体》热度 +1
+ZREVRANGE book:hot 0 2 WITHSCORES    -- 取分数最高的前 3
+ZSCORE book:hot 2                    -- 查某个成员的分数
+ZRANK book:hot 2                     -- 查排名（从 0 开始，升序）</pre></div>
+<pre class="out">(integer) 3
+"4"
+1) "2"
+2) "4"
+3) "10"
+4) "1"
+"4"</pre>
+<div class="ok"><b>ZSet 是 Redis 里最被低估的结构。</b>它同时做到三件事：<b>① 按分数自动排序 ② O(log N) 插入 ③ 能取「第 N 名到第 M 名」。</b><br><br><b>排行榜用 MySQL 写是什么样？</b><code class="inline">ORDER BY score DESC LIMIT 10</code>——数据量一大就要 filesort，每查一次排一次。<b>而 ZSet 的排序是维护在结构里的，取前 10 名是 O(log N + 10)。</b><b>这就是「选对数据结构」和「用 SQL 硬算」的差别。</b></div>
+<table>
+<tr><th>结构</th><th>一句话</th><th>典型场景</th></tr>
+<tr><td><b>String</b></td><td>一个 key 一个值</td><td>缓存 JSON、计数器、分布式锁</td></tr>
+<tr><td><b>Hash</b></td><td>一个 key 里多个字段</td><td>对象的部分字段更新</td></tr>
+<tr><td><b>List</b></td><td>有序、两端进出</td><td>最新列表、简单队列</td></tr>
+<tr><td><b>Set</b></td><td>无序、自动去重</td><td>标签、共同好友、去重统计</td></tr>
+<tr><td><b>ZSet</b></td><td>带分数、自动排序</td><td><b>排行榜、延时队列</b></td></tr>
+</table>
+</section>
+
+<section>
+  <h2><span class="n">3</span>TTL：过期是 Redis 最核心的能力</h2>
+<div class="codebox run off" data-run="redis-cli"><button class="copy">复制</button><pre>SET session:abc 'user=5' EX 1800     -- 30 分钟后过期（一条命令搞定）
+TTL session:abc                       -- 还剩多少秒
+EXPIRE session:abc 60                 -- 改成一分钟
+PERSIST session:abc                   -- 取消过期，变成永久
+TTL session:abc</pre></div>
+<pre class="out">OK
+(integer) 1798
+(integer) 1
+(integer) 1
+(integer) -1</pre>
+<div class="note"><b><code class="inline">TTL</code> 的三个返回值要记住：</b><b>正数</b> = 还剩多少秒；<b><code class="inline">-1</code></b> = 没有设置过期（永久）；<b><code class="inline">-2</code></b> = <b>这个 key 根本不存在</b>。<br><br><b><code class="inline">-1</code> 和 <code class="inline">-2</code> 混淆是排查缓存问题的常见障碍</b>——你以为「缓存没设过期」，其实是「缓存压根没写进去」。</div>
+<h3>过期不是「到点就删」</h3>
+<div class="warn"><b>Redis 的过期删除是两种策略配合，没有一个是「定时器精确删除」。</b><br><b>① 惰性删除：</b>key 过期了不马上删，<b>等你下次访问它时才删</b>。好处是不浪费 CPU，坏处是<b>没人访问的 key 会一直占着内存</b>。<br><b>② 定期删除：</b>每秒 10 次，<b>随机抽</b>一部分设了过期的 key 检查，过期的删掉。是<b>抽样</b>不是全扫。<br><br><b>所以你可能会遇到「明明过期了，<code class="inline">DBSIZE</code> 还没降」——这是正常的。</b>真要看内存，用 <code class="inline">INFO memory</code> 的 <code class="inline">used_memory</code>。</div>
+<h3>过期时间一定要加随机抖动</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>-- 错误做法：同一批缓存统一 300 秒
+SET book:1 '...' EX 300
+SET book:2 '...' EX 300
+SET book:3 '...' EX 300
+
+-- 正确做法：300 秒 ± 60 秒的随机值
+-- Python 里这样写：
+import random
+ttl = 300 + random.randint(-60, 60)</pre></div>
+<div class="danger"><b>为什么必须加随机？</b>因为如果几千个 key 同时写入、同时过期，<b>它们会在同一秒集体失效，所有请求瞬间全部打到 MySQL 上</b>——这就是第 5 节要讲的<b>缓存雪崩</b>。<br><b>加个随机抖动，过期时间就散开了，压力被摊平到几十秒里。</b><b>这是一行代码的成本，换掉一次事故。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>内存满了怎么办：六种淘汰策略</h2>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>redis-cli CONFIG GET maxmemory
+redis-cli CONFIG GET maxmemory-policy</pre></div>
+<pre class="out">1) "maxmemory"
+2) "0"
+1) "maxmemory-policy"
+2) "noeviction"</pre>
+<div class="danger"><b>默认配置是 <code class="inline">maxmemory 0</code>（不限制）+ <code class="inline">noeviction</code>（不淘汰）。</b>这意味着<b>Redis 会一直吃内存，直到把机器吃满，然后被系统 OOM Killer 杀掉。</b><b>或者写到一半突然报 <code class="inline">OOM command not allowed when used memory > 'maxmemory'</code>。</b><br><br><b>当缓存用，必须显式设置这两项</b>——这是上线前的检查项之一。</div>
+<table>
+<tr><th>策略</th><th>淘汰谁</th><th>适合</th></tr>
+<tr><td><code class="inline">noeviction</code></td><td><b>不淘汰，写入直接报错</b></td><td>当数据库用（不能丢数据）</td></tr>
+<tr><td><b><code class="inline">allkeys-lru</code></b></td><td>所有 key 里<b>最久没被访问的</b></td><td><b>纯缓存，最常用</b></td></tr>
+<tr><td><code class="inline">allkeys-lfu</code></td><td>所有 key 里<b>访问次数最少的</b></td><td>有明显热点数据的缓存</td></tr>
+<tr><td><code class="inline">volatile-lru</code></td><td>只在<b>设了过期时间</b>的 key 里淘汰</td><td>一部分永久、一部分缓存的混合场景</td></tr>
+<tr><td><code class="inline">volatile-ttl</code></td><td><b>最快过期的</b>先淘汰</td><td>很少用</td></tr>
+<tr><td><code class="inline">allkeys-random</code></td><td>随机淘汰</td><td>几乎不用</td></tr>
+</table>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 改配置文件（brew 装的在这里）
+$(brew --prefix)/etc/redis.conf
+
+maxmemory 512mb
+maxmemory-policy allkeys-lru</pre></div>
+<div class="note"><b>LRU 和 LFU 的区别，一句话：</b><b>LRU 看「多久没访问」</b>——昨天爆火、今天没人看的，会被淘汰；<b>LFU 看「总共访问多少次」</b>——昨天爆火的会留下来。<br><b>「偶尔有个别 key 突然爆火」的场景，LFU 更合适</b>，因为它不会让真正长期热的数据被挤掉。<br><br><b>另外 Redis 的 LRU 是「近似 LRU」</b>——它不维护完整的访问链表（太费内存），而是<b>随机采样几个 key 挑最久没用的</b>。<b>够用，但不是精确的。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>穿透、击穿、雪崩：三个词，三种病</h2>
+<p><b>先说结论：这三个词经常被混用，但它们的成因和解法完全不同。</b>分不清就会「用错药」——比如拿防穿透的方案去解决雪崩，一点用没有。</p>
+<table>
+<tr><th></th><th>穿透</th><th>击穿</th><th>雪崩</th></tr>
+<tr><td><b>问题 key</b></td><td><b>数据根本不存在</b></td><td><b>一个热点 key</b></td><td><b>一大批 key</b></td></tr>
+<tr><td><b>什么时候</b></td><td>一直</td><td><b>刚好过期的那一瞬间</b></td><td>同一时刻集体过期</td></tr>
+<tr><td><b>打到 DB 的量</b></td><td>每次请求都打</td><td>瞬间大量</td><td>瞬间海量</td></tr>
+<tr><td><b>典型场景</b></td><td>恶意刷不存在的 id</td><td>首页推荐位、秒杀单品</td><td>凌晨批量预热、同时设 24h</td></tr>
+<tr><td><b>解法</b></td><td>缓存空值 / 布隆过滤器</td><td>互斥锁重建 / 逻辑过期</td><td>过期加随机 / 多级缓存 / 熔断</td></tr>
+</table>
+<h3>① 穿透：查一个根本不存在的东西</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># 攻击方式：id 从 1 递增到 1000000，全都查不到
+for i in range(1, 1000001):
+    get_book(i)      # 缓存里没有 → 查库 → 库里也没有 → 什么都没缓存
+
+# 结果：100 万次请求全部打到 MySQL</pre></div>
+<div class="danger"><b>穿透的要害是「缓存永远不命中，而且永远不会有东西被写进缓存」。</b>正常请求至少第一次会回填缓存，第二次就命中了；<b>而查不存在的 id，每次都落空，缓存等于不存在。</b><br><br><b>解法一：缓存空值（最简单，先上这个）</b><br>查不到也写一个特殊的空标记，TTL 设短一点（比如 60 秒）：<code class="inline">SET book:999999 '__NULL__' EX 60</code>。<b>代价是「如果真的有人创建了这个 id，60 秒内查不到」</b>——大多数业务能接受，不能接受的就得用下面的方案。</div>
+<div class="note"><b>解法二：布隆过滤器（Bloom Filter）</b><br>一个很省内存的「集合判断」结构：<b>能确定「一定不存在」，但不能确定「一定存在」</b>（有假阳性，无假阴性）。<br><br>用法是<b>先过一遍布隆过滤器</b>：说不存在就直接返回，不用查库也不用查缓存。<b>几亿个 id 只要几十 MB 内存。</b><br><br><b>Redis 4.0 起有 <code class="inline">BF.ADD</code> / <code class="inline">BF.EXISTS</code>（RedisBloom 模块）</b>，但 brew 装的标准版<b>不带这个模块</b>，要单独装。<b>所以第一天先用「缓存空值」，它解决 90% 的问题，而且零依赖。</b></div>
+<h3>② 击穿：一个热点 key 过期的那一瞬间</h3>
+<div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre># 场景：《三体》详情页，QPS 5000，缓存 TTL 300 秒
+# 第 300 秒那一瞬间，缓存没了
+# 5000 个请求同时发现「缓存没有了」→ 5000 个请求同时去查 MySQL
+
+# 而 MySQL 上这条 SQL 一次要 50ms
+# 5000 个并发查询 → 连接池打满 → 数据库响应变慢 → 更多请求堆积</pre></div>
+<div class="danger"><b>击穿和穿透的区别：数据是存在的，只是缓存刚好没了，而访问量太大。</b>所以它只在「热点 key」上致命——冷门 key 过期了没人访问，也就无所谓。<br><br><b>解法一：互斥锁（只让一个请求去重建）</b></div>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import json, redis, time
+
+r = redis.Redis(decode_responses=True)
+
+def get_book_with_lock(book_id: int):
+    key = f"book:{book_id}"
+    cached = r.get(key)
+    if cached:
+        return json.loads(cached)
+
+    # 抢锁：SET NX 是「不存在才设置」，原子操作
+    lock_key = f"lock:{key}"
+    got_lock = r.set(lock_key, "1", nx=True, ex=10)
+
+    if got_lock:
+        try:
+            data = query_book_from_db(book_id)      # 只有拿到锁的这一个去查库
+            r.set(key, json.dumps(data), ex=300)
+            return data
+        finally:
+            r.delete(lock_key)                       # 无论成败都要放锁
+    else:
+        # 没抢到锁：等一小会儿，然后重试读缓存
+        time.sleep(0.05)
+        cached = r.get(key)
+        if cached:
+            return json.loads(cached)
+        return query_book_from_db(book_id)            # 兜底：超时了就直接查库</pre></div>
+<div class="ok"><b>这段代码的核心是 <code class="inline">SET NX EX</code>：</b><b>「key 不存在时才设置成功」是原子的</b>，所以一千个并发请求里<b>只有一个返回 True</b>。它同时也是 Redis 实现分布式锁的标准写法。<br><br><b>三个细节别漏：</b>① <code class="inline">ex=10</code> 是防死锁——万一进程崩了，锁 10 秒后自动释放；② <code class="inline">finally</code> 里放锁；③ <b><code class="inline">else</code> 分支必须兜底</b>，否则没抢到锁的请求会一直空转。</div>
+<div class="note"><b>解法二：逻辑过期（不设 TTL，把过期时间写在 value 里）</b><br>缓存永不过期，value 里带一个 <code class="inline">expire_at</code> 字段。读到之后先判断这个时间，过期了就「异步重建 + 先返回旧数据」。<br><b>好处是任何请求都不用等；坏处是会短暂返回旧数据。</b><b>「首页推荐」「商品详情」这类能用旧数据顶一会儿的场景，这是最优雅的方案。</b></div>
+<h3>③ 雪崩：一大批 key 同时失效，或者 Redis 整个挂了</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># 错误做法：项目启动时批量预热，全部设 24 小时
+for book_id in all_books:
+    r.set(f"book:{book_id}", json.dumps(...), ex=86400)
+# 24 小时后，这几十万个 key 在同一秒集体过期</pre></div>
+<div class="danger"><b>雪崩的两种成因，解法完全不同：</b><br><b>① 大量 key 同时过期</b> → 加随机抖动（第 3 节讲过），一行代码。<br><b>② Redis 整个挂了</b> → <b>加抖动没用</b>，得靠架构：多级缓存、熔断降级、集群。<br><b>很多文章把这两种混成一个词，你看的时候要分清。</b></div>
+<table>
+<tr><th>对策</th><th>治哪种</th><th>成本</th></tr>
+<tr><td>过期时间加随机抖动</td><td>集群过期</td><td><b>很低，一行代码，必须先做</b></td></tr>
+<tr><td>本地缓存（进程内）做二级</td><td>两种都治</td><td>中，要处理数据一致性</td></tr>
+<tr><td>熔断 / 限流（Redis 挂了直接拒绝）</td><td>Redis 宕机</td><td>中，要评估「拒绝多少」</td></tr>
+<tr><td>Redis 哨兵 / 集群</td><td>Redis 宕机</td><td><b>高</b>，运维成本大</td></tr>
+<tr><td>缓存预热（启动时批量加载）</td><td>冷启动</td><td>低，但要控节奏</td></tr>
+</table>
+<div class="ok"><b>三层防线的正确顺序：</b><br><b>第一步（必做）：</b>所有 <code class="inline">SET</code> 的 TTL 都加随机抖动，所有查询都带「查不到缓存空值」。<b>这两条基本能挡住 80% 的事故。</b><br><b>第二步（有热点再上）：</b>热点 key 加互斥锁或逻辑过期。<br><b>第三步（有钱有量再说）：</b>多级缓存、集群、熔断。<br><br><b>别一上来就搞第三步。</b>你现在这个项目第一步就够，而且第一天就能做对。</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>给图书查询加缓存：一个能直接用的实现</h2>
+<p>把 D033 的 <code class="inline">orm_crud.py</code> 包一层。<b>注意三个必须处理的细节，每一个都会让你踩一次。</b></p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day34/cache.py
+import json
+import random
+from decimal import Decimal
+
+import redis
+
+r = redis.Redis(host="127.0.0.1", port=6379, db=0, decode_responses=True)
+
+
+def _dumps(obj) -&gt; str:
+    """Decimal 不能直接 JSON 序列化，统一转成字符串保留精度。"""
+    return json.dumps(obj, ensure_ascii=False, default=str)
+
+
+def get_book(book_id: int):
+    key = f"book:{book_id}"
+
+    # ① 先查缓存
+    cached = r.get(key)
+    if cached is not None:
+        if cached == "__NULL__":
+            return None                      # ② 缓存空值，直接返回
+        return json.loads(cached)
+
+    # ③ 缓存没有，查库
+    book = query_book_from_db(book_id)       # 复用 D033 的 ORM 查询
+
+    if book is None:
+        r.set(key, "__NULL__", ex=60)        # 空值缓存 60 秒，防穿透
+        return None
+
+    # ④ 回填缓存，TTL 加随机抖动防雪崩
+    ttl = 300 + random.randint(-60, 60)
+    r.set(key, _dumps(book), ex=ttl)
+    return book</pre></div>
+<div class="danger"><b>三个坑，每个都真的会踩：</b><br><b>① <code class="inline">Decimal</code> 不能 JSON 序列化。</b><code class="inline">json.dumps({"price": Decimal("23.00")})</code> 抛 <code class="inline">TypeError: Object of type Decimal is not JSON serializable</code>。<b>解法是 <code class="inline">default=str</code></b>——但要注意这样一来取出来是字符串 <code class="inline">"23.00"</code>，<b>后面做算术得先转回 Decimal</b>。<b>另一种解法是直接转 float，但那会丢精度（D029 讲过），存钱不要这么做。</b><br><b>② <code class="inline">cached is not None</code> 不能写成 </b><code class="inline">if cached:</code>——因为空字符串、<code class="inline">"0"</code> 都是 falsy，<b>会误判成「没有缓存」，然后每次都去查库。这个 bug 极其隐蔽。</b><br><b>③ <code class="inline">decode_responses=True</code> 必须加。</b>不加的话 <code class="inline">r.get()</code> 返回 <code class="inline">bytes</code>，<code class="inline">json.loads(b'{"a":1}')</code> 在 Python 3 里能跑，但 <code class="inline">b"__NULL__" == "__NULL__"</code> 是 <b>False</b>，<b>空值缓存判断直接失效。</b></div>
+<h3>验证缓存真的生效了</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import time
+from cache import get_book
+
+t0 = time.perf_counter()
+get_book(2)                       # 第一次：查库
+t1 = time.perf_counter()
+get_book(2)                       # 第二次：命中缓存
+t2 = time.perf_counter()
+
+print(f"第一次 {(t1-t0)*1000:.2f} ms")
+print(f"第二次 {(t2-t1)*1000:.2f} ms")</pre></div>
+<pre class="out">第一次 3.14 ms
+第二次 0.42 ms</pre>
+<div class="ok"><b>数量级差 5~10 倍是正常的。</b>本地 Redis 的往返只要 0.1~0.3ms，而 MySQL 一次带 JOIN 的查询 1~5ms。<b>差的是「网络往返次数」和「磁盘/缓冲池访问」。</b><br><br><b>如果第二次没变快，按顺序查：</b>① <code class="inline">redis-cli TTL book:2</code> 看 key 到底写没写进去（-2 就是没写）；② 看 <code class="inline">cached is not None</code> 是不是写成了 <code class="inline">if cached</code>；③ 看 <code class="inline">decode_responses</code> 加没加。</div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>热门图书榜：ZSET 的教科书用法</h2>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day34/hot_rank.py
+import redis
+
+r = redis.Redis(decode_responses=True)
+KEY = "book:hot"
+
+
+def add_borrow(book_id: int, delta: int = 1):
+    """每次借阅，给这本书加分。ZINCRBY 是原子操作。"""
+    return r.zincrby(KEY, delta, str(book_id))
+
+
+def top_n(n: int = 10):
+    """取前 n 名，返回 [(book_id, 分数), ...]"""
+    return r.zrevrange(KEY, 0, n - 1, withscores=True)
+
+
+def rank_of(book_id: int):
+    """某个 book 的排名（从 1 开始；不存在返回 None）"""
+    pos = r.zrevrank(KEY, str(book_id))
+    return None if pos is None else pos + 1</pre></div>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>&gt;&gt;&gt; from hot_rank import add_borrow, top_n, rank_of
+&gt;&gt;&gt; for bid in [2, 2, 2, 5, 5, 3]:
+...     add_borrow(bid)
+&gt;&gt;&gt; top_n(3)
+[('2', 3.0), ('5', 2.0), ('3', 1.0)]
+&gt;&gt;&gt; rank_of(5)
+2</pre></div>
+<div class="note"><b>为什么用 <code class="inline">str(book_id)</code>？</b>Redis 的 key 和 member 都是二进制安全的字符串，<b>传 int 虽然也能存（pymysql 之外，redis-py 会自己转），但取回来时是字符串</b>——<b>主动转，能让类型行为可预测，省掉「为什么 id 变成了 '2'」这种问题。</b></div>
+<div class="ok"><b>排行榜还有一个常见需求：只统计「最近 7 天」。</b>做法是<b>按天或按周建 key</b>：<code class="inline">book:hot:2026-12-01</code>，然后查询时把 7 个 key 用 <code class="inline">ZUNIONSTORE</code> 合并——<b>一条命令得到「最近一周总榜」</b>，不需要遍历求和。<br><b>旧 key 设 8 天过期，自动清理。</b>这是 ZSet 排行榜的标准工程做法。</div>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># 合并最近 7 天的榜单
+import datetime
+
+today = datetime.date(2026, 12, 1)
+keys = [(today - datetime.timedelta(days=i)).isoformat() for i in range(7)]
+keys = [f"book:hot:{d}" for d in keys]
+
+r.zunionstore("book:hot:week", keys, aggregate="SUM")
+r.expire("book:hot:week", 3600)          # 结果缓存 1 小时
+print(r.zrevrange("book:hot:week", 0, 9, withscores=True))</pre></div>
+<div class="warn"><b><code class="inline">aggregate</code> 参数默认是 <code class="inline">SUM</code></b>，可选 <code class="inline">MIN</code> / <code class="inline">MAX</code>。<b>SUM 是「一周累计」，MAX 是「一周最高单日」——语义完全不同，别选错。</b><br><br><b>另外 <code class="inline">ZUNIONSTORE</code> 是「写操作」</b>，它会在 Redis 里建一个新 key。用完记得设过期，<b>否则每天生成一个、永远不删，几个月后内存就满了。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>练习八道</h2>
+<div class="warn"><b>做题的方式：先自己在 <code class="inline">mysql</code> 里敲一遍，跑不出结果再看答案。</b>直接看答案等于没做——<b>SQL 的错误几乎都不报错</b>，条件写错只会安静地少几行。</div>
+<ul class="task">
+<li><b>1</b> · 装好 Redis，<code class="inline">redis-cli ping</code> 回 PONG，截图 <code class="inline">INFO server</code> 里的版本号。</li>
+<li><b>2</b> · 五种结构各敲一遍：String 计数器、Hash 存一个读者、List 存最新 3 条借阅、Set 存两本书的标签并求交集、ZSet 建一个借阅榜。<b>把命令和输出抄进笔记。</b></li>
+<li><b>3</b> · 用 <code class="inline">SET ... EX 10</code> 建一个 key，每隔 3 秒 <code class="inline">TTL</code> 一次，记下 4 个数字。<b>过期后再 <code class="inline">TTL</code>，看返回什么。</b></li>
+<li><b>4</b> · 把 <code class="inline">maxmemory</code> 设成 100mb、<code class="inline">maxmemory-policy</code> 设成 <code class="inline">allkeys-lru</code>，然后循环写入大量 key 直到触发淘汰，观察 <code class="inline">INFO stats</code> 里的 <code class="inline">evicted_keys</code>。<b>记得实验完改回去。</b></li>
+<li><b>5</b> · 用 Python 复现穿透：循环查 1000 个不存在的 book_id，用 <code class="inline">r.info("stats")["keyspace_hits"]</code> 和 <code class="inline">keyspace_misses</code> 统计命中率。<b>然后加上空值缓存，再跑一次，对比命中率。</b></li>
+<li><b>6</b> · 把 D033 的 ORM 查询包上缓存（第 6 节的代码），打印两次查询的耗时。<b>注意 price 是 Decimal，看看序列化有没有报错。</b></li>
+<li><b>7</b> · 用 ZSET 做「本日借阅榜」：每次借书 <code class="inline">ZINCRBY</code>，然后 <code class="inline">ZREVRANGE</code> 取前 3。<b>再实现「本周榜」——用 ZUNIONSTORE 合并 7 天。</b></li>
+<li><b>8</b> · 把今天所有代码整理成 <code class="inline">day34/</code> 下三个文件：<code class="inline">basic.py</code>（五种结构）、<code class="inline">cache.py</code>（图书缓存）、<code class="inline">hot_rank.py</code>（排行榜）。<b>D035 的小项目会把这三个合起来。</b></li>
+</ul>
+<details><summary>第 5 题的参考做法</summary><div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import redis
+r = redis.Redis(decode_responses=True)
+
+def hit_rate():
+    s = r.info("stats")
+    hit, miss = s["keyspace_hits"], s["keyspace_misses"]
+    total = hit + miss
+    return f"命中 {hit} / 未命中 {miss} / 命中率 {hit/total:.1%}" if total else "无请求"
+
+# 阶段一：没有空值缓存，查 1000 个不存在的 id
+r.flushdb()
+for i in range(1000, 2000):
+    get_book(i)          # 每次都查库，什么都不写
+print("无空值缓存:", hit_rate())
+
+# 阶段二：加上空值缓存（第 6 节的代码已经写了）
+r.flushdb()
+for i in range(1000, 2000):
+    get_book(i)          # 第一次写 __NULL__，后面直接命中
+print("有空值缓存:", hit_rate())</pre></div>
+<div class="note"><b>预期：阶段一的命中率接近 0%，阶段二接近 99.9%。</b>（第一次仍会 miss，因为那时还没写进去。）<br><br><b><code class="inline">keyspace_hits</code> 和 <code class="inline">keyspace_misses</code> 会一直累加</b>，所以每次实验前要 <code class="inline">FLUSHDB</code> 或者直接记录差值。<b>别直接看绝对值。</b></div></details>
+</section>
+
+<section>
+  <h2><span class="n">9</span>笔记与必做三件事</h2>
+<p>新建 <code class="inline">day34/day34-note.md</code>：</p>
+<div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre>## D034 Redis 与缓存
+- 五种结构：String(缓存/计数) Hash(对象字段) List(最新列表) Set(去重/交并) ZSet(排行榜)
+- TTL 返回 -1 = 没设过期，-2 = key 不存在，这两个别搞混
+- 过期不是到点就删：惰性删除 + 定期抽样删除
+- 默认 maxmemory=0 + noeviction = 会吃满内存然后 OOM，缓存必须改 allkeys-lru
+- 穿透 = 数据不存在（缓存空值 / 布隆过滤器）
+- 击穿 = 一个热点 key 过期（互斥锁 SET NX / 逻辑过期）
+- 雪崩 = 一批 key 同时过期（TTL 加随机抖动）
+- Decimal 不能 json.dumps → default=str；判断缓存要用 is not None 不能 if cached
+- 今天踩的坑：&lt;写真实的&gt;</pre></div>
+<div class="ok"><b>验收标准：</b><br>① <code class="inline">redis-cli ping</code> 回 PONG，五种结构各至少敲过一次；<br>② 第 5 题的命中率对比跑出来了（无空值缓存 vs 有空值缓存）；<br>③ 缓存让查询快了 5 倍以上，且 <code class="inline">TTL book:2</code> 是个正数；<br>④ 能不看笔记说出穿透和击穿的区别在哪。</div>
+<div class="purple"><b>明天是第 5 周最后一天：复盘 + 小项目。</b>小项目叫 <code class="inline">database-service</code>——<b>把这一周的 schema、查询、ORM、缓存、排行榜合成一个能跑的「数据服务」</b>，外加一张 ER 图。<b>今天这三个 .py 文件就是它的零件。</b></div>
+</section>
+
+<footer>
+  <p>📌 D034 的产出是 <b><code>02_practice_and_note/day34/</code></b> 下三个 .py 文件（basic / cache / hot_rank）+ 一份笔记，<code>gl</code> 推上去。</p>
+  <p>明天 D035：<b>第 5 周复盘 + 小项目</b>——把 schema、查询、ORM、缓存、排行榜合成一个 <code>database-service</code>，并画一张 ER 图。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>
