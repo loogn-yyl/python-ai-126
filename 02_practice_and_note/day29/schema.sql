@@ -25,17 +25,19 @@ CREATE TABLE book (
   category     VARCHAR(20)  NOT NULL DEFAULT '未分类',
   price        DECIMAL(8,2) NOT NULL DEFAULT 0.00,
   total_copies SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  available    SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uk_book_isbn (isbn),
   KEY idx_book_pub (pub_id),
   KEY idx_book_category (category),
-  CONSTRAINT fk_book_pub FOREIGN KEY (pub_id) REFERENCES publisher(pub_id)
+  CONSTRAINT fk_book_pub FOREIGN KEY (pub_id) REFERENCES publisher(pub_id),
+  CONSTRAINT ck_book_available CHECK (available >=0 AND available <= total_copies)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='图书';
 
 CREATE TABLE reader (
   reader_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name      VARCHAR(40) NOT NULL,
-  phone     CHAR(11)    NOT NULL,
+  phone     VARCHAR(11)    NOT NULL,
   reg_date  DATE        NOT NULL,
   status    TINYINT     NOT NULL DEFAULT 1 COMMENT '1 正常 0 停用',
   UNIQUE KEY uk_reader_phone (phone)

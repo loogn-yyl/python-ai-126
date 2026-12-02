@@ -1,5 +1,5 @@
 -- day29/schema_export.sql
--- 导出时间：2026-12-02 17:40:20
+-- 导出时间：2026-12-02 18:27:06
 
 CREATE DATABASE IF NOT EXISTS bookloop
   DEFAULT CHARACTER SET utf8mb4
@@ -43,7 +43,7 @@ CREATE TABLE `book` (
 CREATE TABLE `reader` (
   `reader_id` int unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(40) NOT NULL,
-  `phone` varchar(20) NOT NULL,
+  `phone` varchar(11) NOT NULL,
   `reg_date` date NOT NULL,
   `status` tinyint NOT NULL DEFAULT '1' COMMENT '1 正常 0 停用',
   PRIMARY KEY (`reader_id`),
