@@ -18,7 +18,7 @@
    治法：拆成 orders / order_items / products / categories / customer_phones 五张表。
 
 3. 给 book 加一个字段 available（可借册数），要求「不能小于 0，也不能大于 total_copies」。写出 ALTER 语句，然后用三条 UPDATE 分别试 -1、total_copies+1 和正常值，确认前两条被拦下。  
-   - *** 顺序很重要：字段 → 约束 → 数据 → 三条 UPDATE ***
+   - **顺序很重要**：字段 → 约束 → 数据 → 三条 UPDATE（适用于空表，表内有数据需要先清洗旧数据）
    ```
    USE bookloop;
 
@@ -116,7 +116,7 @@
 | book       | title        | varchar(200)      | NO          | NULL              |
 | book       | author       | varchar(80)       | NO          | NULL              |
 | book       | pub_id       | int unsigned      | NO          | NULL              |
-| book       | category     | varchar(20)       | NO          | 未分类             |
+| book       | category     | varchar(20)       | NO          | 未分类            |
 | book       | price        | decimal(8,2)      | NO          | 0.00              |
 | book       | total_copies | smallint unsigned | NO          | 1                 |
 | book       | available    | smallint unsigned | NO          | 0                 |
@@ -161,7 +161,7 @@
    ```
    结果：`ERROR 1048 (23000): Column 'title' cannot be null`
 
-   - 只看到 ERROR 1452，第一反应查父表 —— `SELECT * FROM publisher WHERE pub_id = 9999`，空的就是原因。
+   - 只看到 ERROR 1452，第一反应查父表 —— `SELECT * FROM publisher WHERE pub_id = 9999`，空的就是原因。三种成因：值写错 / 父行在别的事务里未提交或已回滚 / 两列类型字符集不一致导致比较并不相等。
 
 8. 用 SHOW CREATE TABLE 把四张表的 DDL 全部导出，拼成一个 day29/schema_export.sql。验证方法：删库重建——DROP DATABASE bookloop; 之后用导出的文件恢复，再 SHOW TABLES 应该看到四张表。这是你第一次做「备份与恢复」，D035 的小项目会正式用到。    
    - 已写入脚本，执行命令：`bash no8_schema_export.sh`     
