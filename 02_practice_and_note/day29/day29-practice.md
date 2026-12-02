@@ -101,43 +101,43 @@
 
 6. 查 bookloop 库里所有字段：表名、字段名、类型、是否可空、默认值。按「表名 + 字段顺序」排好。提示：information_schema.COLUMNS，ORDER BY TABLE_NAME, ORDINAL_POSITION。
    ```
-   SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, COLUMN_DEFAULT
+   SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
    FROM information_schema.COLUMNS
    WHERE TABLE_SCHEMA = 'bookloop'
    ORDER BY TABLE_NAME, ORDINAL_POSITION;
    ```
    结果：
-   ```
-   +------------+--------------+-------------------+-------------------+
-   | TABLE_NAME | COLUMN_NAME  | COLUMN_TYPE       | COLUMN_DEFAULT    |
-   +------------+--------------+-------------------+-------------------+
-   | book       | book_id      | int unsigned      | NULL              |
-   | book       | isbn         | char(13)          | NULL              |
-   | book       | title        | varchar(200)      | NULL              |
-   | book       | author       | varchar(80)       | NULL              |
-   | book       | pub_id       | int unsigned      | NULL              |
-   | book       | category     | varchar(20)       | 未分类            |
-   | book       | price        | decimal(8,2)      | 0.00              |
-   | book       | total_copies | smallint unsigned | 1                 |
-   | book       | available    | smallint unsigned | 0                 |
-   | book       | created_at   | datetime          | CURRENT_TIMESTAMP |
-   | loan       | loan_id      | bigint unsigned   | NULL              |
-   | loan       | book_id      | int unsigned      | NULL              |
-   | loan       | reader_id    | int unsigned      | NULL              |
-   | loan       | borrow_date  | date              | NULL              |
-   | loan       | due_date     | date              | NULL              |
-   | loan       | return_date  | date              | NULL              |
-   | publisher  | pub_id       | int unsigned      | NULL              |
-   | publisher  | name         | varchar(80)       | NULL              |
-   | publisher  | city         | varchar(40)       |                   |
-   | reader     | reader_id    | int unsigned      | NULL              |
-   | reader     | name         | varchar(40)       | NULL              |
-   | reader     | phone        | varchar(20)       | NULL              |
-   | reader     | reg_date     | date              | NULL              |
-   | reader     | status       | tinyint           | 1                 |
-   +------------+--------------+-------------------+-------------------+
-   24 rows in set (0.002 sec)
-   ```
+```
++------------+--------------+-------------------+-------------+-------------------+
+| TABLE_NAME | COLUMN_NAME  | COLUMN_TYPE       | IS_NULLABLE | COLUMN_DEFAULT    |
++------------+--------------+-------------------+-------------+-------------------+
+| book       | book_id      | int unsigned      | NO          | NULL              |
+| book       | isbn         | char(13)          | NO          | NULL              |
+| book       | title        | varchar(200)      | NO          | NULL              |
+| book       | author       | varchar(80)       | NO          | NULL              |
+| book       | pub_id       | int unsigned      | NO          | NULL              |
+| book       | category     | varchar(20)       | NO          | 未分类             |
+| book       | price        | decimal(8,2)      | NO          | 0.00              |
+| book       | total_copies | smallint unsigned | NO          | 1                 |
+| book       | available    | smallint unsigned | NO          | 0                 |
+| book       | created_at   | datetime          | NO          | CURRENT_TIMESTAMP |
+| loan       | loan_id      | bigint unsigned   | NO          | NULL              |
+| loan       | book_id      | int unsigned      | NO          | NULL              |
+| loan       | reader_id    | int unsigned      | NO          | NULL              |
+| loan       | borrow_date  | date              | NO          | NULL              |
+| loan       | due_date     | date              | NO          | NULL              |
+| loan       | return_date  | date              | YES         | NULL              |
+| publisher  | pub_id       | int unsigned      | NO          | NULL              |
+| publisher  | name         | varchar(80)       | NO          | NULL              |
+| publisher  | city         | varchar(40)       | NO          |                   |
+| reader     | reader_id    | int unsigned      | NO          | NULL              |
+| reader     | name         | varchar(40)       | NO          | NULL              |
+| reader     | phone        | varchar(20)       | NO          | NULL              |
+| reader     | reg_date     | date              | NO          | NULL              |
+| reader     | status       | tinyint           | NO          | 1                 |
++------------+--------------+-------------------+-------------+-------------------+
+24 rows in set (0.002 sec)
+```
 
 7. 故意制造三种失败：外键、唯一键、非空。把三条报错原文（含错误码）抄进笔记。然后回答：如果只看到 ERROR 1452，第一反应应该查什么？
    - ① 外键：pub_id 不存在
@@ -160,6 +160,8 @@
    VALUES ('9780000000002', NULL, '某人', 1);
    ```
    结果：`ERROR 1048 (23000): Column 'title' cannot be null`
+
+   - 只看到 ERROR 1452，第一反应查父表 —— `SELECT * FROM publisher WHERE pub_id = 9999`，空的就是原因。
 
 8. 用 SHOW CREATE TABLE 把四张表的 DDL 全部导出，拼成一个 day29/schema_export.sql。验证方法：删库重建——DROP DATABASE bookloop; 之后用导出的文件恢复，再 SHOW TABLES 应该看到四张表。这是你第一次做「备份与恢复」，D035 的小项目会正式用到。    
    - 已写入脚本，执行命令：`bash no8_schema_export.sh`     
