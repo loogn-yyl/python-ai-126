@@ -31,13 +31,13 @@ CREATE TABLE book (
   KEY idx_book_pub (pub_id),
   KEY idx_book_category (category),
   CONSTRAINT fk_book_pub FOREIGN KEY (pub_id) REFERENCES publisher(pub_id),
-  CONSTRAINT ck_book_available CHECK (available >=0 AND available <= total_copies)
+  CONSTRAINT ck_book_available CHECK (available >= 0 AND available <= total_copies)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='图书';
 
 CREATE TABLE reader (
   reader_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name      VARCHAR(40) NOT NULL,
-  phone     VARCHAR(11)    NOT NULL,
+  phone     VARCHAR(20) NOT NULL,
   reg_date  DATE        NOT NULL,
   status    TINYINT     NOT NULL DEFAULT 1 COMMENT '1 正常 0 停用',
   UNIQUE KEY uk_reader_phone (phone)

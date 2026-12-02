@@ -1,5 +1,5 @@
 -- day29/schema_export.sql
--- 导出时间：2026-12-02 18:27:06
+-- 导出时间：2026-12-02 18:35:10
 
 CREATE DATABASE IF NOT EXISTS bookloop
   DEFAULT CHARACTER SET utf8mb4
@@ -15,7 +15,7 @@ CREATE TABLE `publisher` (
   `city` varchar(40) NOT NULL DEFAULT '',
   PRIMARY KEY (`pub_id`),
   UNIQUE KEY `uk_publisher_name` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='出版社'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='出版社'
 ;
 
 -- ---------- book ----------
@@ -36,14 +36,14 @@ CREATE TABLE `book` (
   KEY `idx_book_category` (`category`),
   CONSTRAINT `fk_book_pub` FOREIGN KEY (`pub_id`) REFERENCES `publisher` (`pub_id`),
   CONSTRAINT `ck_book_available` CHECK (((`available` >= 0) and (`available` <= `total_copies`)))
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='图书'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='图书'
 ;
 
 -- ---------- reader ----------
 CREATE TABLE `reader` (
   `reader_id` int unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(40) NOT NULL,
-  `phone` varchar(11) NOT NULL,
+  `phone` varchar(20) NOT NULL,
   `reg_date` date NOT NULL,
   `status` tinyint NOT NULL DEFAULT '1' COMMENT '1 正常 0 停用',
   PRIMARY KEY (`reader_id`),
