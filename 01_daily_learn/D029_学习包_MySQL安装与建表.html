@@ -236,7 +236,12 @@ WHERE WORD = 'LIBRARY';</pre></div><pre class="out">+---------+----------+
 | WORD    | RESERVED |
 +---------+----------+
 | LIBRARY |        1 |
-+---------+----------+</pre><div class="ok"><b><code class="inline">information_schema.KEYWORDS</code> 是 8.0.11 起才有的表，一行 SQL 就能问「这个词是不是保留字」，比搜文档快。</b><br><br><b>两条路都能走通，我们选了后者：</b><br>· <b>加反引号</b>：<code class="inline">CREATE DATABASE IF NOT EXISTS `library`</code> ——能建，但之后<b>每一条</b> <code class="inline">USE library;</code> 都得带反引号，漏一个就 1064，而且从网页复制时反引号最容易被吃掉。<br>· <b>换个名字</b>：<code class="inline">bookloop</code> ——改一次，后面 7 天所有 SQL 都不用惦记这件事。<b>业务代码里，宁可让名字朴素一点，也不要在每条语句上赌记性。</b><br><br><b>顺带记住这个模式：保留字只会增加，不会减少。</b>照 8.0 教程写的库名/表名/字段名，在 26.x 上可能刚好撞车——<code class="inline">KEYWORDS</code> 这张表就是你的兜底工具。</div><div class="danger"><b><code class="inline">utf8</code> 不是 UTF-8，是 <code class="inline">utf8mb3</code> 的别名。</b>它最多只占 3 个字节，<b>存不了 4 字节的字符</b>——emoji、部分生僻字、一些少数民族文字全都会失败。老教程里写 <code class="inline">CHARSET=utf8</code> 的，一律改成 <code class="inline">utf8mb4</code>。这是 MySQL 历史上最著名的一个命名事故，到 8.0 仍然保留着这个别名。</div><h3>校对规则选哪个</h3><table>
++---------+----------+</pre><div class="ok"><b><code class="inline">information_schema.KEYWORDS</code> 是 8.0.11 起才有的表，一行 SQL 就能问「这个词是不是保留字」，比搜文档快。</b><br><br><b>两条路都能走通，我们选了后者：</b><br>· <b>加反引号</b>：<code class="inline">CREATE DATABASE IF NOT EXISTS `library`</code> ——能建，但之后<b>每一条</b> <code class="inline">USE library;</code> 都得带反引号，漏一个就 1064，而且从网页复制时反引号最容易被吃掉。<br>· <b>换个名字</b>：<code class="inline">bookloop</code> ——改一次，后面 7 天所有 SQL 都不用惦记这件事。<b>业务代码里，宁可让名字朴素一点，也不要在每条语句上赌记性。</b><br><br><b>顺带记住这个模式：保留字只会增加，不会减少。</b>照 8.0 教程写的库名/表名/字段名，在 26.x 上可能刚好撞车——<code class="inline">KEYWORDS</code> 这张表就是你的兜底工具。</div><div class="note"><b><code class="inline">near</code> 后面的词，不一定就是错的那个词。</b>同样是 1064，指针停的位置有三种情况，凑齐了再动手改：</div><table>
+<tr><th>报错片段</th><th>真正错在哪</th><th>判据</th></tr>
+<tr><td><code class="inline">near 'library DEFAULT CHARACTER SET utf8mb4'</code></td><td><b>就是它自己</b>——撞上保留字</td><td>换名后立刻通过</td></tr>
+<tr><td><code class="inline">near 'DAFAULT CHARACTER SET utf8mb4'</code></td><td><b>就是它自己</b>——拼错</td><td>少了一个 <code class="inline">U</code></td></tr>
+<tr><td><code class="inline">near 'FROM bookloop_test'</code></td><td><b>它左边那个词</b>：<code class="inline">SHOW TABLE</code></td><td><code class="inline">TABLES</code> 少了个 <code class="inline">S</code></td></tr>
+</table><p><b>第三行为什么指针停在 <code class="inline">FROM</code> 而不是 <code class="inline">TABLE</code>：</b>因为 <code class="inline">SHOW TABLE STATUS</code> 本身是合法语句，解析器读完 <code class="inline">TABLE</code> 并不觉得有问题，它在等后面的 <code class="inline">STATUS</code>，结果等来了 <code class="inline">FROM</code>——于是把「看不懂的那个词」记成了 <code class="inline">FROM</code>。<b>语法分析器要靠右多看一个词才报错，所以 1064 指着的往往是「受害者」，不是「凶手」。读 1064 的规矩是：看指针，再看指针左边一个词。</b></p><div class="ok"><b>正确写法有三种，<code class="inline">FROM</code> 和 <code class="inline">IN</code> 完全等价：</b><br>· <code class="inline">SHOW TABLES FROM bookloop_test;</code><br>· <code class="inline">SHOW TABLES IN bookloop_test;</code><br>· <code class="inline">USE bookloop_test;</code> 之后单独一句 <code class="inline">SHOW TABLES;</code><br><br><b>顺带一句：你这条之前那句 <code class="inline">mysql &lt; /tmp/try.sql</code> 一行输出都没有，那是好事。</b>非交互模式下成功的语句什么都不打印，<b>没消息就是好消息</b>——说明 <code class="inline">sed</code> 换库名的备份文件本来就导对了，你只差最后看一眼表。</div><div class="danger"><b><code class="inline">utf8</code> 不是 UTF-8，是 <code class="inline">utf8mb3</code> 的别名。</b>它最多只占 3 个字节，<b>存不了 4 字节的字符</b>——emoji、部分生僻字、一些少数民族文字全都会失败。老教程里写 <code class="inline">CHARSET=utf8</code> 的，一律改成 <code class="inline">utf8mb4</code>。这是 MySQL 历史上最著名的一个命名事故，到 8.0 仍然保留着这个别名。</div><h3>校对规则选哪个</h3><table>
 <tr><th>校对规则</th><th>从哪个版本开始有</th><th>什么时候用</th></tr>
 <tr><td><code class="inline">utf8mb4_0900_ai_ci</code></td><td>8.0 新增</td><td>8.0 及以上的默认值，比较规则更准确，直接用</td></tr>
 <tr><td><code class="inline">utf8mb4_unicode_ci</code></td><td>5.5+</td><td>5.7 或需要和旧库保持一致时</td></tr>
@@ -481,10 +486,37 @@ ALTER TABLE book CHANGE COLUMN available available_copies SMALLINT UNSIGNED NOT 
 
 -- 加索引、删字段
 ALTER TABLE book ADD INDEX idx_book_title (title);
-ALTER TABLE book DROP COLUMN available_copies;</pre></div><div class="warn"><b><code class="inline">MODIFY</code> vs <code class="inline">CHANGE</code> 的区别只有一句话：要不要改名。</b><code class="inline">MODIFY 列名 新定义</code>（名字写一次）；<code class="inline">CHANGE 旧名 新名 新定义</code>（名字写两次）。<b>很多人用 CHANGE 时把名字写了一遍，结果列被改名成一个奇怪的名字</b>——这个错误不会报错，只会让你后面找不到列。</div><div class="danger"><b>大表 <code class="inline">ALTER</code> 慢不慢，取决于它走哪种算法，跟语句长短无关。</b><br>三条路：<code class="inline">INSTANT</code>（只改元数据，毫秒级）→ <code class="inline">INPLACE</code>（重建表但不阻塞读写）→ <code class="inline">COPY</code>（重建且阻塞，最慢）。<br><br><b>⚠ 旧教材的一个过时结论：</b>「加 <code class="inline">ADD COLUMN</code> 时写 <code class="inline">AFTER</code> 会重建整张表」——<b>那是 8.0.28 及更早的行为。8.0.29 起，加字段无论放末尾还是指定位置都能走 <code class="inline">INSTANT</code></b>，你这个 26.10 属于后者，加字段就是毫秒级。<br><b>到今天依然会重建的是「改已有字段」</b>：<code class="inline">MODIFY</code> 改类型、缩短长度、换字符集，这些躲不掉。<b>能加新字段就别改旧字段</b>，这条结论没过时。<br><br><b>别猜，让它报错：</b>执行时强制指定算法——<code class="inline">ALTER TABLE book ADD COLUMN x INT, ALGORITHM=INSTANT;</code>——<b>支持就毫秒完成，不支持直接报错，而不会偷偷降级去锁表几分钟</b>。这是线上改表的标准做法：宁可失败，也别默默把库锁住。<br><br><b>还有个反直觉的上限：</b>每次 INSTANT 加/删列都会给表增加一个 row version，<b>一张表最多 64 个</b>。反复 ALTER 攒满之后再加字段会直接报 <code class="inline">ERROR 4092 ... Please use COPY/INPLACE</code>，得先重建一次表。学习时随便折腾，生产上要数着用。</div><h3>好几条改动能不能合成一条 ALTER？</h3><p><b>能。</b>MySQL 允许一条 <code class="inline">ALTER TABLE</code> 里写多个 <code class="inline">ADD</code> / <code class="inline">ALTER</code> / <code class="inline">DROP</code> / <code class="inline">CHANGE</code>，逗号分隔（标准 SQL 每种只许一个，这是 MySQL 的扩展）：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE book
+ALTER TABLE book DROP COLUMN available_copies;</pre></div><div class="warn"><b><code class="inline">MODIFY</code> vs <code class="inline">CHANGE</code> 的区别只有一句话：要不要改名。</b><code class="inline">MODIFY 列名 新定义</code>（名字写一次）；<code class="inline">CHANGE 旧名 新名 新定义</code>（名字写两次）。<b>很多人用 CHANGE 时把名字写了一遍，结果列被改名成一个奇怪的名字</b>——这个错误不会报错，只会让你后面找不到列。</div><div class="danger"><b>大表 <code class="inline">ALTER</code> 慢不慢，取决于它走哪种算法，跟语句长短无关。</b><br>三条路：<code class="inline">INSTANT</code>（只改元数据，毫秒级）→ <code class="inline">INPLACE</code>（重建索引或表，但允许并发读写）→ <code class="inline">COPY</code>（重建且阻塞写入，最慢）。<b>注意这不是「代价从低到高、由你挑」——每种操作能走哪几条是定死的</b>，加列只能 INSTANT，加索引能 INPLACE，改类型只剩 COPY（<b>后面单开一小节说</b>）。<br><br><b>⚠ 旧教材的一个过时结论：</b>「加 <code class="inline">ADD COLUMN</code> 时写 <code class="inline">AFTER</code> 会重建整张表」——<b>那是 8.0.28 及更早的行为。8.0.29 起，加字段无论放末尾还是指定位置都能走 <code class="inline">INSTANT</code></b>，你这个 26.10 属于后者，加字段就是毫秒级。<br><b>到今天依然会重建的是「改已有字段」</b>：<code class="inline">MODIFY</code> 改类型、缩短长度、换字符集，这些躲不掉。<b>能加新字段就别改旧字段</b>，这条结论没过时。<br><br><b>别猜，让它报错：</b>执行时强制指定算法——<code class="inline">ALTER TABLE book ADD COLUMN x INT, ALGORITHM=INSTANT;</code>——<b>支持就毫秒完成，不支持直接报错，而不会偷偷降级去锁表几分钟</b>。这是线上改表的标准做法：宁可失败，也别默默把库锁住。<br><br><b>还有个反直觉的上限：</b>每次 INSTANT 加/删列都会给表增加一个 row version，<b>一张表最多 64 个</b>。反复 ALTER 攒满之后再加字段会直接报 <code class="inline">ERROR 4092 ... Please use COPY/INPLACE</code>，得先重建一次表。学习时随便折腾，生产上要数着用。</div><h3>好几条改动能不能合成一条 ALTER？</h3><p><b>能。</b>MySQL 允许一条 <code class="inline">ALTER TABLE</code> 里写多个 <code class="inline">ADD</code> / <code class="inline">ALTER</code> / <code class="inline">DROP</code> / <code class="inline">CHANGE</code>，逗号分隔（标准 SQL 每种只许一个，这是 MySQL 的扩展）：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE book
   ADD COLUMN available SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER total_copies,
   ADD CONSTRAINT ck_book_available CHECK (available &lt;= total_copies),
-  ADD INDEX idx_book_available (available);</pre></div><div class="warn"><b>但「合成一条」不等于「更快」。整条语句只按一种算法执行，取能满足所有子句里最慢的那个。</b><br><code class="inline">ADD COLUMN</code> 本来能走 <code class="inline">INSTANT</code>（毫秒），而 <b>加 <code class="inline">CHECK</code> 约束必须读一遍全表</b>确认已有数据不违规，这一步拿不到 INSTANT。<b>两者写在一起，整条就只能降级，那条 INSTANT 白白丢掉。</b><br><br><b>第二个理由：出错时定位不清。</b>合并写报一个 <code class="inline">3819</code>，你分不清是字段定义错了还是约束条件写错了；分开写，报错直接指着出错的那一条。<br><br><b>结论：表小（现在这种空表）随便合，图省事；表里有几百万行就分开，让能走 INSTANT 的先毫秒完成。</b><br><br><b>官方对这点有明文，只是写得很不起眼：</b>用 INSTANT 删列时，<b>「不能与同一语句中其他不支持 INSTANT 的动作合并」</b>（<code class="inline">DROP COLUMN</code> 小节下的限制条件）。同一句话反过来读就是：合并会拖累整条语句。</div>
+  ADD INDEX idx_book_available (available);</pre></div><div class="warn"><b>但「合成一条」不等于「更快」。整条语句只按一种算法执行，取能满足所有子句里最慢的那个。</b><br><code class="inline">ADD COLUMN</code> 本来能走 <code class="inline">INSTANT</code>（毫秒），而 <b>加 <code class="inline">CHECK</code> 约束必须读一遍全表</b>确认已有数据不违规，这一步拿不到 INSTANT。<b>两者写在一起，整条就只能降级，那条 INSTANT 白白丢掉。</b><br><br><b>第二个理由：出错时定位不清。</b>合并写报一个 <code class="inline">3819</code>，你分不清是字段定义错了还是约束条件写错了；分开写，报错直接指着出错的那一条。<br><br><b>结论：表小（现在这种空表）随便合，图省事；表里有几百万行就分开，让能走 INSTANT 的先毫秒完成。</b><br><br><b>官方对这点有明文，只是写得很不起眼：</b>用 INSTANT 删列时，<b>「不能与同一语句中其他不支持 INSTANT 的动作合并」</b>（<code class="inline">DROP COLUMN</code> 小节下的限制条件）。同一句话反过来读就是：合并会拖累整条语句。</div><h3>改字段类型：为什么它会重建整张表</h3><p>第 4 题问「为什么这个改动在表里有数据时可能变慢」。先给答案：<b>改字段类型没有「只改定义」这条捷径，它必须把整张表逐行重写一遍。</b>慢的不是语法，是搬数据这个物理动作。</p><p>先看正确写法——注意 <code class="inline">NOT NULL</code> 一个字都不能省：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE reader MODIFY phone VARCHAR(20) NOT NULL;</pre></div><pre class="out">+-----------+--------------+------+-----+---------+----------------+
+| Field     | Type         | Null | Key | Default | Extra          |
++-----------+--------------+------+-----+---------+----------------+
+| reader_id | int unsigned | NO   | PRI | NULL    | auto_increment |
+| name      | varchar(40)  | NO   |     | NULL    |                |
+| phone     | varchar(20)  | NO   | UNI | NULL    |                |
+| reg_date  | date         | NO   |     | NULL    |                |
+| status    | tinyint      | NO   |     | 1       |                |
++-----------+--------------+------+-----+---------+----------------+</pre><div class="danger"><b><code class="inline">MODIFY</code> 是「整列重新定义」，不是「只换类型」。</b>原来写的是 <code class="inline">phone CHAR(11) NOT NULL</code>，你若只敲 <code class="inline">MODIFY phone VARCHAR(20)</code>，<b>这一列会变成可空</b>；原来有 <code class="inline">DEFAULT</code>、<code class="inline">COMMENT</code> 的，也一起丢。<br><br><b>所以第 4 题让你用 <code class="inline">DESC reader</code> 确认，确认的第一件事是 <code class="inline">Null</code> 那列还写着 <code class="inline">NO</code>，不是只看 <code class="inline">Type</code> 变了没有。</b>这个坑不报错、不警告，改完一切正常，直到某天插进一条手机号为空的记录才发现。<br><br><b>改结构时守一条：把这一列原有的修饰词全部抄一遍，只替换类型那一段。</b></div><p><b>为什么非得重写每一行：这是「换存储格式」，不是「把 11 加宽到 20」。</b></p><ul>
+<li><code class="inline">CHAR(11)</code> 是<b>定长</b>：utf8mb4 下每行固定占 11 × 4 = <b>44 字节</b>，只存 5 个字符也占满，靠尾部补空格对齐，行内不需要长度前缀；</li>
+<li><code class="inline">VARCHAR(20)</code> 是<b>变长</b>：实际字节数 + <b>1 字节长度前缀</b>，存 11 位号码就是 12 字节；</li>
+<li>同一字段从「固定 44 字节」变成「按内容浮动」，<b>它后面所有字段的起始位置全部要挪</b>，一行之内根本没法原地改。</li>
+</ul><table>
+<tr><th>你想改什么</th><th>算法</th><th>代价</th></tr>
+<tr><td>加列、改列名、改默认值、加虚列</td><td><code class="inline">INSTANT</code></td><td>不重写，只动数据字典</td></tr>
+<tr><td>加索引、删索引</td><td><code class="inline">INPLACE</code></td><td>重建索引，行不动</td></tr>
+<tr><td><code class="inline">VARCHAR</code> 加长且长度前缀字节数不变</td><td><code class="inline">INPLACE</code></td><td>不重写</td></tr>
+<tr><td><b>改类型</b>：<code class="inline">CHAR</code>→<code class="inline">VARCHAR</code>、<code class="inline">INT</code>→<code class="inline">BIGINT</code>、加宽变窄、换字符集</td><td><b>只有 <code class="inline">COPY</code></b></td><td><b>重写整表，且期间只读</b></td></tr>
+</table><p><b>最后一行是这张表里唯一刺眼的：改类型是 MySQL 常用操作里唯一只能走 <code class="inline">COPY</code> 的一类。</b>官方 Online DDL 表对「Changing the column data type」两列都写着 No：<code class="inline">In Place = No</code>、<code class="inline">Permits Concurrent DML = No</code>。<b>意思是它不但要重建整表，重建期间这张表还只读——写入全部排队等它拷完。</b></p><p><b>时间主要花在三处：</b></p><ol>
+<li><b>逐行读、写临时表。</b>磁盘占用临时接近翻倍（原表 + 索引 + 正在写的副本），空间不够直接报 <code class="inline">ERROR 1114</code> 表已满。</li>
+<li><b>所有二级索引跟着重建。</b>聚簇索引里的行挪了位置，二级索引叶子存的「主键副本」全部作废——<code class="inline">reader</code> 上那个 <code class="inline">uk_reader_phone</code> 唯一索引一样跑不掉。索引越多，重建越久。</li>
+<li><b>全程锁写。</b>这段时间往这张表写的语句全排在 <code class="inline">Waiting for table metadata lock</code> 上，<code class="inline">SHOW PROCESSLIST</code> 里能看到 <code class="inline">ALTER</code> 挂着 <code class="inline">copy to tmp table</code>，旁边一串业务语句干等。<b>表越大，只读窗口越长——这才是「变慢」的真实形态：不是改得慢，是业务被冻住了。</b></li>
+</ol><div class="danger"><b>线上「改表把库搞挂」，往往不是重建耗时，而是这段只读窗口加上 MDL 排队。</b><br>任何 <code class="inline">ALTER</code> 开头都要取一次元数据锁（MDL）。如果这张表上有一个没结束的长事务或长查询，<code class="inline">ALTER</code> 就一直等着；<b>而它一开始等，后面所有访问这张表的查询都会被排在它后面一起堵住。</b><code class="inline">COPY</code> 更狠：它锁住之后要等到拷完才放，中间一直排。<br><br>所以大表改结构之前的三个动作：<br>① 查长事务：<code class="inline">SELECT trx_id, trx_started, trx_query FROM information_schema.INNODB_TRX;</code><br>② 选低峰时段，别在业务高峰动手；<br>③ 显式写 <code class="inline">ALGORITHM</code>，让它<b>失败</b>，而不是默默替你挑一个最贵的。</div><p>别猜，让数据库自己说哪条路能走。先试最便宜的：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 先数一下有多少行，决定要不要紧张
+SELECT COUNT(*) FROM reader;
+
+-- 试 INSTANT（只改数据字典）
+ALTER TABLE reader MODIFY phone VARCHAR(20) NOT NULL, ALGORITHM=INSTANT;</pre></div><pre class="out">ERROR 1846 (0A000): ALGORITHM=INSTANT is not supported. Reason: Need to rebuild the table to change column type. Try ALGORITHM=COPY/INPLACE.</pre><p>再退一步，试 <code class="inline">INPLACE</code>（重建表，但允许并发写）：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE reader MODIFY phone VARCHAR(20) NOT NULL, ALGORITHM=INPLACE, LOCK=NONE;</pre></div><pre class="out">ERROR 1846 (0A000): ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY.</pre><p><b>两条报错连起来读，就是第 4 题的标准答案：</b><code class="inline">INSTANT</code> 说「要重建表」，<code class="inline">INPLACE</code> 说「改类型不能 INPLACE」——<b>两头一挤，只剩 <code class="inline">COPY</code>。</b>所以真跑的时候写全：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 唯一能用的算法：重建整表，期间这张表只读
+ALTER TABLE reader MODIFY phone VARCHAR(20) NOT NULL, ALGORITHM=COPY;</pre></div><div class="ok"><b>一个反直觉的账：这次改动其实让表变小了。</b><br><code class="inline">CHAR(11)</code> 固定 44 字节/行；<code class="inline">VARCHAR(20)</code> 存 11 位号码只占 12 字节/行，<b>每行省下 32 字节</b>。1000 万读者就省约 320MB，之后每次全表扫描都更快。<br><br><b>「慢一次、长期快」是这类改动的正当理由</b>——但要在低峰做，并接受一次中途不能打断的重建。<b>而你现在这张表只有 8 行，改完是毫秒级，感受不到任何慢</b>；第 4 题考的是「表大之后会怎样」，不是「现在会不会卡」。</div><p><b>最后说这道题的设计本身：</b>「以后可能存带 +86 的号码」这个理由，正确解法通常<b>不是</b>把国家码混进同一列。一旦混进去，<code class="inline">WHERE phone = '13800000000'</code> 就再也匹配不到带前缀的记录，唯一索引的直接定位也失去意义。<br>更常见的做法是拆两列（<code class="inline">country_code CHAR(4) DEFAULT '+86'</code> + <code class="inline">phone CHAR(11)</code>），或者<b>写入前统一规范化</b>：剥掉空格和 <code class="inline">+86</code>，库里只存 11 位数字。<br><b>字段类型按「以后怎么查」来定，不按「可能存什么」来定。</b></p>
 </section>
 
 <section>
@@ -493,7 +525,7 @@ ALTER TABLE book DROP COLUMN available_copies;</pre></div><div class="warn"><b><
 <li><b>第 1 题</b> · 把第 5 节的 DDL 存成 <code class="inline">day29/schema.sql</code>，用 <code class="inline">mysql -uroot &lt; schema.sql</code> 跑两遍。<b>两遍都必须成功</b>——第二遍靠的是开头的 <code class="inline">DROP TABLE IF EXISTS</code>。</li>
 <li><b>第 2 题</b> · 下面这张表分别违反第几范式？逐条写出理由。<br><code class="inline">order(order_no, customer_name, customer_phones, product_list, product_price, category_name, category_discount)</code><br><span style="color:#64748b">提示：<code class="inline">phones</code> 想 1NF，<code class="inline">product_list</code> 也是；<code class="inline">category_name</code> 依赖谁？<code class="inline">category_discount</code> 又依赖谁？</span></li>
 <li><b>第 3 题</b> · 给 <code class="inline">book</code> 加一个字段 <code class="inline">available</code>（可借册数），要求「不能小于 0，也不能大于 <code class="inline">total_copies</code>」。写出 <code class="inline">ALTER</code> 语句，然后用三条 <code class="inline">UPDATE</code> 分别试 <code class="inline">-1</code>、<code class="inline">total_copies+1</code> 和正常值，确认前两条被拦下。<br><span style="color:#64748b">提示：三条都要命中行才有效果——<b>空表上 <code class="inline">UPDATE</code> 改 0 行，一条错都不会报</b>，先插几行。<code class="inline">book</code> 有外键，插书之前得先有一条 <code class="inline">publisher</code>。另外字段若写成 <code class="inline">SMALLINT UNSIGNED</code>，<code class="inline">-1</code> 会被<b>类型</b>先挡住报 <code class="inline">1264</code>；想让它被 <code class="inline">CHECK</code> 挡住，就用有符号的 <code class="inline">SMALLINT</code>。</span></li>
-<li><b>第 4 题</b> · 把 <code class="inline">reader.phone</code> 从 <code class="inline">CHAR(11)</code> 改成 <code class="inline">VARCHAR(20)</code>，理由是「以后可能存带 +86 的号码」。改完用 <code class="inline">DESC reader</code> 确认，并说出：<b>为什么这个改动在表里有数据时可能变慢？</b></li>
+<li><b>第 4 题</b> · 把 <code class="inline">reader.phone</code> 从 <code class="inline">CHAR(11)</code> 改成 <code class="inline">VARCHAR(20)</code>，理由是「以后可能存带 +86 的号码」。改完用 <code class="inline">DESC reader</code> 确认，并说出：<b>为什么这个改动在表里有数据时可能变慢？</b><br><span style="color:#64748b">提示：<code class="inline">MODIFY</code> 是<b>整列重定义</b>，漏写 <code class="inline">NOT NULL</code> 这一列就变可空了——所以 <code class="inline">DESC</code> 时先看 <code class="inline">Null</code> 那一列还写着 <code class="inline">NO</code> 没有。至于「为什么慢」，关键词是<b>定长变异长</b>。</span></li>
 <li><b>第 5 题</b> · 一条 SQL 查出 <code class="inline">bookloop</code> 库里所有表的<b>表名、引擎、字符集、注释、行数估算</b>。提示：<code class="inline">information_schema.TABLES</code>。</li>
 <li><b>第 6 题</b> · 查 <code class="inline">bookloop</code> 库里所有字段：表名、字段名、类型、是否可空、默认值。按「表名 + 字段顺序」排好。提示：<code class="inline">information_schema.COLUMNS</code>，<code class="inline">ORDER BY TABLE_NAME, ORDINAL_POSITION</code>。</li>
 <li><b>第 7 题</b> · 故意制造三种失败：外键、唯一键、非空。把三条报错原文（含错误码）抄进笔记。<b>然后回答：如果只看到 <code class="inline">ERROR 1452</code>，第一反应应该查什么？</b></li>
@@ -508,7 +540,53 @@ ORDER BY TABLE_NAME;
 SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
 FROM information_schema.COLUMNS
 WHERE TABLE_SCHEMA = 'bookloop'
-ORDER BY TABLE_NAME, ORDINAL_POSITION;</pre></div><div class="warn"><b><code class="inline">TABLE_ROWS</code> 是估算值，不是精确行数。</b>InnoDB 不保存准确行数（为了并发性能），这个数字来自采样统计，<b>小表可能差好几十，大表误差一般在 10% 以内</b>。要精确用 <code class="inline">SELECT COUNT(*) FROM 表名</code>——这句会真的扫一遍，所以只在大致判断时才用 <code class="inline">TABLE_ROWS</code>。</div></details>
+ORDER BY TABLE_NAME, ORDINAL_POSITION;</pre></div><div class="warn"><b><code class="inline">TABLE_ROWS</code> 是估算值，不是精确行数。</b>InnoDB 不保存准确行数（为了并发性能），这个数字来自采样统计，<b>小表可能差好几十，大表误差一般在 10% 以内</b>。要精确用 <code class="inline">SELECT COUNT(*) FROM 表名</code>——这句会真的扫一遍，所以只在大致判断时才用 <code class="inline">TABLE_ROWS</code>。</div></details><details><summary>第 8 题操作步骤（先自己试，再点开）</summary><p>核心是<b>别手工复制 <code class="inline">\G</code> 的输出</b>。那个格式前面挂着 <code class="inline">Create Table: </code> 前缀，中间还夹着竖排对齐用的空格，拼回 SQL 文件必然出错。让 <code class="inline">mysql</code> 用批处理模式输出，拿到的就是干净的多行 DDL。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day29
+
+{
+  echo "-- day29/schema_export.sql"
+  echo "-- 导出时间: $(date '+%Y-%m-%d %H:%M:%S')"
+  echo
+  echo "CREATE DATABASE IF NOT EXISTS bookloop"
+  echo "  DEFAULT CHARACTER SET utf8mb4"
+  echo "  DEFAULT COLLATE utf8mb4_0900_ai_ci;"
+  echo "USE bookloop;"
+  echo
+  echo "SET FOREIGN_KEY_CHECKS = 0;"
+  echo
+  for t in publisher book reader loan; do
+    echo "-- ---------- $t ----------"
+    mysql -N -B -r -e "SHOW CREATE TABLE bookloop.$t" | cut -f2-
+    echo ";"
+    echo
+  done
+  echo "SET FOREIGN_KEY_CHECKS = 1;"
+} &gt; schema_export.sql</pre></div><p><b>四个关键点，少一个就出错：</b><br>① <code class="inline">-N</code> 去掉表头、<code class="inline">-B</code> 用制表符分列，于是输出变成「表名 + TAB + DDL」；<br>② <b><code class="inline">-r</code>（<code class="inline">--raw</code>）绝对不能省。</b>batch 模式默认会把字段里的换行转义成字面的 <code class="inline">\n</code>，整条 <code class="inline">CREATE TABLE</code> 会被挤成一行；加了 <code class="inline">-r</code> 才原样输出真换行；<br>③ <code class="inline">cut -f2-</code> 切掉第一列，<b>后面那些不含制表符的行会原样通过</b>，所以多行 DDL 完整保留；<br>④ 表按依赖顺序排：<code class="inline">publisher</code> 先，<code class="inline">book</code>、<code class="inline">reader</code> 次之，<code class="inline">loan</code> 最后；开头的 <code class="inline">SET FOREIGN_KEY_CHECKS = 0</code> 是双保险，万一顺序被调乱也能导进去。</p><p>导出完先自检，<b>这时候还什么都别删</b>：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>grep -c "CREATE TABLE" schema_export.sql
+head -12 schema_export.sql</pre></div><pre class="out">4
+-- day29/schema_export.sql
+-- 导出时间: 2026-12-02 17:30:41
+
+CREATE DATABASE IF NOT EXISTS bookloop
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_0900_ai_ci;
+USE bookloop;
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- ---------- publisher ----------
+CREATE TABLE `publisher` (</pre><p><b>第一行必须是 <code class="inline">4</code>。</b><code class="inline">head</code> 那段看两件事：开头的 <code class="inline">USE bookloop;</code> 有没有在，以及每张表前面那行 <code class="inline">-- ---------- 表名 ----------</code> 是不是都齐了。<b>少了 4 张表里的任何一张，后面恢复必然缺表。</b></p><div class="danger"><b>删库之前，先在临时库里试恢复一次。</b>「备份没验证过，等于没有备份」——把库名整体替换掉，导进一个临时库试：</div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>sed 's/bookloop/bookloop_test/g' schema_export.sql &gt; /tmp/try.sql
+mysql &lt; /tmp/try.sql
+mysql -e "SHOW TABLES FROM bookloop_test;"
+mysql -e "DROP DATABASE bookloop_test;"</pre></div><pre class="out">Tables_in_bookloop_test
+book
+loan
+publisher
+reader</pre><p><b>临时库能看到四张表，这份备份才可信。</b>真删之前，库里的数据就靠它兜底了。确认无误再动真库：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>mysql -e "DROP DATABASE bookloop;"
+mysql &lt; schema_export.sql
+mysql -e "SHOW TABLES FROM bookloop;"</pre></div><pre class="out">Tables_in_bookloop
+book
+loan
+publisher
+reader</pre><div class="ok"><b>四张表回来了，就说明导出文件是对的。</b><br><b>但别拿 <code class="inline">COUNT(*)</code> 去验数据——<code class="inline">SHOW CREATE TABLE</code> 只导结构，不导数据，恢复出来是四张空表，查到 <code class="inline">0</code> 是对的。</b><br>要连数据一起备，用另一条命令：<br><code class="inline">mysqldump --single-transaction --set-gtid-purged=OFF bookloop &gt; day29_full.sql</code><br>它导出的文件开头会自带 <code class="inline">DROP TABLE IF EXISTS</code> 和 <code class="inline">SET FOREIGN_KEY_CHECKS=0</code>，<b>生产环境做备份用的就是它，不是 <code class="inline">SHOW CREATE TABLE</code></b>。今天先手写一遍，是为了让你看清导出文件里到底有什么。</div><div class="warn"><b>恢复时报错，先看错误号：</b><br>· <code class="inline">ERROR 1046 No database selected</code> —— 导出文件里漏了 <code class="inline">USE bookloop;</code>；<br>· <code class="inline">ERROR 1050 Table already exists</code> —— 库里还有旧表，说明 <code class="inline">DROP DATABASE</code> 没执行；<br>· <code class="inline">ERROR 1826 Duplicate foreign key constraint name</code> —— 外键名在<b>库内</b>唯一，重复导入撞名，同样是因为旧表还在；<br>· <code class="inline">ERROR 1064</code> 指向某一行 —— 多半是文件被编辑器改了换行或编码，用 <code class="inline">head</code> 看那几行。</div></details>
 </section>
 
 <section>
