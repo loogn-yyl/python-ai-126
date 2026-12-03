@@ -334,7 +334,7 @@ WHERE t.均价 &gt; 60;</pre></div>
 <pre class="out">+----------+--------+
 | category | 均价   |
 +----------+--------+
-| 计算机   | 102.60 |
+| 计算机   | 108.75 |
 | 历史     |  68.00 |
 +----------+--------+</pre>
 <div class="ok"><b>派生表必须起别名</b>（这里的 <code class="inline">AS t</code>），否则报 <code class="inline">Every derived table must have its own alias</code>。<b>MySQL 5.7 起优化器会把派生表「合并」进外层查询</b>，很多情况下不会真的物化成临时表，所以性能通常不用担心。<b>但 8.0 之前派生表不能建索引，大结果集还是会慢。</b></div>
@@ -419,7 +419,7 @@ ORDER BY 本数 DESC;</pre></div>
 <pre class="out">+----------+------+
 | 分类     | 本数 |
 +----------+------+
-| 计算机   |    5 |
+| 计算机   |    4 |
 | 科幻     |    3 |
 | 历史     |    2 |
 | 古典文学 |    2 |

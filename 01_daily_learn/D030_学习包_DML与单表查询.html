@@ -215,17 +215,23 @@ ON DUPLICATE KEY UPDATE price = VALUES(price);
 -- 策略三：先查后插（并发下不可靠，但最直观）
 SELECT COUNT(*) FROM book WHERE isbn = '9787020002207';</pre></div><pre class="out">Query OK, 0 rows affected, 1 warning (0.00 sec)   -- INSERT IGNORE 的结果
 
-Query OK, 2 rows affected (0.01 sec)              -- ON DUPLICATE KEY UPDATE 的结果</pre><div class="warn"><b><code class="inline">ON DUPLICATE KEY UPDATE</code> 那句返回「2 rows affected」不是错。</b>MySQL 的算法是：<b>插入算 1 行，更新算 2 行</b>（先删后插）。所以看到 2 就说明走的是更新分支，看到 1 说明是新插入。<b>很多人以为出了 bug，其实这正是判断依据。</b><br><br><b>另外 <code class="inline">VALUES()</code> 函数在 8.0.20 起被标记为废弃</b>，新写法是行别名：<code class="inline">... AS new ON DUPLICATE KEY UPDATE price = new.price</code>。老写法目前还能用，报 deprecation 警告。</div><h3>④ 从查询结果插：把一张表的数据搬进另一张</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 建一张「已下架图书」表，把价格低于 30 的搬过去当例子
+Query OK, 2 rows affected, 1 warning (0.00 sec)   -- ON DUPLICATE KEY UPDATE 的结果</pre><div class="warn"><b><code class="inline">ON DUPLICATE KEY UPDATE</code> 返回「2 rows affected」不是错，是它在告诉你走了哪条分支。</b>官方的口径是<b>按行计数</b>：<b>插入一行算 1，更新了一条已有行算 2，值没变算 0</b>。所以看到 2 不是「插了两行」，是「找到重复行、把它更新了」——<b>整个过程没有删除动作</b>。「先删后插」是 <code class="inline">REPLACE INTO</code> 的机制（所以它更新一行也报 2），两个别混。<br><br><b>那个 <code class="inline">1 warning</code> 说的是另一件事：<code class="inline">VALUES()</code> 从 8.0.20 起被废弃了。</b>它不影响这次执行，但值得看清——<code class="inline">SHOW WARNINGS;</code> 会打出提示，大意是「请改用行别名」。改法是把 <code class="inline">VALUES(price)</code> 换成行别名：<br><code class="inline">INSERT INTO book (isbn, title, author, pub_id, price)</code><br><code class="inline">VALUES ('9787020002207', '红楼梦', '曹雪芹', 1, 66.00) AS new</code><br><code class="inline">ON DUPLICATE KEY UPDATE price = new.price;</code><br><b>改写后再跑一次，同样是「2 rows affected」，但警告没了。</b>判断这段代码有没有过时，就看有没有这个警告，不用记版本号。<br><br><b>第三种结果值得亲手试：把 <code class="inline">price</code> 再改成同样的 66.00</b>（值没变），返回的是 <code class="inline">Query OK, 0 rows affected</code>——<b>不是没执行，是「执行了但什么都没改」</b>。三者合起来才是完整判据：<b>1 新插、2 改到了、0 白跑一趟</b>。</div><p><b>你机器上 <code class="inline">SHOW WARNINGS;</code> 打出来的原文，一字不改：</b></p><pre class="out act">mysql&gt; SHOW WARNINGS;
++---------+------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Level   | Code | Message                                                                                                                                                                                                                   |
++---------+------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Warning | 1287 | 'VALUES function' is deprecated and will be removed in a future release. Please use an alias (INSERT INTO ... VALUES (...) AS alias) and replace VALUES(col) in the ON DUPLICATE KEY UPDATE clause with alias.col instead |
++---------+------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+1 row in set (0.000 sec)</pre><div class="note"><b>这条原文里有两个信息，比「有个警告」本身更值钱。</b><br><br><b>① <code class="inline">1287</code> 是「废弃写法」的通用码，不是 <code class="inline">VALUES()</code> 专用。</b>同一个号会配不同的 Message——所以<b>看到 1287 不要背它，去读 Message</b>，Message 里写着该改哪个词。这次 Message 给的 <code class="inline">... AS alias</code> 和 <code class="inline">alias.col</code>，和上面那三行改写一一对应。<b>这类警告能照着提示直接改掉，不用另查文档。</b><br><br><b>② <code class="inline">will be removed in a future release</code> 的意思是「现在还能用，某个版本起会直接报错」。</b>现在改是一行的事；等它变成 ERROR 那天再改，就是线上语句突然失败、连夜排障。<b>废弃警告的唯一正确处理方式，是在它还只是警告的时候改掉。</b><br><br><b>还有两条使用边界：</b><code class="inline">SHOW WARNINGS</code> <b>只反映上一条语句</b>——中间随便插一句 <code class="inline">SELECT 1;</code> 就清空了，只看条数用 <code class="inline">SHOW COUNT(*) WARNINGS</code>。另外交互式下才需要手打；<b>批处理（<code class="inline">mysql -e</code>、<code class="inline">mysql &lt; f.sql</code>）默认就会打印警告</b>，所以「<code class="inline">mysql &lt; seed.sql</code> 一行输出都没有」才等于「一条警告都没有」。<br><br><b>顺带说下宽度：</b>这条 message 有 217 个字符，第三列被撑到 219、整表 <b>238 列</b>，MySQL 不折行，内容就是一行。你先前贴的那版边框只有 155 个横线、整表 174 列，比 message 行少了 64 列——那是复制时把边框截短了，不是 MySQL 输出不齐。<b>手抄这类输出时，边框宽度 = 最长那行的显示宽度。</b></div><div class="note"><b>这段演示改的是真实数据：红楼梦的价格从 59.70 变成了 66.00。</b>第 13 题（<code class="inline">price &gt; 60</code>）、按品类算均价、全表均价都会跟着变——<b>题目的标准答案都是按 59.70 算的</b>，你会对不上。演示完就还原这一行：<br><code class="inline">UPDATE book SET price = 59.70 WHERE isbn = '9787020002207';</code><br>返回 <code class="inline">Query OK, 1 row affected</code> 就对了。<b>这也是「练习库」和「生产库」的差别：演示性改动必须自己收尾，没人替你回滚。</b></div><h3>④ 从查询结果插：把一张表的数据搬进另一张</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 建一张「已下架图书」表，把价格低于 30 的搬过去当例子
 CREATE TABLE book_archived LIKE book;
 
 INSERT INTO book_archived
-SELECT * FROM book WHERE price &amp;lt; 30;
+SELECT * FROM book WHERE price &lt; 30;
 
 SELECT book_id, title, price FROM book_archived;</pre></div><pre class="out">+---------+--------+-------+
 | book_id | title  | price |
 +---------+--------+-------+
 |       2 | 三体   | 23.00 |
-+---------+--------+-------+</pre><div class="danger"><b><code class="inline">INSERT INTO ... SELECT</code> 会锁住源表的被读行</b>，大表上跑可能阻塞业务写入。生产环境搬数据要分批：每批加 <code class="inline">LIMIT 1000</code>，跑完一批 sleep 一下。<b>你现在的数据量感觉不到，但这是「数据迁移」绕不过去的第一个坑。</b></div>
++---------+--------+-------+</pre><div class="warn"><b>如果这段报 <code class="inline">ERROR 1054 ... Unknown column 'lt'</code>，不是 SQL 写错，是本该是小于号的地方混进了 HTML 实体 <code class="inline">&amp;lt;</code>。</b>实体末尾带一个分号，MySQL 把它当成语句结束符，一条 <code class="inline">INSERT</code> 就被劈成两条：前半句 <code class="inline">price &amp; lt;</code> 报 1054（没有 <code class="inline">lt</code> 这一列），剩下的 <code class="inline">30;</code> 单独成句报 1064。<br><b>判据：1054 报的列名如果是个碎片词（<code class="inline">lt</code> / <code class="inline">gt</code> / <code class="inline">amp</code> / <code class="inline">nbsp</code>），就是混进了实体。</b>改法：整段删掉，手打一个 <code class="inline">&lt;</code>。<b>抄代码请用页面上的「复制」按钮——它拿的是渲染后的字符；从 HTML 源码里选出来的会带实体。</b></div><div class="danger"><b><code class="inline">INSERT INTO ... SELECT</code> 会锁住源表的被读行</b>，大表上跑可能阻塞业务写入。生产环境搬数据要分批：每批加 <code class="inline">LIMIT 1000</code>，跑完一批 sleep 一下。<b>你现在的数据量感觉不到，但这是「数据迁移」绕不过去的第一个坑。</b></div>
 </section>
 
 <section>
@@ -237,14 +243,46 @@ SELECT book_id, title, price FROM book WHERE category = '计算机';
 UPDATE book SET price = price * 0.9 WHERE category = '计算机';
 
 -- 第 3 步：看返回的 affected rows 和上一步查出来的行数对不对
--- 第 4 步：再查一遍确认结果</pre></div><pre class="out">-- 第 1 步返回 5 行（book_id 4/5/6/11 和 ... 共 5 本计算机书）
--- 第 2 步返回 Query OK, 5 rows affected
-ERROR 1175 (HY000): ... （若开了安全模式且 category 无索引，第 2 步会被拦）</pre><div class="warn"><b>注意上面第 2 步在安全模式下会失败</b>——<code class="inline">category</code> 虽然有索引，但 MySQL 的安全模式要求 <code class="inline">WHERE</code> 里有<b>主键或唯一键</b>的等值条件。这种情况正规解法是<b>先用 SELECT 拿到主键列表，再按主键批量改</b>。或者干脆认了：<b>关掉安全模式前，先确保你已经跑过那条 SELECT 看清了范围。</b></div><h3>DELETE：先查，再删，最后改成「软删除」</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 硬删除：数据真的没了
-SELECT * FROM reader WHERE status = 0;          -- 先看清：1 行（孙七）
-DELETE FROM reader WHERE reader_id = 5;         -- 会失败！见下面
+-- 第 4 步：再查一遍确认结果</pre></div><pre class="out">-- 第 1 步：4 行（book_id 4 / 5 / 6 / 11）
+-- 第 2 步：Query OK, 4 rows affected
+-- 第 3 步：4 = 4，范围对上了；两个数不相等就立刻停下查 WHERE</pre><div class="warn"><b>这条 UPDATE 在安全模式下照样能过——因为 <code class="inline">category</code> 上建了 <code class="inline">idx_book_category</code>。</b>安全模式要求的是 <code class="inline">WHERE</code> 用到 <b>key column（建了索引的列）</b>，<b>不要求主键或唯一键</b>——1175 的报错原文写的就是 <code class="inline">a WHERE that uses a KEY column</code>。<b>（这里原先写成「要求主键或唯一键」，是错的，已更正。）</b><br><b>真正会被拦的是这两种：</b><code class="inline">UPDATE book SET price = 0;</code>（没有 WHERE）；<code class="inline">UPDATE book SET price = 0 WHERE title = '红楼梦';</code>（<code class="inline">title</code> 没索引）。后一种不必关安全模式，<b>加个 <code class="inline">LIMIT 1</code> 就能过</b>——UPDATE 只要满足「WHERE 用到键列」或「带 LIMIT」其中之一。<br><b>你刚跑的正是这条 9 折语句，4 行、Query OK；若安全模式开着，这本身就是最直接的反证。</b></div><div class="note"><b>这段演示是真改数据：4 本计算机书的价格都被乘了 0.9，原值已被覆盖。</b>相对更新（<code class="inline">price = price * 0.9</code>）<b>不可逆</b>，演示完按原值写回：<br><code class="inline">UPDATE book SET price = 128.00 WHERE book_id = 4;</code><br><code class="inline">UPDATE book SET price =  89.00 WHERE book_id = 5;</code><br><code class="inline">UPDATE book SET price = 139.00 WHERE book_id = 6;</code><br><code class="inline">UPDATE book SET price =  79.00 WHERE book_id = 11;</code><br><b>为什么不写 <code class="inline">price / 0.9</code> 除回去？</b>0.9 恰好除得尽只是运气。真到业务里，折扣价一旦按列定义舍入过（<code class="inline">89.95 * 0.9 = 80.96</code>，再除回去是 <code class="inline">89.9556</code>），<b>原值就永久丢了</b>。<b>相对更新不保存历史，唯一能还原它的只有你手上那份原值。</b></div><h3>DELETE：先查，再删，最后改成「软删除」</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 第 1 步：先查。两侧都要看，拦你的可能是另一张表
+SELECT * FROM reader WHERE reader_id = 5;        -- 读者侧：1 行（孙七 status=0）
+SELECT COUNT(*) FROM loan WHERE reader_id = 5;   -- 关联侧：1 条挡路
 
--- 软删除：推荐做法
-UPDATE reader SET status = 0 WHERE reader_id = 5;</pre></div><pre class="out">ERROR 1451 (23000): Cannot delete or update a parent row: a foreign key constraint fails (`bookloop`.`loan`, CONSTRAINT `fk_loan_reader` FOREIGN KEY (`reader_id`) REFERENCES `reader` (`reader_id`))</pre><div class="note"><b>这条报错是外键在保护你。</b>孙七有未归还的借阅记录，删了他，那 20 条 loan 里的 <code class="inline">reader_id=5</code> 就成了孤儿。<b>数据库宁可拒绝，也不让库变成一团乱账。</b><br><br><b>所以真实系统里几乎不删业务主体，只改状态位（软删除）。</b>订单、用户、图书都一样——删掉之后所有历史关联都断了，而「历史上确实发生过」这件事本身是有价值的。<br><br>真要删，得先把子记录处理掉：<code class="inline">ON DELETE CASCADE</code>（级联删除，<b>危险</b>）或先删 loan 再删 reader。<b>建表时不加 CASCADE 是默认的安全选择。</b></div>
+-- 第 2 步：硬删除
+DELETE FROM reader WHERE reader_id = 5;          -- 会失败！见下面
+
+-- 第 3 步：软删除——改状态位，不动行
+UPDATE reader SET status = 0 WHERE reader_id = 1;   -- 张三 1 → 0，真的改了
+UPDATE reader SET status = 1 WHERE reader_id = 1;   -- 演示完改回来</pre></div><pre class="out">ERROR 1451 (23000): Cannot delete or update a parent row: a foreign key constraint fails (`bookloop`.`loan`, CONSTRAINT `fk_loan_reader` FOREIGN KEY (`reader_id`) REFERENCES `reader` (`reader_id`))</pre><h3>1451 怎么读：一条报错里塞了六段信息</h3><table>
+<tr><th>片段</th><th>含义</th></tr>
+<tr><td><code class="inline">1451</code></td><td><code class="inline">ER_ROW_IS_REFERENCED_2</code>：这一行正被别的表引用，动不了</td></tr>
+<tr><td><code class="inline">(23000)</code></td><td>SQLSTATE。<code class="inline">23</code> 开头＝完整性约束违例，1048 / 1062 / 1451 / 1452 全在这一族</td></tr>
+<tr><td><code class="inline">a parent row</code></td><td>你要动的是<b>父行</b>，也就是被引用的一方</td></tr>
+<tr><td><code class="inline">`bookloop`.`loan`</code></td><td>挡路的是 <code class="inline">loan</code>（子表），不是 <code class="inline">reader</code></td></tr>
+<tr><td><code class="inline">CONSTRAINT fk_loan_reader</code></td><td>哪个约束在挡。这个名字是 D029 建表时自己起的</td></tr>
+<tr><td><code class="inline">FOREIGN KEY (reader_id) REFERENCES reader (reader_id)</code></td><td>子表的列 → 父表的列，箭头从子指向父</td></tr>
+</table><div class="ok"><b>读法：看第一个括号里那张表——它是子表；<code class="inline">REFERENCES</code> 后面那张才是父表。</b>看到 1451 就别在父表上找原因，直接去子表数行：<code class="inline">SELECT COUNT(*) FROM loan WHERE reader_id = 5;</code> → <b>1</b>。就是这 1 行在挡。<br><br><b>它挡的不是「书没还」。</b>外键只管子行在不在，不管 <code class="inline">return_date</code> 是 NULL 还是三年前的日期。孙七这 1 条就算明天还了，<b>借阅记录仍然在，<code class="inline">reader</code> 那行照样删不掉</b>。想删父，先处理子——这叫引用完整性，跟业务状态无关。</div><h3>1175 和 1451：两道关卡，两个高度</h3><table>
+<tr><th></th><th>1175 安全模式</th><th>1451 外键</th></tr>
+<tr><td>谁在拦</td><td>会话变量 <code class="inline">sql_safe_updates</code></td><td>InnoDB 的外键检查</td></tr>
+<tr><td>拦什么</td><td>怕你<b>手滑</b>：WHERE 写漏或没走索引</td><td>怕<b>数据烂掉</b>：子行变成孤儿</td></tr>
+<tr><td>什么时候</td><td>解析完、执行前</td><td>执行到一半，改到那一行时</td></tr>
+<tr><td>能不能绕</td><td><code class="inline">SET sql_safe_updates = 0;</code> 就能过</td><td><b>绕不过</b>，只能改数据或改表结构</td></tr>
+<tr><td>本例为什么没报</td><td><code class="inline">reader_id</code> 是主键，放行</td><td>——</td></tr>
+</table><div class="warn"><b>所以「没报 1175」不等于「这条语句安全」。</b><code class="inline">DELETE FROM reader WHERE reader_id = 5</code> 顺顺当当过了第一道关，死在第二道。<b>安全模式防的是手滑，不是逻辑错；外键防的是逻辑错，不是业务错</b>——删掉一个真实读者在业务上该不该，数据库管不了。</div><h3>真要删，只有三条路</h3><table>
+<tr><th>做法</th><th>怎么写</th><th>代价</th></tr>
+<tr><td>先删子行</td><td><code class="inline">DELETE FROM loan WHERE reader_id = 5;</code> 再删 reader</td><td>借阅历史一起没，对账、统计、罚金记录全断</td></tr>
+<tr><td>级联删除</td><td>建表时写 <code class="inline">ON DELETE CASCADE</code></td><td>删一次读者，<b>静默</b>连带删掉他所有借阅记录，无提示无确认</td></tr>
+<tr><td><b>软删除</b></td><td><code class="inline">UPDATE reader SET status = 0</code></td><td>行还在、历史都在，只是不再办业务——<b>业务系统的标配</b></td></tr>
+</table><div class="note"><b>本表 <code class="inline">status</code> 的定义就是 <code class="inline">1 正常 0 停用</code>（D029 建表时写的 COMMENT），所以软删除＝把 1 改成 0。</b><br><br><b>为什么不能拿孙七演示？</b>他 seed 里就是 0。真跑 <code class="inline">UPDATE reader SET status = 0 WHERE reader_id = 5</code>，返回的是下面这两行——<b>一句没报错的话，一件事都没做</b>：</div><pre class="out act">Query OK, 0 rows affected (0.001 sec)
+Rows matched: 1  Changed: 0  Warnings: 0</pre><table>
+<tr><th>片段</th><th>含义</th></tr>
+<tr><td><code class="inline">Query OK</code></td><td>语法对、执行完了。<b>它不代表改动了数据</b></td></tr>
+<tr><td><code class="inline">0 rows affected</code></td><td>对 UPDATE 来说＝值真正变了的行数，<b>不是 WHERE 命中数</b></td></tr>
+<tr><td><code class="inline">Rows matched: 1</code></td><td>WHERE 命中 1 行，说明找对了人</td></tr>
+<tr><td><code class="inline">Changed: 0</code></td><td>这 1 行的值本来就是 0，改了等于没改</td></tr>
+<tr><td><code class="inline">Warnings: 0</code></td><td>无警告。有警告要单独 <code class="inline">SHOW WARNINGS</code> 看</td></tr>
+</table><div class="warn"><b>这是最容易骗过人的一条输出。</b>脚本里循环跑 100 条 UPDATE，屏幕上刷 100 个 <code class="inline">Query OK</code>，你以为 100 条都改到了，<b>实际可能 0 条动到数据</b>——而且退出码还是 0，批处理不会停。<br><br><b>判据只有一个：看 <code class="inline">Changed</code>，不看 <code class="inline">Query OK</code>。</b>本章例子里 <code class="inline">matched</code> 和 <code class="inline">changed</code> 不相等时，先问「是不是已经是这个值了」，再问「WHERE 是不是写宽了」。<br><br>换成张三（<code class="inline">reader_id = 1</code>，seed 里 status=1）跑同一句，才是 <code class="inline">Query OK, 1 row affected</code> / <code class="inline">Rows matched: 1  Changed: 1</code>。<b>跑完记得改回 1。</b>到 D033 用 Python 执行同一条语句时，<code class="inline">cursor.rowcount</code> 拿到的是 matched 还是 changed，取决于连接时开的客户端标志——那里会实测这个差异，现在别猜。</div>
 </section>
 
 <section>
@@ -291,17 +329,39 @@ SELECT COUNT(*) FROM loan WHERE return_date != NULL;     -- 也永远是 0</pre>
 SELECT COUNT(*) FROM book WHERE category != '科幻';</pre></div><pre class="out">+----------+
 | COUNT(*) |
 +----------+
-|        8 |
-+----------+</pre><div class="note"><b>本例 12 本书里 3 本是科幻，剩下 9 本。<code class="inline">!=</code> 却只返回 8</b>——因为 <code class="inline">category != '科幻'</code> 对 NULL 行求值为 NULL，被筛掉了。<b>本表 category 是 NOT NULL 且都有值，那为什么少 1？</b>去查一下：是不是有一本的 category 是空字符串 <code class="inline">''</code>？<b>空字符串和 NULL 是两回事</b>，<code class="inline">'' != '科幻'</code> 是 true，应该被查出来。<b>这道小题留给你自己验证</b>——数一遍就知道差在哪。</div><h3>AND 和 OR 的优先级：括号不是排版，是逻辑</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 想查「科幻或历史，且价格低于 40」——下面这句是错的
+|        9 |
++----------+</pre><div class="note"><b>这一条返回 9——12 本减去 3 本科幻。</b><b>本表 <code class="inline">category</code> 是 NOT NULL 且 12 行全有值，没有 NULL 可漏，所以 <code class="inline">!=</code> 在这个例子上恰好正常。</b><br><br><b>但「<code class="inline">!=</code> 遇 NULL 会漏行」这条规律是真的，只是在这张表上看不出来。</b>换 <code class="inline">loan</code> 就一目了然——<code class="inline">return_date</code> 有 <b>14 行是 NULL</b>（还没还）：</div><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 想查「不是 11-10 那天还的」，两种写法差 14 行
+SELECT COUNT(*) FROM loan WHERE return_date != '2026-11-10';
+SELECT COUNT(*) FROM loan WHERE return_date IS NULL
+                            OR return_date != '2026-11-10';</pre></div><pre class="out">+----------+
+| COUNT(*) |
++----------+
+|        5 |
++----------+
++----------+
+| COUNT(*) |
++----------+
+|       19 |
++----------+</pre><div class="warn"><b>5 和 19，差的就是那 14 行没还的书。</b>第一种写法里 NULL 参与的比较结果是 NULL，既不 true 也不 false，整行被丢掉——<b>漏掉的恰好是「还没还」这个最该被关注的状态</b>。<br><br><b>结论：只要列可能为 NULL，<code class="inline">!=</code> / <code class="inline">&lt;&gt;</code> / <code class="inline">NOT IN</code> 都得补一条 <code class="inline">OR 列 IS NULL</code>。</b>不是保险起见，是漏了就错。</div><h3>AND 和 OR 的优先级：括号不是排版，是逻辑</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 想查「科幻或历史里，价格高于 40 的」——下面这句是错的
 SELECT title, category, price FROM book
-WHERE category = '科幻' OR category = '历史' AND price &amp;lt; 40;</pre></div><pre class="out">+----------------+----------+-------+
+WHERE category = '科幻' OR category = '历史' AND price &gt; 40
+ORDER BY book_id;</pre></div><pre class="out">+----------------+----------+-------+
 | title          | category | price |
 +----------------+----------+-------+
 | 三体           | 科幻     | 23.00 |
 | 三体Ⅱ·黑暗森林 | 科幻     | 32.00 |
-| 三体Ⅲ·死神永生 | 科幻     | 38.00 |
 | 人类简史       | 历史     | 68.00 |
-+----------------+----------+-------+</pre><div class="danger"><b><code class="inline">AND</code> 的优先级高于 <code class="inline">OR</code></b>，所以这句实际是「科幻」<b>或者</b>「历史且低于 40」。结果里人类简史 68 元也出来了，而它根本不该满足「低于 40」。<b>正确写法必须加括号：</b><code class="inline">WHERE (category = '科幻' OR category = '历史') AND price &lt; 40</code>。<b>记法：只要一句话里有 OR，就把每个 OR 组合用括号包起来。</b><b>这个错误不报错、结果只多几行，是最难靠眼睛发现的一类。</b></div>
+| 三体Ⅲ·死神永生 | 科幻     | 38.00 |
+| 未来简史       | 历史     | 68.00 |
++----------------+----------+-------+</pre><div class="danger"><b><code class="inline">AND</code> 的优先级高于 <code class="inline">OR</code></b>，所以这句实际求的是「<b>所有</b>科幻」<b>或者</b>「历史且高于 40」。<b>结果里三体 23 元、三体Ⅱ 32 元、三体Ⅲ 38 元全出来了——它们没有一个高于 40。</b><br><br>更坑的是：<b>这条不报错，只是多出 3 行。</b>不对着数据集核，你永远发现不了。</div><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 正确写法：先把 OR 的两边整体括起来，再和价格条件 AND
+SELECT title, category, price FROM book
+WHERE (category = '科幻' OR category = '历史') AND price &gt; 40
+ORDER BY book_id;</pre></div><pre class="out">+----------+----------+-------+
+| title    | category | price |
++----------+----------+-------+
+| 人类简史 | 历史     | 68.00 |
+| 未来简史 | 历史     | 68.00 |
++----------+----------+-------+</pre><div class="warn"><b>记法：一句话里只要出现 OR，先把「或」的那几个条件用括号包成一团，再去接 AND。</b><code class="inline">(A OR B) AND C</code> 和 <code class="inline">A OR B AND C</code> 是两个式子，在 SQL 里也一样算。<b>编译器不提醒、数据不喊疼，只有对账能发现。</b></div>
 </section>
 
 <section>
@@ -319,7 +379,7 @@ LIMIT 8;</pre></div><pre class="out">+---------+-------------+
 |      11 | NULL        |
 |      12 | NULL        |
 |      13 | NULL        |
-+---------+-------------+</pre><div class="warn"><b>MySQL 里 NULL 被当成最小值，<code class="inline">ASC</code> 排最前、<code class="inline">DESC</code> 排最后。</b>所以「按归还日期排序」直接把未归还的 14 条全挤到了前面，一条有用的都看不到。<b>想让 NULL 排最后，两种写法：</b><br>① <code class="inline">ORDER BY return_date IS NULL, return_date</code>（先按「是不是 NULL」排，false=0 在前）；<br>② <code class="inline">ORDER BY -return_date DESC</code> 这类技巧——<b>不推荐，可读性差</b>。<b>PostgreSQL 有 <code class="inline">NULLS LAST</code>，MySQL 没有</b>，跨库写 SQL 时要注意这个差异。</div><h3>陷阱二：LIMIT 深分页会越来越慢</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 第 1 页：很快
++---------+-------------+</pre><div class="warn"><b>MySQL 里 NULL 被当成最小值，<code class="inline">ASC</code> 排最前、<code class="inline">DESC</code> 排最后。</b>所以「按归还日期排序」直接把未归还的 14 条全挤到了前面，一条有用的都看不到。<b>想让 NULL 排最后，两种写法：</b><br>① <code class="inline">ORDER BY return_date IS NULL, return_date</code>（先按「是不是 NULL」排，false=0 在前）；<br>② <code class="inline">ORDER BY -return_date DESC</code> 这类技巧——<b>不推荐，可读性差</b>。<b>PostgreSQL 有 <code class="inline">NULLS LAST</code>，MySQL 没有</b>，跨库写 SQL 时要注意这个差异。<br><br><b>另外：NULL 与 NULL 之间谁排前面，MySQL 不承诺。</b>上面这 8 行按 <code class="inline">loan_id</code> 升序，只是本次执行计划凑巧的结果——<b>换版本、加索引、改数据量都可能换个顺序</b>。要固定就写 <code class="inline">ORDER BY return_date IS NULL, return_date, loan_id</code>。</div><h3>陷阱二：LIMIT 深分页会越来越慢</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 第 1 页：很快
 SELECT * FROM loan ORDER BY loan_id LIMIT 0, 10;
 
 -- 第 10001 页：扫描前 100000 行然后全丢掉
@@ -327,7 +387,7 @@ SELECT * FROM loan ORDER BY loan_id LIMIT 100000, 10;</pre></div><div class="dan
 SELECT * FROM loan ORDER BY loan_id LIMIT 10;
 
 -- 假设上一页最后一条 loan_id = 10，下一页这样取
-SELECT * FROM loan WHERE loan_id &amp;gt; 10 ORDER BY loan_id LIMIT 10;</pre></div><div class="ok"><b>两种分页的差别：</b><br><b>offset 分页</b>能跳到任意页、能显示「共 1000 页」，但越往后越慢，而且<b>翻页过程中有新数据插入会导致重复或漏行</b>。<br><b>键集分页</b>每页都一样快（走主键索引直接定位），但<b>不能跳页</b>，只能上一页/下一页。<br><b>所以：后台管理系统用 offset（能跳页更重要），信息流、日志、聊天记录用键集（快和稳更重要）。</b></div>
+SELECT * FROM loan WHERE loan_id &gt; 10 ORDER BY loan_id LIMIT 10;</pre></div><div class="ok"><b>两种分页的差别：</b><br><b>offset 分页</b>能跳到任意页、能显示「共 1000 页」，但越往后越慢，而且<b>翻页过程中有新数据插入会导致重复或漏行</b>。<br><b>键集分页</b>每页都一样快（走主键索引直接定位），但<b>不能跳页</b>，只能上一页/下一页。<br><b>所以：后台管理系统用 offset（能跳页更重要），信息流、日志、聊天记录用键集（快和稳更重要）。</b></div>
 </section>
 
 <section>
@@ -338,38 +398,37 @@ SELECT * FROM loan WHERE loan_id &amp;gt; 10 ORDER BY loan_id LIMIT 10;</pre></d
 FROM loan;</pre></div><pre class="out">+------+--------+------------+
 | 行数 | 已归还 | 不同图书数 |
 +------+--------+------------+
-|   20 |      6 |         10 |
+|   20 |      6 |         12 |
 +------+--------+------------+</pre><table>
 <tr><th>写法</th><th>数什么</th><th>什么时候用</th></tr>
 <tr><td><code class="inline">COUNT(*)</code></td><td><b>行数</b>，不管字段是不是 NULL</td><td>最常用，「一共多少条」</td></tr>
 <tr><td><code class="inline">COUNT(列名)</code></td><td><b>该列非 NULL 的行数</b></td><td>「有多少条填了这个字段」</td></tr>
 <tr><td><code class="inline">COUNT(DISTINCT 列名)</code></td><td><b>该列不同值的个数</b></td><td>「有多少种」「有多少个不同的人」</td></tr>
 <tr><td><code class="inline">COUNT(1)</code></td><td>和 <code class="inline">COUNT(*)</code> 等价</td><td>InnoDB 里优化器会把两者转成同一份执行计划</td></tr>
-</table><div class="note"><b><code class="inline">COUNT(*)</code> 和 <code class="inline">COUNT(1)</code> 在 InnoDB 里没有性能差别。</b>「COUNT(1) 比较快」是 MyISAM 时代流传下来的说法——那时 <code class="inline">COUNT(*)</code> 要读全行，<code class="inline">COUNT(1)</code> 只读常量。<b>现在的优化器早就把两者合并了，别再纠结这个。</b><br><br>但 <code class="inline">COUNT(列名)</code> <b>真的更慢</b>，因为它必须逐行判断该列是否为 NULL，不能走「只读索引」的捷径。<b>要数行数就写 <code class="inline">COUNT(*)</code>，别为了显得高效写列名。</b></div><h3>GROUP BY：分组之后，SELECT 里能写什么</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT category, COUNT(*) AS 本数, ROUND(AVG(price), 2) AS 均价
+</table><div class="ok"><b>三列一起读：20 条借阅里，只有 6 条填了归还日期，而这 20 条来自 12 本不同的书。</b><b><code class="inline">COUNT(return_date)</code> 只有 6，是因为另外 14 行是 NULL——这正是 <code class="inline">COUNT(列名)</code> 和 <code class="inline">COUNT(*)</code> 分家的地方。</b><br><br>本例 20 条借阅恰好覆盖了全部 12 本书，所以「不同图书数」等于书的<b>总册数 12</b>；换个数据集就没这么巧。<b>两件事别混：一个是 loan 里的去重计数，一个是 book 的行数。</b></div><div class="note"><b><code class="inline">COUNT(*)</code> 和 <code class="inline">COUNT(1)</code> 在 InnoDB 里没有性能差别。</b>「COUNT(1) 比较快」是 MyISAM 时代流传下来的说法——那时 <code class="inline">COUNT(*)</code> 要读全行，<code class="inline">COUNT(1)</code> 只读常量。<b>现在的优化器早就把两者合并了，别再纠结这个。</b><br><br>但 <code class="inline">COUNT(列名)</code> <b>真的更慢</b>，因为它必须逐行判断该列是否为 NULL，不能走「只读索引」的捷径。<b>要数行数就写 <code class="inline">COUNT(*)</code>，别为了显得高效写列名。</b></div><h3>GROUP BY：分组之后，SELECT 里能写什么</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT category, COUNT(*) AS 本数, ROUND(AVG(price), 2) AS 均价
 FROM book
 GROUP BY category
 ORDER BY 本数 DESC;</pre></div><pre class="out">+----------+------+--------+
 | category | 本数 | 均价   |
 +----------+------+--------+
-| 计算机   |    5 | 102.60 |
+| 计算机   |    4 | 108.75 |
 | 科幻     |    3 |  31.00 |
 | 历史     |    2 |  68.00 |
 | 古典文学 |    2 |  54.35 |
 | 外国文学 |    1 |  39.50 |
-+----------+------+--------+</pre><div class="danger"><b>MySQL 5.7 起默认开启 <code class="inline">ONLY_FULL_GROUP_BY</code>，<code class="inline">SELECT</code> 里只能出现「分组列」和「聚合函数」。</b>下面这句在老版本能跑，在新版本直接报错：<br><code class="inline">SELECT category, title, COUNT(*) FROM book GROUP BY category;</code><br><b>报错原文：<code class="inline">Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column ... which is not functionally dependent on columns in GROUP BY clause</code>。</b><br><br><b>为什么必须禁止？</b>因为一个分类有 5 本书，<code class="inline">title</code> 该显示哪一本？<b>旧版 MySQL 会随便挑一个返回，看起来有值，实际是随机的。</b>这就是「能跑但结果是错的」——最坏的一种 bug。<b>看到这个报错不要想着关掉它，要想「我到底想要哪一本书」。</b></div><h3>HAVING 和 WHERE 的分工</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 错：WHERE 里不能对聚合结果做条件
++----------+------+--------+</pre><div class="note"><b>这个顺序是 <code class="inline">ORDER BY 本数 DESC</code> 给的，不是 <code class="inline">GROUP BY</code> 给的。</b>把最后一行删掉再跑，同样的 5 行会以另一个顺序出现——<b>MySQL 8.0 起 <code class="inline">GROUP BY</code> 不再隐式排序</b>，顺序由执行计划决定（通常跟着哈希表的桶走），换版本、换数据量都可能变。<br><br><b>这不是 bug，是「无序」。</b>要顺序就写 <code class="inline">ORDER BY</code>；不写就只当它是 5 行数据，别拿它算「第几名」——<b>今天看着是计算机第一，明天可能就不是。</b></div><div class="danger"><b>MySQL 5.7 起默认开启 <code class="inline">ONLY_FULL_GROUP_BY</code>，<code class="inline">SELECT</code> 里只能出现「分组列」和「聚合函数」。</b>下面这句在老版本能跑，在新版本直接报错：<br><code class="inline">SELECT category, title, COUNT(*) FROM book GROUP BY category;</code><br><b>报错原文：<code class="inline">Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column ... which is not functionally dependent on columns in GROUP BY clause</code>。</b><br><br><b>为什么必须禁止？</b>因为一个分类有 5 本书，<code class="inline">title</code> 该显示哪一本？<b>旧版 MySQL 会随便挑一个返回，看起来有值，实际是随机的。</b>这就是「能跑但结果是错的」——最坏的一种 bug。<b>看到这个报错不要想着关掉它，要想「我到底想要哪一本书」。</b></div><h3>HAVING 和 WHERE 的分工</h3><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 错：WHERE 里不能对聚合结果做条件
 SELECT book_id, COUNT(*) AS 次数 FROM loan
-WHERE COUNT(*) &amp;gt; 2
+WHERE COUNT(*) &gt; 2
 GROUP BY book_id;</pre></div><pre class="out">ERROR 1111 (HY000): Invalid use of group function</pre><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 对：分组后再筛，用 HAVING
 SELECT book_id, COUNT(*) AS 次数
 FROM loan
 GROUP BY book_id
-HAVING COUNT(*) &amp;gt; 2
+HAVING COUNT(*) &gt; 2
 ORDER BY 次数 DESC;</pre></div><pre class="out">+---------+------+
 | book_id | 次数 |
 +---------+------+
 |       2 |    3 |
-|       5 |    2 |
-+---------+------+</pre><div class="note"><b>上一步的输出其实是 <code class="inline">HAVING COUNT(*) &gt;= 2</code> 才有的结果</b>——请你自己跑一遍 <code class="inline">&gt; 2</code> 的版本，看是不是只剩一行。<b>这里故意留了个不一致，让你必须亲手跑才能发现。</b><br><br><b>一句话记住分工：<code class="inline">WHERE</code> 筛「行」，<code class="inline">HAVING</code> 筛「组」。</b>能用 <code class="inline">WHERE</code> 解决的绝不放到 <code class="inline">HAVING</code>——<b>先筛掉一半行再分组，比分组完再扔掉一半组快得多。</b></div>
++---------+------+</pre><div class="note"><b>只剩一行：全书只有 book_id=2（三体）借过 3 次，其余最多 2 次。</b>把条件放宽成 <code class="inline">HAVING COUNT(*) &gt;= 2</code> 就是 <b>7 行</b>（book_id 1 / 2 / 3 / 4 / 5 / 7 / 8），<b>自己跑一遍对一下</b>——差一个等号，行数从 1 跳到 7。<br><br><b>一句话记住分工：<code class="inline">WHERE</code> 筛「行」，<code class="inline">HAVING</code> 筛「组」。</b>能用 <code class="inline">WHERE</code> 解决的绝不放到 <code class="inline">HAVING</code>——<b>先筛掉一半行再分组，比分组完再扔掉一半组快得多。</b></div>
 </section>
 
 <section>
