@@ -387,7 +387,7 @@ SELECT * FROM loan ORDER BY loan_id LIMIT 100000, 10;</pre></div><div class="dan
 SELECT * FROM loan ORDER BY loan_id LIMIT 10;
 
 -- 假设上一页最后一条 loan_id = 10，下一页这样取
-SELECT * FROM loan WHERE loan_id &gt; 10 ORDER BY loan_id LIMIT 10;</pre></div><div class="ok"><b>两种分页的差别：</b><br><b>offset 分页</b>能跳到任意页、能显示「共 1000 页」，但越往后越慢，而且<b>翻页过程中有新数据插入会导致重复或漏行</b>。<br><b>键集分页</b>每页都一样快（走主键索引直接定位），但<b>不能跳页</b>，只能上一页/下一页。<br><b>所以：后台管理系统用 offset（能跳页更重要），信息流、日志、聊天记录用键集（快和稳更重要）。</b></div>
+SELECT * FROM loan WHERE loan_id &gt; 10 ORDER BY loan_id LIMIT 10;</pre></div><div class="ok"><b>两种分页的差别：</b><br><b>offset 分页</b>能跳到任意页、能显示「共 1000 页」，但越往后越慢，而且<b>翻页过程中有新数据插入会导致重复或漏行</b>。<br><b>键集分页</b>每页都一样快（走主键索引直接定位），但<b>不能跳页</b>，只能上一页/下一页。<br><b>所以：后台管理系统用 offset（能跳页更重要），信息流、日志、聊天记录用键集（快和稳更重要）。</b></div><div class="warn"><b>键集分页的锚点必须是 <code class="inline">ORDER BY</code> 那一列，不能拿主键凑。</b>上面例子成立，是因为它 <code class="inline">ORDER BY loan_id</code>，排序键恰好就是主键。<br><br><b>换个排法就出事：</b>想按借出日期倒序翻页，却拿主键当锚点——<code class="inline">SELECT * FROM loan ORDER BY borrow_date DESC LIMIT 5, 5;</code>和 <code class="inline">... WHERE loan_id &lt; 16 ORDER BY borrow_date DESC LIMIT 5;</code>在<b>本 seed 里结果一样</b>（1~15 号借阅刚好按日期递增录入），<b>但这是巧合，不是等价。</b><br>真实数据里补录一条 11 月的旧借阅（<code class="inline">loan_id = 21</code>），第二页就会把它挤掉、或者把第 5 条重复读一遍——<b>不报错，静默漏行</b>。<b>判据：锚点列 = 排序键，两个条件缺一不可。</b></div>
 </section>
 
 <section>
@@ -454,7 +454,7 @@ ORDER BY 次数 DESC;</pre></div><pre class="out">+---------+------+
 <li><b>18</b> · 一条语句查出：图书总数、最高价、最低价、平均价（平均价保留 2 位）。</li>
 <li><b>19</b> · 查一共有几种不同的图书分类（去重计数）。</li>
 <li><b>20</b> · 查「未归还 且 已过到期日（以 2026-12-01 为今天）」的记录，显示 loan_id、book_id、due_date，按 due_date 升序。<b>再数一下：应该正好 4 条。</b></li>
-</ul><details><summary>参考答案（先自己做）</summary><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 1
+</ul><div class="note"><b><code class="inline">BETWEEN</code> 用在数字上就是闭区间，和 <code class="inline">&gt;= AND &lt;=</code> 完全等价</b>——执行计划都一样，第 5 题写哪种都算对。<br><br><b>真正会吃亏的是日期时间列。</b>本表 <code class="inline">due_date</code> 是 <code class="inline">DATE</code>，只存年月日，<code class="inline">BETWEEN '2026-11-15' AND '2026-11-16'</code> 两头都含，两天一条不漏。<b>但如果这列改成 <code class="inline">DATETIME</code>（比如以后加个 <code class="inline">created_at</code> 记录借出时刻），右边就会被补成 <code class="inline">'2026-11-16 00:00:00'</code>，11-16 当天 08:30 借出的全被漏掉。</b><br><b>所以日期时间区间一律写半开区间：</b><code class="inline">&gt;= '2026-11-15' AND &lt; '2026-11-17'</code>——左边闭、右边开，不管列是 DATE 还是 DATETIME 都正好两天。</div><details><summary>参考答案（先自己做）</summary><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 1
 SELECT title, price FROM book ORDER BY price DESC;
 
 -- 2
@@ -489,7 +489,8 @@ WHERE borrow_date &gt; '2026-11-15' ORDER BY borrow_date;
 SELECT category, COUNT(*) AS 本数 FROM book
 GROUP BY category ORDER BY 本数 DESC;
 
--- 12   WHERE 先筛行，GROUP BY 再分组，HAVING 最后筛组
+-- 12   WHERE 先筛行 → GROUP BY 分组 → HAVING 筛组
+--      注：本例 price 是 NOT NULL，WHERE 那行其实是多余的；AVG 本身就忽略 NULL
 SELECT category, ROUND(AVG(price), 2) AS 均价 FROM book
 WHERE price IS NOT NULL
 GROUP BY category
@@ -523,7 +524,7 @@ SELECT COUNT(DISTINCT category) AS 分类数 FROM book;
 -- 20   两个条件缺一不可：没还 + 已过期
 SELECT loan_id, book_id, due_date FROM loan
 WHERE return_date IS NULL AND due_date &lt; '2026-12-01'
-ORDER BY due_date;</pre></div></details><div class="warn"><b>第 20 题只写 <code class="inline">due_date &lt; '2026-12-01'</code> 会得到 14 行而不是 4 行。</b>因为已归还的记录里也有到期日在 11 月的——<b>它们「逾期过但已经还了」，不算当前逾期</b>。<b>这是业务语义题，不是语法题：写 SQL 之前必须先想清楚「逾期」到底怎么定义。</b></div><details><summary>第 12 题为什么多写了一个 <code class="inline">WHERE price IS NOT NULL</code></summary>本例 <code class="inline">price</code> 是 <code class="inline">NOT NULL</code> 且都有值，所以这句<b>当前不起作用</b>。写它有两个理由：<b>① 防御性——将来某天有人把字段改成可空，这句能保证 <code class="inline">AVG</code> 不被 NULL 拉偏</b>；<b>② <code class="inline">AVG</code> 会忽略 NULL 而不是当 0 算</b>，所以「平均值」在有空值时可能和你以为的不一样——10 个学生里 5 个没填分数，<code class="inline">AVG(score)</code> 算的是「填了的 5 个人的平均」，不是「10 个人里有 5 个 0 分」。<b>这个语义差别经常导致报表数字对不上。</b></details>
+ORDER BY due_date;</pre></div></details><div class="warn"><b>第 20 题的关键是「两个条件都对」：</b><br>· 只写 <code class="inline">return_date IS NULL</code> → <b>14 行</b>，这是「所有没还的书」；<br>· 只写 <code class="inline">due_date &lt; '2026-12-01'</code> → <b>9 行</b>，因为里面混进了「11 月就到期、但已经还了」的；<br>· 两个都写 → <b>4 行</b>，这才是「现在该催的书」。<br><b>14 / 9 / 4 三个数字，是三种不同的业务含义，不是三种写法。</b><b>这是业务语义题，不是语法题：写 SQL 之前必须先想清楚「逾期」到底怎么定义。</b></div><details><summary>第 12 题为什么多写了一个 <code class="inline">WHERE price IS NOT NULL</code></summary>本例 <code class="inline">price</code> 是 <code class="inline">NOT NULL</code> 且都有值，所以这句<b>当前不起作用</b>。写它有两个理由：<b>① 防御性——将来某天有人把字段改成可空，这句能保证 <code class="inline">AVG</code> 不被 NULL 拉偏</b>；<b>② <code class="inline">AVG</code> 会忽略 NULL 而不是当 0 算</b>，所以「平均值」在有空值时可能和你以为的不一样——10 个学生里 5 个没填分数，<code class="inline">AVG(score)</code> 算的是「填了的 5 个人的平均」，不是「10 个人里有 5 个 0 分」。<b>这个语义差别经常导致报表数字对不上。</b></details>
 </section>
 
 <section>
@@ -532,7 +533,7 @@ ORDER BY due_date;</pre></div></details><div class="warn"><b>第 20 题只写 <c
 - 灌了 20 条借阅数据，seed.sql 已提交
 - SELECT 执行顺序：FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT
 - 三个坑：NULL 用 IS NULL 不能 =NULL；AND 优先于 OR 要加括号；LIMIT 深分页越翻越慢
-- 二十题做对 __ 道，卡住的是第 __ 题：&lt;原因&gt;</pre></div><div class="ok"><b>验收标准：</b><br>① <code class="inline">seed.sql</code> 能跑，四张表行数是 6 / 12 / 8 / 20；<br>② 二十道题全跑过，<b>至少三道题你的预期行数和实际不一样</b>（不一样才是学到了）；<br>③ 第 20 题能说清「为什么只写一个条件会得到 14 行」。<br><b>第 ② 条如果一道都没猜错，说明你题做得太顺了，回去把第 5、6、7 节重读一遍。</b></div><div class="purple"><b>明天的内容会把这些表连起来用。</b>今天所有题都只碰一张表——真实问题几乎都要跨表：<b>「借了《三体》的人还借了什么」「哪个出版社的书最受欢迎」「逾期最多的是谁」</b>。明天 D031 讲 JOIN、子查询、分组统计，今天这二十题是它的地基。</div>
+- 二十题做对 __ 道，卡住的是第 __ 题：&lt;原因&gt;</pre></div><div class="ok"><b>验收标准：</b><br>① <code class="inline">seed.sql</code> 能跑，四张表行数是 6 / 12 / 8 / 20；<br>② 二十道题全跑过，<b>至少三道题你的预期行数和实际不一样</b>（不一样才是学到了）；<br>③ 第 20 题能说清 14 / 9 / 4 三个数字各是什么含义（只写 NULL 判断 / 只写日期 / 两个都写）。<br><b>第 ② 条如果一道都没猜错，说明你题做得太顺了，回去把第 5、6、7 节重读一遍。</b></div><div class="purple"><b>明天的内容会把这些表连起来用。</b>今天所有题都只碰一张表——真实问题几乎都要跨表：<b>「借了《三体》的人还借了什么」「哪个出版社的书最受欢迎」「逾期最多的是谁」</b>。明天 D031 讲 JOIN、子查询、分组统计，今天这二十题是它的地基。</div>
 </section>
 
 <footer>

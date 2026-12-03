@@ -273,7 +273,7 @@ ORDER BY 次数 DESC;
 ```
 
 18. 一条语句查出：图书总数、最高价、最低价、平均价（平均价保留 2 位）。
-`SELECT COUNT(*) AS 图书总数, MAX(price) AS 最高价, MIn(price) AS 最低价, ROUND(AVG(price), 2) AS 平均价 FROM book;`
+`SELECT COUNT(*) AS 图书总数, MAX(price) AS 最高价, MIN(price) AS 最低价, ROUND(AVG(price), 2) AS 平均价 FROM book;`
 ```
 +--------------+-----------+-----------+-----------+
 | 图书总数     | 最高价    | 最低价    | 平均价    |
