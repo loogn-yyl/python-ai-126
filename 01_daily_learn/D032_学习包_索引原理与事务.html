@@ -163,7 +163,7 @@ SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
 <pre class="out">+----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
 | id | select_type | table    | type | possible_keys | key  | key_len | ref  |   rows | Extra       |
 +----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
-|  1 | SIMPLE      | loan_big | ALL  | NULL          | NULL | NULL    | NULL | 100124 | Using where |
+|  1 | SIMPLE      | loan_big | ALL  | NULL          | NULL | NULL    | NULL | 100000 | Using where |
 +----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
 
 +----------+
@@ -189,7 +189,7 @@ SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
 |    12500 |
 +----------+
 1 row in set (0.004 sec)</pre>
-<div class="ok"><b>三处变化，每一处都值得记住：</b><br><b>① <code class="inline">type</code> 从 <code class="inline">ALL</code> 变成 <code class="inline">ref</code></b>——从「全表扫描」变成「按索引定位」。<br><b>② <code class="inline">rows</code> 从 100124 变成 12500</b>——预估要读的行数少了 8 倍（因为 reader_id 只有 8 个值，每个值占 1/8）。<br><b>③ <code class="inline">Extra</code> 出现 <code class="inline">Using index</code></b>——这次连回表都省了，因为 <code class="inline">COUNT(*)</code> 只需要知道「有多少行」，而索引里就有全部信息（这叫覆盖索引）。<br><b>耗时从 0.031 秒降到 0.004 秒，快了近 8 倍。</b></div>
+<div class="ok"><b>三处变化，每一处都值得记住：</b><br><b>① <code class="inline">type</code> 从 <code class="inline">ALL</code> 变成 <code class="inline">ref</code></b>——从「全表扫描」变成「按索引定位」。<br><b>② <code class="inline">rows</code> 从 100000 变成 12500</b>——预估要读的行数少了 8 倍（因为 reader_id 只有 8 个值，每个值占 1/8）。<br><b>③ <code class="inline">Extra</code> 出现 <code class="inline">Using index</code></b>——这次连回表都省了，因为 <code class="inline">COUNT(*)</code> 只需要知道「有多少行」，而索引里就有全部信息（这叫覆盖索引）。<br><b>耗时从 0.031 秒降到 0.004 秒，快了近 8 倍。</b></div>
 <div class="danger"><b>但注意：这次「快 8 倍」不等于「索引万能」。</b>本例 10 万行里 <code class="inline">reader_id = 5</code> 有 12500 行，<b>命中率 12.5%</b>。如果条件改成命中 90% 的行，<b>MySQL 会主动放弃索引、改回全表扫描</b>——因为「先查索引再逐行回表」比「直接顺序扫一遍」还慢。<b>这是第 6 节要讲的「索引失效」里最反直觉的一条。</b></div>
 </section>
 
@@ -238,8 +238,17 @@ EXPLAIN SELECT book_id, title FROM book WHERE category = '科幻';
 
 -- 无回表：要的列全在索引里
 EXPLAIN SELECT book_id FROM book WHERE category = '科幻';</pre></div>
-<pre class="out">-- 第一条：Extra 显示 NULL（或 Using where），说明回表了
--- 第二条：Extra 显示 Using index，就是覆盖索引，没有回表</pre>
+<pre class="out">+----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------+
+| id | select_type | table | type | possible_keys     | key               | key_len | ref   | rows | Extra |
++----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------+
+|  1 | SIMPLE      | book  | ref  | idx_book_category | idx_book_category | 82      | const |    3 | NULL  |
++----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------+
+
++----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------------+
+| id | select_type | table | type | possible_keys     | key               | key_len | ref   | rows | Extra       |
++----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------------+
+|  1 | SIMPLE      | book  | ref  | idx_book_category | idx_book_category | 82      | const |    3 | Using index |
++----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------------+</pre>
 <div class="ok"><b><code class="inline">Extra</code> 里出现 <code class="inline">Using index</code>，意味着「这次查询完全靠索引就答完了，一次回表都没有」。</b>这是能拿到的<b>最好</b>的一种优化，因为它不增加任何存储成本——只是把 SQL 改成「只要索引里有的列」。<br><br><b>实战用法：</b>列表页只显示 id 和标题，就别 <code class="inline">SELECT *</code>。<b>把「要查的列」和「索引包含的列」对齐，是所有优化的第一招。</b></div>
 <h3>没有主键会怎样</h3>
 <div class="warn"><b>InnoDB 的表必须有聚簇索引。</b>规则依次是：① 有主键就用主键；② 没主键就用第一个「所有列都 NOT NULL 的唯一索引」；③ 都没有，<b>自动生成一个 6 字节的隐藏 <code class="inline">DB_ROW_ID</code></b>。<br><b>第三种情况下，所有二级索引存的都是这个隐藏 id。</b>如果你后来加了一个业务唯一键想当主键，<b>整个表要重建</b>——因为所有二级索引里的「主键值」都得换。<b>所以建表时一定要显式声明主键，哪怕是自增的。</b></div>
@@ -310,12 +319,16 @@ WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08
 <section>
   <h2><span class="n">6</span>索引失效的六种情况：为什么加了索引还是慢</h2>
 <h3>① 对索引列做运算或套函数</h3>
-<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 用不上索引：对列做了运算
-SELECT * FROM loan_big WHERE YEAR(borrow_date) = 2026;
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 先给 borrow_date 建索引，否则这句本来就没索引可用，看不出是「函数」的锅
+ALTER TABLE loan_big ADD INDEX idx_loan_borrow (borrow_date);
+
+-- 用不上索引：对列做了运算（只命中 11 月，约 4%，优化器想用也用不了）
+SELECT * FROM loan_big
+WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11;
 
 -- 用得上：把运算挪到常量那边
 SELECT * FROM loan_big
-WHERE borrow_date &gt;= '2026-01-01' AND borrow_date &lt; '2027-01-01';</pre></div>
+WHERE borrow_date &gt;= '2025-11-01' AND borrow_date &lt; '2025-12-01';</pre></div>
 <div class="danger"><b>这是最常见的一条，也是危害最大的一条</b>——因为两种写法<b>结果完全一样</b>，你不会觉得有问题，只是「今天这个接口有点慢」。<br><br><b>原理：索引里存的是 <code class="inline">borrow_date</code> 的原值，不是 <code class="inline">YEAR(borrow_date)</code>。</b>要对每一行都算一次函数，只能逐行扫——<b>索引就白建了。</b><b>记法：索引列单独放在等号/不等号一边，任何运算、函数、类型转换都挪到另一边。</b></div>
 <h3>② 隐式类型转换</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- phone 是 CHAR(11)，一个字符串列
@@ -333,12 +346,16 @@ SELECT * FROM book WHERE category = '科幻' OR author = '刘慈欣';</pre></div
 <h3>⑤ 复合索引不满足最左前缀</h3>
 <p>第 4 节已经讲过。<b>再强调一次：不是「建了索引就有用」，是「按索引的列顺序用才有用」。</b></p>
 <h3>⑥ 命中率太高，优化器主动放弃</h3>
-<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 全表 10 万行，status 只有 1 和 0，各占一半
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 先给 book_id 建索引，否则表上本来就没这个索引，「优化器放弃索引」无从谈起
+ALTER TABLE loan_big ADD INDEX idx_loan_book (book_id);
+ANALYZE TABLE loan_big;   -- 让统计信息跟上，不然优化器只能瞎猜
+
+-- book_id 全部 &gt; 0，等于要读整张表
 EXPLAIN SELECT * FROM loan_big WHERE book_id &gt; 0;</pre></div>
 <pre class="out">+----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
-| id | select_type | table    | type | possible_keys | key  | key_len | ref  | rows   | Extra       |
+| id | select_type | table    | type | possible_keys | key  | key_len | ref  |   rows | Extra       |
 +----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
-|  1 | SIMPLE      | loan_big | ALL  | idx_...       | NULL | NULL    | NULL | 100124 | Using where |
+|  1 | SIMPLE      | loan_big | ALL  | idx_loan_book | NULL | NULL    | NULL | 100000 | Using where |
 +----+-------------+----------+------+---------------+------+---------+------+--------+-------------+</pre>
 <div class="ok"><b><code class="inline">possible_keys</code> 有值但 <code class="inline">key</code> 是 NULL——这就是「优化器算过了，走索引更慢，所以不用」。</b>因为要读的行占全表的绝大部分，<b>「走索引 + 逐行回表」的总 IO 比「顺序扫一遍」更多</b>（顺序扫磁盘时有预读，走索引是随机读）。<br><br><b>这不是 bug，是正确决策。看到这种情况不用优化，你要做的是检查「业务上真的需要捞这么多行吗」。</b></div>
 <div class="note"><b>把六条压缩成一句：索引只在「能快速缩小候选集」时才被用。</b>任何让「缩小」这个动作失效的写法——函数、类型转换、前置通配符、OR、跳过最左列、命中率过高——都会让优化器放弃它。<b>排查顺序：先看 <code class="inline">EXPLAIN</code> 的 <code class="inline">type</code> 和 <code class="inline">key</code>，再回去看 SQL 的 WHERE 长什么样。</b></div>
@@ -418,7 +435,7 @@ UPDATE book SET price = 100 WHERE author = '刘慈欣';</pre></div>
 <ul class="task">
 <li><b>1</b> · 造 <code class="inline">loan_big</code> 10 万行，记录「无索引 / 有索引」两次查询的 <code class="inline">type</code>、<code class="inline">rows</code>、<code class="inline">Extra</code> 和耗时，做成一张对比表。</li>
 <li><b>2</b> · 给 <code class="inline">book</code> 表建复合索引 <code class="inline">(category, price)</code>，然后用 5 条不同的 WHERE 组合去 <code class="inline">EXPLAIN</code>，判断哪些用上了索引、哪些没用。</li>
-<li><b>3</b> · 把 <code class="inline">WHERE YEAR(borrow_date) = 2026</code> 改成范围写法，用 <code class="inline">EXPLAIN</code> 前后对比，记录 <code class="inline">type</code> 的变化。</li>
+<li><b>3</b> · 把 <code class="inline">WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11</code> 改成范围写法 <code class="inline">borrow_date &gt;= '2025-11-01' AND borrow_date &lt; '2025-12-01'</code>，用 <code class="inline">EXPLAIN</code> 前后对比，记录 <code class="inline">type</code> 的变化。<b>（改成整年 2025 也行，但那一整年占了一半数据，优化器可能干脆不用索引——对比就不干净了。）</b></li>
 <li><b>4</b> · 造一个「隐式类型转换」的例子：<code class="inline">WHERE phone = 13800001111</code> 和 <code class="inline">WHERE phone = '13800001111'</code>，对比 <code class="inline">EXPLAIN</code>。</li>
 <li><b>5</b> · 开两个终端，做一次「A 改不提交、B 查看不到」的 MVCC 实验，把两边每一步的输出抄下来。</li>
 <li><b>6</b> · 在终端 A 里执行一条<b>不带索引条件</b>的 <code class="inline">UPDATE</code> 不提交，然后到终端 B 里更新<b>主键不同</b>的另一行，观察 B 是否被阻塞。<b>这说明什么？</b></li>

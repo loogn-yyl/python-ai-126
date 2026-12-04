@@ -190,7 +190,7 @@ with conn.cursor() as cur:
 
 <section>
   <h2><span class="n">3</span>参数化查询：先看它有多容易被忽略</h2>
-<p>下面这段代码看起来完全正常——从用户输入里拿个关键字，拼进 SQL 去模糊查。</p>
+<p>下面这段代码看起来完全正常——从用户输入里拿个关键字，拼进 SQL 去模糊查。<b>（<code class="inline">conn</code> 沿用第 2 节那个，还没关的话直接 <code class="inline">cur = conn.cursor()</code>；已经 <code class="inline">close()</code> 了就照第 2 节重新 <code class="inline">connect</code> 一次。）</b></p>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>name = input("书名关键字：")
 sql = "SELECT book_id, title FROM book WHERE title LIKE '%" + name + "%'"
 cur.execute(sql)
@@ -209,7 +209,7 @@ print(cur.fetchall())</pre></div>
 <pre class="out">((2, '三体'), (3, '三体Ⅱ·黑暗森林'), (10, '三体Ⅲ·死神永生'))</pre>
 <p>同样输入那串攻击字符，这次：</p>
 <div class="codebox run off" data-run="输入内容"><button class="copy">复制</button><pre>x%' OR '1'='1' -- </pre></div>
-<pre class="out">()            # 空元组，一条都查不到</pre>
+<pre class="out">()</pre>
 <div class="ok"><b>参数化查询的原理：SQL 语句先被「编译」成一个模板，参数后到，永远只当值处理，不当语法。</b>所以注入字符串会原样变成一个「书名里包含 <code class="inline">x%' OR '1'='1' -- </code> 的书」——当然找不到，返回空。<b>不是「被过滤了」，是「根本不可能变成语法」。</b><br><br><b>这就是为什么参数化比「自己写转义函数」可靠：</b>转义是黑名单，总有漏的编码、漏的字符集；参数化是<b>结构上不可能</b>。</div>
 <div class="warn"><b>pymysql 的占位符是 <code class="inline">%s</code>，不是 <code class="inline">?</code>。</b>这个 <code class="inline">%s</code> 和 Python 的字符串格式化<b>没有关系</b>，它只是 MySQLdb 沿袭下来的一种方言。<b>写成 <code class="inline">?</code> 会报语法错</b>；而写成 <code class="inline">%d</code> 或 <code class="inline">%(name)s</code> 则要看驱动版本，<b>新项目一律用 <code class="inline">%s</code> + 元组</b>。<br><br><b>还有一条：表名、列名不能参数化。</b><code class="inline">SELECT * FROM %s</code> 是无效的——因为参数化只作用于「值」，不作用于「标识符」。<b>要动态表名，只能用白名单校验后再拼接。</b></div>
 </section>
@@ -372,6 +372,7 @@ with Session(engine) as session:
     book.price = Decimal("25.00")        # 改对象属性
     session.commit()                      # 提交时自动生成 UPDATE</pre></div>
 <pre class="out">改之前： 23.00</pre>
+<div class="warn"><b>跑完记得改回去：</b><code class="inline">book.price = Decimal("23.00")</code> 再 <code class="inline">commit()</code>。<b>D034 的缓存示例会拿这本书的价格当例子，价格停在 25.00 的话，两边对不上。</b></div>
 <div class="ok"><b>这就是 ORM 最舒服的地方：改对象就是改数据，不用写 UPDATE。</b>SQLAlchemy 会跟踪对象的变化（叫「脏检查」），提交时只更新<b>真正改过的字段</b>。<br><br><b><code class="inline">session.get(Book, 2)</code> 比 <code class="inline">select(Book).where(...)</code> 更好</b>，因为：① 走主键，最快；② <b>如果这个对象已经在 session 里了，直接返回，不发 SQL</b>（identity map）。</div>
 <h3>删：delete</h3>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>with Session(engine) as session:
@@ -414,11 +415,12 @@ with Session(engine) as session:
     )
     for category, cnt, avg in session.execute(stmt):
         print(f"{category:6s} {cnt:3d}  {avg:.2f}")</pre></div>
-<pre class="out">计算机     5  102.60
-科幻       3   31.00
-历史       2   68.00
-古典文学   2   54.35
-外国文学   1   39.50</pre>
+<pre class="out">计算机      4  108.75
+科幻       3  31.00
+历史       2  68.00
+古典文学     2  54.35
+外国文学     1  39.50</pre>
+<div class="warn"><b>你有没有发现上面这几行是歪的？</b><code class="inline">f"{category:6s}"</code> 补的是<b>字符数</b>，不是<b>显示宽度</b>。「计算机」3 个字符补 3 个空格 = 9 格宽，「科幻」2 个字符补 4 个空格 = 8 格宽——<b>终端里一个汉字占两格，所以列一定对不齐。</b><br><b>三种解法：</b>① 干脆不对齐，用 <code class="inline">\t</code> 或 <code class="inline">|</code> 分隔，让人看得懂就行；② 要真对齐，得按显示宽度算（Python 的 <code class="inline">unicodedata.east_asian_width</code>，一个汉字算 2）；③ 输出 CSV 或让它去表格里排。<br><b>这不是你写错了——用 <code class="inline">:6s</code> 排中文，谁都歪。</b></div>
 <div class="note"><b>这一段说明了 ORM 的真实定位：它不是「不用写 SQL」，是「用 Python 表达式描述 SQL」。</b><code class="inline">select(...).where(...).group_by(...).order_by(...)</code> 读起来几乎就是 SQL 的关键字顺序——<b>只不过多了类型检查和 IDE 补全。</b><br><br><b>所以前面学的 SQL 一点没白费</b>：你脑子里想的是 SQL，手上敲的是 Python。<b>反过来说，SQL 不熟的人用 ORM 会写出慢得莫名其妙的东西</b>——因为他不知道 ORM 背后发了什么。</div>
 </section>
 

@@ -6,12 +6,12 @@
 | --- | --- | --- |
 | [01_contacts_v1](01_contacts_v1/) | 115 行命令行通讯录，数据存 JSON | dict + 文件读写 |
 | [02_contacts_v3](02_contacts_v3/) | 拆成 4 个模块，20 个用例全绿 | 类、分层、pytest |
-| [03_downloader](03_downloader/) | 线程池批量下载，5 任务 3 线程 0.22 秒 | ThreadPoolExecutor |
+| [03_downloader](03_downloader/) | 限流 + 失败清单 + 串行对照，3 线程比串行快 2.1 倍 | ThreadPoolExecutor、as_completed |
 | [04_logtool](04_logtool/) | 解析 nginx 日志，三种输出格式 | 正则、Counter、argparse |
 
 ## 怎么跑
 
-Python 3.9+，四个项目都只用标准库；只有 `02_contacts_v3` 的测试需要 `pip install pytest`。
+Python 3.9+，主路径都只用标准库；`02_contacts_v3` 的测试需要 `pip install pytest`，`03_downloader` 的 `--real` 可选需要 `pip install requests`。
 
 | 项目 | 命令 |
 | --- | --- |

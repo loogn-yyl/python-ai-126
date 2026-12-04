@@ -1,17 +1,62 @@
 # 03 downloader
 
-一句话：线程池批量下载，5 个任务 3 个工作线程，实测 0.22 秒跑完。
+D019 的产出是「多线程批量下载器：限流、收集失败清单、能改成并发抓标题」。三条都在这个文件里。
 
 ## 怎么跑
-python downloader.py
 
-## 用了什么
-time / concurrent.futures.ThreadPoolExecutor / concurrent.futures.as_completed
+```
+python3 downloader.py            # 模拟下载，1 秒内跑完，不联网
+python3 downloader.py --real     # 真抓网页标题，需要 pip install requests
+```
+
+默认只跑模拟：D019 那天明确要求「全部用标准库、不联网、结果可复现」，所以真抓是可选扩展，不是默认路径。
+
+## 跑出来是什么样
+
+```
+模拟下载 5 个任务，3 个线程
+完成 https://site1.com/file1.zip
+完成 https://site2.com/file2.zip
+失败 https://site3.com/file3.zip (ConnectionError)
+完成 https://site4.com/file4.zip
+完成 https://site5.com/file5.zip
+
+成功 4 个，失败 1 个
+失败清单: ['https://site3.com/file3.zip']
+并发峰值 3 个（上限 3）
+串行对照 0.75 s -> 并发 0.35 s，快 2.1 倍
+```
+
+`site3` 是故意写坏的（`BROKEN = "site3"`）。没有失败任务，「失败清单」这四个字就没有意义。
+
+## 限流靠改一个数就能验
+
+把 `WORKERS` 改掉重跑，峰值跟着变，耗时也跟着变：
+
+| WORKERS | 并发峰值 | 耗时 | 相对串行 |
+| --- | --- | --- | --- |
+| 1 | 1 | 0.75 s | 1.0x（和不加线程一样） |
+| 2 | 2 | 0.45 s | 1.7x |
+| 3 | 3 | 0.35 s | 2.1x |
+
+三个线程拿不到三倍：五个任务耗时是 0.05/0.10/0.15/0.20/0.25 秒，最长那个 0.25 秒落在第一批，最后 0.1 秒只有两个线程在干活。**并发是等出来的，不是数出来的**——哪个任务最慢，整批就被它拖住。
+
+## 三个设计决策
+
+| 写法 | 为什么 |
+| --- | --- |
+| `{pool.submit(task, it): it[1] for ...}` | `as_completed` 只给你 Future，不告诉你是谁，得用字典换回 URL（`url = futures[f]`）|
+| `try/except` 写在 `for f in as_completed(...)` 里面 | 放到 `with` 外面，第一个失败就抛穿循环，剩下三个任务白跑 |
+| 峰值计数加锁、进度计数不加锁 | 峰值是**子线程**在改（`task()` 里），必须加锁；如果只在主线程 `enumerate(as_completed(...))` 里数，只有一个线程动它，加锁是多余的 |
 
 ## 遇到的问题
-- as_completed 谁先完成谁先返回，顺序不固定，所以进度只能按「已完成个数」计数，不能按任务序号
-- submit 返回的是 future，要自己建一个 future → url 的字典，否则拿到结果不知道是哪个文件
+
+- **`as_completed` 的顺序看着一点都不乱**。因为 `sleep(0.05 * i)` 是递增的，完成顺序恰好等于提交顺序。把 `0.05 * i` 改成 `0.05 * (6 - i)`，输出立刻变成 5、4、3、2、1——这才是 `as_completed` 存在的理由。
+- **失败要自己收，`pool.map` 收不了**。`map` 遇到异常会在 `list()` 那一步整批炸掉，也分不清是哪个失败。所以这里用 `submit` + `as_completed`。
+- **串行和并发的结果必须一致**，`main()` 里用 `assert sorted(ok_s) == sorted(ok)` 卡住。并发写错时最容易出现的就是「快了，但少了两条」。
 
 ## 已知不足
-- download() 用 time.sleep 模拟，没有真网络请求；换成 requests 后必须加 timeout
-- 没有失败清单：某个任务抛异常会让 f.result() 直接在循环里抛出，整个中断（要么 try/except 收集，要么用 futures 的 exception() 判断）
+
+- `--real` 那条路在本机没跑通（没装 requests），只做了静态检查；真抓的 URL 用的是百度/腾讯/网易首页。
+- 模拟版测的是线程调度，不是带宽。真慢在网络时，`max_workers` 该开多大要实测，别照抄 3。
+- 没有 `argparse`、没有 `logging`、没有测试——那是 D020 的内容（日志分析工具），不往这里堆。

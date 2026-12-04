@@ -164,12 +164,12 @@ INCR visits          -- 计数器：原子自增，并发安全
 INCRBY visits 5
 GET visits</pre></div>
 <pre class="out">OK
-{"title":"三体","price":"23.00"}
+"{\"title\":\"三体\",\"price\":\"23.00\"}"
 OK
 (integer) 1
 (integer) 6
 "6"</pre>
-<div class="ok"><b>String 能存任意二进制，所以「缓存一个 JSON」是最常见的用法。</b>注意 <code class="inline">INCR</code> 是<b>原子</b>的——一千个并发请求同时 <code class="inline">INCR</code>，结果一定准确。<b>这就是为什么「阅读数」「点赞数」都放 Redis：用 MySQL 的 <code class="inline">UPDATE ... SET n = n + 1</code> 也能保证原子，但每次都要写磁盘、还要加行锁。</b></div>
+<div class="ok"><b>注意 <code class="inline">GET</code> 的输出外面多了一层双引号、里面还带了反斜杠</b>——这是 <code class="inline">redis-cli</code> 的显示格式：<b>只要字符串里有特殊字符，它就用双引号包起来并转义</b>，数据本身没变。<b>用 Python 的 <code class="inline">r.get()</code> 取回来就是干净的 JSON 字符串。</b><br><br><b>String 能存任意二进制，所以「缓存一个 JSON」是最常见的用法。</b>注意 <code class="inline">INCR</code> 是<b>原子</b>的——一千个并发请求同时 <code class="inline">INCR</code>，结果一定准确。<b>这就是为什么「阅读数」「点赞数」都放 Redis：用 MySQL 的 <code class="inline">UPDATE ... SET n = n + 1</code> 也能保证原子，但每次都要写磁盘、还要加行锁。</b></div>
 <h3>② Hash：对象的「字段级」读写</h3>
 <div class="codebox run off" data-run="redis-cli"><button class="copy">复制</button><pre>HSET user:5 name 张三 phone 13800001111 level 3
 HGET user:5 name
@@ -216,7 +216,7 @@ SDIFF  book:2:tags book:3:tags      -- 差集：2 有 3 没有</pre></div>
 2) "中国"
 3) "长篇"
 (empty array)</pre>
-<div class="ok"><b><code class="inline">SADD</code> 加了两次「科幻」，但只存了一份</b>——这就是 Set 的价值：<b>去重是它天生的能力，不需要你写任何判断。</b><br><br><b>集合运算很适合「推荐」场景：</b>「同时喜欢 A 和 B 的人也喜欢 C」= <code class="inline">SINTER</code>；「看过 A 但没看过 B」= <code class="inline">SDIFF</code>。<b>这些用 MySQL 要写 JOIN 加子查询，Redis 一条命令。</b></div>
+<div class="ok"><b>先记住一点：<code class="inline">SMEMBERS</code> 的顺序不保证。</b>Set 底层是哈希表，不是数组——<b>这里正好按插入顺序显示，换个版本或换个数据量就可能变。</b>所以<b>别写「取第一个元素」这种依赖顺序的代码</b>；要顺序，用 List 或 ZSet。<br><br><b><code class="inline">SADD</code> 加了两次「科幻」，但只存了一份</b>——这就是 Set 的价值：<b>去重是它天生的能力，不需要你写任何判断。</b><br><br><b>集合运算很适合「推荐」场景：</b>「同时喜欢 A 和 B 的人也喜欢 C」= <code class="inline">SINTER</code>；「看过 A 但没看过 B」= <code class="inline">SDIFF</code>。<b>这些用 MySQL 要写 JOIN 加子查询，Redis 一条命令。</b></div>
 <h3>⑤ ZSet：带分数的有序集合，排行榜专用</h3>
 <div class="codebox run off" data-run="redis-cli"><button class="copy">复制</button><pre>ZADD book:hot 3 2 2 3 1 10          -- 分数 成员
 ZINCRBY book:hot 1 2                 -- 《三体》热度 +1
@@ -227,9 +227,12 @@ ZRANK book:hot 2                     -- 查排名（从 0 开始，升序）</pr
 "4"
 1) "2"
 2) "4"
-3) "10"
-4) "1"
-"4"</pre>
+3) "3"
+4) "2"
+5) "10"
+6) "1"
+"4"
+(integer) 2</pre>
 <div class="ok"><b>ZSet 是 Redis 里最被低估的结构。</b>它同时做到三件事：<b>① 按分数自动排序 ② O(log N) 插入 ③ 能取「第 N 名到第 M 名」。</b><br><br><b>排行榜用 MySQL 写是什么样？</b><code class="inline">ORDER BY score DESC LIMIT 10</code>——数据量一大就要 filesort，每查一次排一次。<b>而 ZSet 的排序是维护在结构里的，取前 10 名是 O(log N + 10)。</b><b>这就是「选对数据结构」和「用 SQL 硬算」的差别。</b></div>
 <table>
 <tr><th>结构</th><th>一句话</th><th>典型场景</th></tr>
@@ -257,13 +260,13 @@ TTL session:abc</pre></div>
 <h3>过期不是「到点就删」</h3>
 <div class="warn"><b>Redis 的过期删除是两种策略配合，没有一个是「定时器精确删除」。</b><br><b>① 惰性删除：</b>key 过期了不马上删，<b>等你下次访问它时才删</b>。好处是不浪费 CPU，坏处是<b>没人访问的 key 会一直占着内存</b>。<br><b>② 定期删除：</b>每秒 10 次，<b>随机抽</b>一部分设了过期的 key 检查，过期的删掉。是<b>抽样</b>不是全扫。<br><br><b>所以你可能会遇到「明明过期了，<code class="inline">DBSIZE</code> 还没降」——这是正常的。</b>真要看内存，用 <code class="inline">INFO memory</code> 的 <code class="inline">used_memory</code>。</div>
 <h3>过期时间一定要加随机抖动</h3>
-<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>-- 错误做法：同一批缓存统一 300 秒
+<div class="codebox run off" data-run="redis-cli + python3"><button class="copy">复制</button><pre># 错误做法：同一批缓存统一 300 秒
 SET book:1 '...' EX 300
 SET book:2 '...' EX 300
 SET book:3 '...' EX 300
 
--- 正确做法：300 秒 ± 60 秒的随机值
--- Python 里这样写：
+# 正确做法：300 秒 ± 60 秒的随机值
+# Python 里这样写：
 import random
 ttl = 300 + random.randint(-60, 60)</pre></div>
 <div class="danger"><b>为什么必须加随机？</b>因为如果几千个 key 同时写入、同时过期，<b>它们会在同一秒集体失效，所有请求瞬间全部打到 MySQL 上</b>——这就是第 5 节要讲的<b>缓存雪崩</b>。<br><b>加个随机抖动，过期时间就散开了，压力被摊平到几十秒里。</b><b>这是一行代码的成本，换掉一次事故。</b></div>
@@ -473,7 +476,7 @@ print(r.zrevrange("book:hot:week", 0, 9, withscores=True))</pre></div>
 
 <section>
   <h2><span class="n">8</span>练习八道</h2>
-<div class="warn"><b>做题的方式：先自己在 <code class="inline">mysql</code> 里敲一遍，跑不出结果再看答案。</b>直接看答案等于没做——<b>SQL 的错误几乎都不报错</b>，条件写错只会安静地少几行。</div>
+<div class="warn"><b>做题的方式：先自己在 <code class="inline">redis-cli</code> 里敲一遍，跑不出结果再看答案。</b>直接看答案等于没做——<b>SQL 的错误几乎都不报错</b>，条件写错只会安静地少几行。</div>
 <ul class="task">
 <li><b>1</b> · 装好 Redis，<code class="inline">redis-cli ping</code> 回 PONG，截图 <code class="inline">INFO server</code> 里的版本号。</li>
 <li><b>2</b> · 五种结构各敲一遍：String 计数器、Hash 存一个读者、List 存最新 3 条借阅、Set 存两本书的标签并求交集、ZSet 建一个借阅榜。<b>把命令和输出抄进笔记。</b></li>

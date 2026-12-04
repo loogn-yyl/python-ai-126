@@ -214,9 +214,9 @@ pip install pymysql sqlalchemy cryptography redis</pre></div>
 ├── main.py                # 命令行入口：argparse 五个子命令
 └── notes.md               # 本周复盘笔记</pre></div>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cat &gt; requirements.txt &lt;&lt;'EOF'
-pymysql==1.1.1
-SQLAlchemy==2.0.36
-cryptography==43.0.3
+pymysql==1.1.2
+SQLAlchemy==2.0.44
+cryptography==46.0.3
 redis==5.2.0
 EOF
 cat &gt; .gitignore &lt;&lt;'EOF'
@@ -239,7 +239,7 @@ DB_USER = os.getenv("DB_USER", "root")
 DB_PASS = os.getenv("DB_PASS", "你的密码")      # 本地开发才这样兜底
 DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
 DB_PORT = os.getenv("DB_PORT", "3306")
-DB_NAME = os.getenv("DB_NAME", "bookloop")
+DB_NAME = os.getenv("DB_NAME", "library_service")   # 别用 bookloop，原因见下面
 
 # 用 pymysql 作为驱动；charset 必须显式写 utf8mb4
 DB_URL = (f"mysql+pymysql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}"
@@ -251,6 +251,7 @@ KEY_PREFIX = "lib:"          # 所有 key 统一前缀，方便清理和隔离
 CACHE_TTL = 300              # 基础 TTL，秒
 CACHE_JITTER = 60            # 抖动幅度，防雪崩
 NULL_TTL = 60                # 空值缓存的 TTL，防穿透</pre></div>
+<div class="danger"><b>库名为什么不是 <code>bookloop</code>？</b>因为 <code>seed</code> 里第一件事就是 <code>Base.metadata.drop_all(engine)</code>——<b>它会把这个库里这几张表全删了重建。</b>而本项目的 <code>Book</code> 模型用的是 <code class="inline">id / title / stock</code>，D029 建的 <code>book</code> 表用的是 <code class="inline">book_id / total_copies / available</code>，<b>根本不是一套字段</b>。<br>在 <code>bookloop</code> 里跑，等于把 D029–D031 的表结构和数据一起换掉，<b>之后回去做前几天的练习会发现表都没了。</b><b>所以在自己的库里跑：先建库 <code class="inline">CREATE DATABASE library_service DEFAULT CHARSET utf8mb4;</code></b>，整个项目用 <code class="inline">library_service</code>，和 <code class="inline">bookloop</code> 互不干扰。</div>
 <div class="warn"><b>两处细节别省：</b><br>① <b><code>charset=utf8mb4</code> 写在 URL 里</b>。不写的话连接默认可能是 <code>latin1</code>，中文写进去变问号。<b>建表字符集和连接字符集是两件事，都要对。</b><br>② <b>密码用环境变量 + 兜底值</b>。这样本机直接跑，服务器上 <code>export DB_PASS=xxx</code> 就换了，<b>代码不含任何密钥</b>，可以放心推 GitHub。</div>
 <p>接着建引擎和 Session 工厂。<b>这一块全局只执行一次</b>——引擎内部维护连接池，每调一次 <code>create_engine</code> 就多一个池。</p>
 <div class="codebox run py" data-run="db.py"><button class="copy">复制</button><pre># db.py
@@ -543,7 +544,7 @@ def bump_hot(title: str):
 
 <section>
   <h2><span class="n">8</span>跑通：五个命令，从空库到排行榜</h2>
-<p><b>先造数据。</b><code>seed</code> 会建表 + 灌入 D030 用过的那份数据，并且<b>每次都先删表再建</b>，所以可以反复跑。</p>
+<p><b>先造数据。</b><code>seed</code> 会建表 + 灌数据，并且<b>每次都先删表再建</b>，所以可以反复跑。<b>书目沿用 D030 那 12 本</b>（书名、作者、价格、分类都对得上），<b>但字段名按本项目的模型来</b>——是 <code class="inline">id / title / stock</code>，<b>不是</b> D029 那套 <code class="inline">book_id / total_copies / available</code>。<b>所以不能把 D030 的 INSERT 语句直接粘过来，要照着下面这个格式改。</b></p>
 <div class="codebox run py" data-run="service.py"><button class="copy">复制</button><pre># service.py（片段四：seed，建表 + 灌数据）
 from db import SessionLocal, engine
 from models import Base, Book, Publisher, Reader
@@ -666,7 +667,7 @@ python main.py show 1</pre></div>
 借阅成功：loan_id=1  《三体》 剩余库存 3
 [缓存未命中] 从数据库读 lib:book:1，写入 TTL=318s
 《三体》 刘慈欣  库存 3  定价 23.00  出版社 重庆出版社</pre>
-<div class="ok"><b>这份输出里要盯住四件事，它们分别证明一个机制生效了：</b><br>① <b>第二次 <code>show</code> 是「缓存命中」且 TTL 变短了</b>（337 → 318）——说明缓存真的写进去了、又在正常倒计时；<br>② <b><code>borrow</code> 之后出现了「缓存失效」</b>——说明写操作确实清了缓存；<br>③ <b>紧接着的 <code>show</code> 又是「未命中」，且库存变成 3</b>——这才叫真正读到了新值，而不是缓存里那个 4；<br>④ <b>TTL 是 337 和 318 这种「非整数」</b>——300 加上 0~60 的随机数，<b>抖动生效了</b>。如果你的 TTL 一直是 300，说明抖动那段没写对。</div>
+<div class="ok"><b>这份输出里要盯住四件事，它们分别证明一个机制生效了：</b><br>① <b>第二次 <code>show</code> 是「缓存命中」</b>——只打印一行 key，<b>没有再出现「从数据库读」</b>，说明缓存真的生效了。<b>注意命中时不会打印 TTL</b>：337 和 318 不是同一个 key 在倒计时，是<b>两次写入各自算出来的随机 TTL</b>（见 ④）；<br>② <b><code>borrow</code> 之后出现了「缓存失效」</b>——说明写操作确实清了缓存。<b>注意它打印的是 <code class="inline">book:1</code>，而上面缓存用的是 <code class="inline">lib:book:1</code></b>：日志里写的是「逻辑名」，<code class="inline">Cache.delete()</code> 内部会加上 <code class="inline">KEY_PREFIX</code> 再去删，<b>删的是同一个 key，不是删错了</b>；<br>③ <b>紧接着的 <code>show</code> 又是「未命中」，且库存变成 3</b>——这才叫真正读到了新值，而不是缓存里那个 4；<br>④ <b>TTL 是 337 和 318 这种「非整数」</b>——300 加上 0~60 的随机数，<b>抖动生效了</b>。如果你的 TTL 一直是 300，说明抖动那段没写对。</div>
 <p><b>再验两件更要紧的事：不超卖、不漏还。</b></p>
 <div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre># 库存只有 3 了，连借 5 次，看会不会超卖
 for i in $(seq 1 5); do python main.py borrow 2 1; done</pre></div>
@@ -682,7 +683,7 @@ done
 wait</pre></div>
 <div class="note"><code>&amp;</code> 是把命令扔到后台，<code>wait</code> 等全部结束，<b>10 个进程真的同时在抢</b>。<b>结果应该是 0 次成功（库存已经是 0），且没有任何一条报出负数库存。</b><br><b>为什么不用 <code>xargs -P</code>：</b>BSD 的 <code>-I</code> 隐含 <code>-L 1</code>，跟 <code>-P</code> 组合时行为不直观；<code>for</code> + <code>&amp;</code> 在 Mac 和 Linux 上写法完全一样。</div>
 <div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre>python main.py top
-mysql -u root -p bookloop -e "SELECT id,title,stock FROM book ORDER BY id LIMIT 3\G"
+mysql -u root -p library_service -e "SELECT id,title,stock FROM book ORDER BY id LIMIT 3\G"
 redis-cli --scan --pattern 'lib:*' | sort</pre></div>
 <pre class="out">1. 三体  借出 4 次
 *************************** 1. row ***************************
@@ -712,7 +713,7 @@ lib:hot:books</pre>
 <tr><td><code>Incorrect string value: '\xF0\x9F...'</code></td><td>列字符集是 <code>utf8mb3</code>，塞进了 4 字节字符</td><td>表改 <code>utf8mb4</code>，连接 URL 也带上 <code>charset=utf8mb4</code></td></tr>
 <tr><td><code>Access denied for user</code>（1045）</td><td>密码错 / 用户没这个库的权限 / 连的是 <code>localhost</code> 走 socket 而非 TCP</td><td>先用 <code>mysql -u root -p</code> 手动连一次确认；主机写 <code>127.0.0.1</code></td></tr>
 <tr><td><code>Can't connect to MySQL server</code>（2003）</td><td>服务没起 / 端口不对 / 防火墙</td><td><code>brew services list</code> 看状态，<code>lsof -i :3306</code> 看端口</td></tr>
-<tr><td><code>Unknown database 'bookloop'</code>（1049）</td><td>库还没建，或名字拼错</td><td><code>CREATE DATABASE bookloop DEFAULT CHARSET utf8mb4</code></td></tr>
+<tr><td><code>Unknown database 'library_service'</code>（1049）</td><td>库还没建，或名字拼错</td><td><code>CREATE DATABASE library_service DEFAULT CHARSET utf8mb4</code></td></tr>
 <tr><td><code>cryptography is required</code></td><td>MySQL 8 的 <code>caching_sha2_password</code> 需要它，但 pip 不会自动装</td><td><code>pip install cryptography</code></td></tr>
 <tr><td><code>not all arguments converted</code></td><td>传的是 <code>(x)</code> 不是 <code>(x,)</code></td><td>补那个逗号：<b>单元素元组靠逗号定义</b></td></tr>
 <tr><td><code>Object of type Decimal is not JSON serializable</code></td><td>缓存层 <code>json.dumps</code> 遇到了 <code>Decimal</code></td><td>存之前转 <code>str()</code>，别转 <code>float</code></td></tr>
@@ -757,10 +758,10 @@ lib:hot:books</pre>
 grep -n 'execute(f"' *.py
 grep -c . requirements.txt
 cd ~/python-learn &amp;&amp; gl "D029-D035 第5周 MySQL 与 Redis" </pre></div>
-<pre class="out">（第一条无输出，说明没有拼接 SQL）
-4
-[main 8f3c2a1] D029-D035 第5周 MySQL 与 Redis
- 9 files changed</pre>
+<pre class="out">（grep 没有任何输出——这就是「一处拼接都没有」的样子）
+
+4</pre>
+<div class="note"><b>第三条 <code class="inline">gl</code> 的输出没贴上，因为那串哈希每次都不一样。</b>你会看到类似 <code class="inline">[main 3f9a1c2] D029-D035 第5周 MySQL 与 Redis</code> 加 <code class="inline">9 files changed</code>——<b>方括号里那 7 位是 commit 的短哈希，随机生成，看到 <code class="inline">[main ...]</code> 加你自己的提交信息就说明成功了。</b>上面的 <code class="inline">4</code> 是 <code class="inline">requirements.txt</code> 的行数（pymysql / SQLAlchemy / cryptography / redis 各一行）。</div>
 <div class="purple"><b>第 5 周结束了。回头看这七天，你其实做了三件事：</b><br>· <b>把一个业务问题翻译成表结构</b>（D029–D031）——这是数据建模；<br>· <b>让它快起来、并且不出错</b>（D032）——这是索引与事务；<br>· <b>让代码去操作它，并加一层缓存</b>（D033–D035）——这是后端开发。<br><br><b>这三件事就是「后端工程师」的日常。</b>第 1 天你还在学 <code>print</code> 怎么换行，现在你有了一个带事务、带锁、带缓存失效的完整服务。<br><br><b>下周（第 6 周）FastAPI：把这个 service.py 包成 HTTP 接口。</b>到时候你会发现——<b>业务逻辑一行都不用重写</b>，只是多了一层「把 JSON 转成参数、把结果转成 JSON」的壳。<b>这正是这周坚持分层的原因。</b></div>
 </section>
 

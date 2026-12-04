@@ -20,5 +20,5 @@
 | --- | --- | --- |
 | [01_contacts_v1](00_portfolio/01_contacts_v1/) | 115 行命令行通讯录，数据存 JSON | dict + 文件读写 |
 | [02_contacts_v3](00_portfolio/02_contacts_v3/) | 拆成 4 个模块，20 个测试用例全绿 | 类、分层、pytest |
-| [03_downloader](00_portfolio/03_downloader/) | 线程池批量下载，5 个任务 3 线程 0.22 秒 | ThreadPoolExecutor |
+| [03_downloader](00_portfolio/03_downloader/) | 限流 + 失败清单 + 串行对照，3 线程比串行快 2.1 倍 | ThreadPoolExecutor、as_completed |
 | [04_logtool](00_portfolio/04_logtool/) | 解析 nginx 日志，支持三种输出格式 | 正则、Counter、argparse |

@@ -156,6 +156,7 @@ SELECT COUNT(*) FROM book JOIN loan ON book.book_id = loan.book_id;</pre></div>
 
 <section>
   <h2><span class="n">2</span>四种 JOIN，只需要真正记住两种</h2>
+<div class="note">先说清一件事：这一节和第 3 节的输出块，都是按<b>干净 seed</b>（8 位读者、20 条借阅）给的。如果你已经照下面的提示插了 9～12 号零借阅读者，<b>凡是「列出所有读者」的结果都会多 4 行</b>（值全是 0），前 8 行一字不差。<b>行数对不上时先想起这句，再怀疑 SQL。</b></div>
 <table>
 <tr><th>类型</th><th>留什么</th><th>典型场景</th></tr>
 <tr><td><code class="inline">INNER JOIN</code></td><td><b>只留两边都匹配上的</b></td><td>「借阅记录 + 书名」——借阅记录一定有对应的书</td></tr>
@@ -187,31 +188,56 @@ FROM reader r
 LEFT JOIN loan l ON r.reader_id = l.reader_id
 GROUP BY r.reader_id, r.name
 ORDER BY 借阅数 DESC;</pre></div>
-<pre class="out">+-----------+--------+--------+
-| reader_id | name   | 借阅数 |
-+-----------+--------+--------+
-|         1 | 张三   |      6 |
-|         2 | 李四   |      3 |
-|         3 | 王五   |      3 |
-|         7 | 吴九   |      2 |
-|         8 | 郑十   |      2 |
-|         4 | 赵六   |      2 |
-|         6 | 周八   |      2 |
-|         5 | 孙七   |      1 |
-+-----------+--------+--------+</pre>
-<div class="danger"><b>这句里藏了一个必须记住的细节：<code class="inline">COUNT(l.loan_id)</code> 不能写成 <code class="inline">COUNT(*)</code>。</b><br>如果有个读者一次都没借过，LEFT JOIN 后他那一行的 <code class="inline">l.loan_id</code> 是 NULL，<b><code class="inline">COUNT(l.loan_id)</code> 数非 NULL 值得 0，正确</b>；而 <code class="inline">COUNT(*)</code> 数的是行数，会得到 <b>1</b>——<b>「一次都没借过」变成了「借了 1 次」，而且看起来完全正常。</b><br><br>本例 8 个读者全都借过书，所以两种写法结果一样，你看不出差别。<b>把第 5 条借阅记录删掉试试：<code class="inline">DELETE FROM loan WHERE loan_id = 20;</code> 然后再跑一遍，孙七的借阅数就变成 1 了 —— 那是错的。</b></div>
+<pre class="out">+-----------+------+--------+
+| reader_id | name | 借阅数 |
++-----------+------+--------+
+|         1 | 张三 |      5 |
+|         2 | 李四 |      3 |
+|         3 | 王五 |      3 |
+|         4 | 赵六 |      2 |
+|         6 | 周八 |      2 |
+|         7 | 吴九 |      2 |
+|         8 | 郑十 |      2 |
+|         5 | 孙七 |      1 |
++-----------+------+--------+</pre>
+<div class="danger"><b>这句里藏了一个必须记住的细节：<code class="inline">COUNT(l.loan_id)</code> 不能写成 <code class="inline">COUNT(*)</code>。</b><br>如果有个读者一次都没借过，LEFT JOIN 后他那一行的 <code class="inline">l.loan_id</code> 是 NULL，<b><code class="inline">COUNT(l.loan_id)</code> 数非 NULL 值得 0，正确</b>；而 <code class="inline">COUNT(*)</code> 数的是行数，会得到 <b>1</b>——<b>「一次都没借过」变成了「借了 1 次」，而且看起来完全正常。</b><br><br><b>干净 seed 里 8 个读者全都借过书，所以在这张表上两种写法结果完全一样，你看不出差别。</b>想看差别有两条路：删掉孙七唯一那条借阅（<code class="inline">DELETE FROM loan WHERE loan_id = 20;</code>），<b>写 <code class="inline">COUNT(*)</code> 孙七会显示 1（错），写 <code class="inline">COUNT(l.loan_id)</code> 才是 0（对）</b>；或者插几个没借过书的读者（<code class="inline">INSERT INTO reader VALUES (9, '钱十一', '13500009999', '2026-05-01', 1);</code>），<b>那几行 0 就是 LEFT JOIN 的全部意义。</b><br><br><b>你的库已经是 12 位读者了</b>（9～12 号就是按上面那句插的），所以这一句你跑出来是 <b>12 行</b>：表里这 8 行原样不动，末尾多出<b>钱十一 / 孙十二 / 李十三 / 周十四</b>，借阅数全是 <b>0</b>。<b>这不是教材算错，是数据比 seed 多了 4 个人；而它们正是 <code class="inline">COUNT(*)</code> 会露馅的地方——换成 <code class="inline">COUNT(*)</code>，这 4 行的 0 会变成 1。</b><br><br>另外：借阅数相同的人谁在前不保证——2 分那一组有 4 个人，0 分那一组也有 4 个，只按 <code class="inline">借阅数</code> 排序时 MySQL 不承诺次序，要稳定就再加 <code class="inline">, r.reader_id</code>。</div>
 <h3>用 LEFT JOIN + IS NULL 找「没有关联的」</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 从没被借过的书
 SELECT b.book_id, b.title
 FROM book b
 LEFT JOIN loan l ON b.book_id = l.book_id
 WHERE l.loan_id IS NULL;</pre></div>
-<pre class="out">+---------+--------------------+
-| book_id | title              |
-+---------+--------------------+
-|       6 | 深入理解计算机系统 |
-+---------+--------------------+</pre>
+<pre class="out">Empty set (0.00 sec)</pre>
+<div class="warn"><b>返回 0 行，这不是写错。</b>本 seed 里 12 本书<b>每一本都被借过至少一次</b>，所以「从没被借过的书」确实是空的。<b>空结果也是一种正确结果——判据不是「有没有返回行」，而是「该为空的时候为空」。</b><br><br>想看到非空的版本，把「没有借阅」换成「没有某类借阅」：<b>从没借过科幻书的读者</b>——条件必须写在 <code class="inline">ON</code> 里，写进 <code class="inline">WHERE</code> 就变成内连接，一本都没借的读者会整行消失（第 3 节细讲）。</div>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 从没借过科幻书（book_id 2 / 3 / 10）的读者
+SELECT r.reader_id, r.name
+FROM reader r
+LEFT JOIN loan l ON r.reader_id = l.reader_id
+                AND l.book_id IN (2, 3, 10)
+WHERE l.loan_id IS NULL;</pre></div>
+<pre class="out">+-----------+------+
+| reader_id | name |
++-----------+------+
+|         4 | 赵六 |
+|         6 | 周八 |
+|         7 | 吴九 |
++-----------+------+</pre>
 <div class="ok"><b>这个套路叫「反连接」，比 <code class="inline">NOT IN</code> 更安全。</b>原因在 D030 讲过：<code class="inline">NOT IN</code> 的子查询里如果有 NULL，<b>整个条件会永远为 false，一行都查不到</b>；而 <code class="inline">LEFT JOIN ... WHERE 右表.主键 IS NULL</code> 不受 NULL 影响。<b>记法：要找「没有」，优先想到 LEFT JOIN + IS NULL。</b></div>
+<div class="warn"><b>如果你按上面那段建议插了 9～12 号读者，这个结果会变成 7 行，而不是 3 行——多出来的 4 个人不是「借过书但没借科幻」，而是「一本书都没借」。</b><br><br><code class="inline">WHERE l.loan_id IS NULL</code> 只判断<b>这一条关联</b>不存在，它不区分「别的关联也没有」。所以两类人被混进同一张表：<br>· <b>赵六 / 周八 / 吴九</b>：各借过 2 本，只是都不是科幻 → 真的「没借科幻」；<br>· <b>钱十一 / 孙十二 / 李十三 / 周十四</b>：0 本 → 「没借书」，顺带也就没借科幻。<br><br><b>业务上这两类人要分开：前者可以推科幻，后者根本还没开始借。</b>要把它们拆开，反连接只否掉「科幻这一条边」，还得再补一个 <code class="inline">EXISTS</code> 确认「他至少借过别的」：</div>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 只留「借过书、但没借过科幻」的人
+SELECT r.reader_id, r.name
+FROM reader r
+WHERE EXISTS (SELECT 1 FROM loan l WHERE l.reader_id = r.reader_id)
+  AND NOT EXISTS (SELECT 1 FROM loan l JOIN book b ON l.book_id = b.book_id
+                  WHERE l.reader_id = r.reader_id AND b.category = '科幻');</pre></div>
+<pre class="out">+-----------+------+
+| reader_id | name |
++-----------+------+
+|         4 | 赵六 |
+|         6 | 周八 |
+|         7 | 吴九 |
++-----------+------+</pre>
+<div class="note"><b>两种写法都不是错的，区别在问题问的是什么。</b>「从没借过科幻」严格讲<b>包含</b>「一本书都没借」，所以 7 行是正确答案；只是那份名单<b>不能直接拿去推科幻</b>——里面一半人连书都没借过。<b>写 SQL 之前先问一句：这个「没有」，包不包括「什么都没有」？</b></div>
 </section>
 
 <section>
@@ -224,15 +250,18 @@ LEFT JOIN loan l ON r.reader_id = l.reader_id
                  AND l.book_id IN (2, 3, 10)
 GROUP BY r.reader_id, r.name
 ORDER BY 科幻借阅数 DESC;</pre></div>
-<pre class="out">+--------+------------+
-| name   | 科幻借阅数 |
-+--------+------------+
-| 张三   |          2 |
-| 李四   |          2 |
-| 郑十   |          1 |
-| 王五   |          1 |
-| 李四   |          0 |
-... 其余读者均为 0</pre>
+<pre class="out">+------+------------+
+| name | 科幻借阅数 |
++------+------------+
+| 张三 |          2 |
+| 李四 |          1 |
+| 王五 |          1 |
+| 孙七 |          1 |
+| 郑十 |          1 |
+| 赵六 |          0 |
+| 周八 |          0 |
+| 吴九 |          0 |
++------+------------+</pre>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 写法 B：条件放在 WHERE
 SELECT r.name, COUNT(l.loan_id) AS 科幻借阅数
 FROM reader r
@@ -240,15 +269,16 @@ LEFT JOIN loan l ON r.reader_id = l.reader_id
 WHERE l.book_id IN (2, 3, 10)
 GROUP BY r.reader_id, r.name
 ORDER BY 科幻借阅数 DESC;</pre></div>
-<pre class="out">+--------+------------+
-| name   | 科幻借阅数 |
-+--------+------------+
-| 张三   |          2 |
-| 李四   |          2 |
-| 郑十   |          1 |
-| 王五   |          1 |
-+--------+------------+</pre>
-<div class="danger"><b>同样是「查每人借了几本科幻」，写法 A 返回 8 行（没借的显示 0），写法 B 只返回 4 行。</b><b>而且写法 B 里的 LEFT JOIN 已经名存实亡——它变成了 INNER JOIN。</b><br><br><b>原因就在执行顺序：</b><br><code class="inline">ON</code> 是在「拼接」阶段用的条件——不满足就拼不上，<b>但左表那一行还留着</b>（因为 LEFT JOIN 保证左表全留），右表字段补 NULL。<br><code class="inline">WHERE</code> 是在「拼接完之后」用的条件——<b>它对着拼好的结果筛行</b>，而补了 NULL 的那些行 <code class="inline">l.book_id</code> 是 NULL，<code class="inline">NULL IN (2,3,10)</code> 为 NULL，被筛掉。<b>左表全留的承诺就此作废。</b></div>
+<pre class="out">+------+------------+
+| name | 科幻借阅数 |
++------+------------+
+| 张三 |          2 |
+| 李四 |          1 |
+| 王五 |          1 |
+| 孙七 |          1 |
+| 郑十 |          1 |
++------+------------+</pre>
+<div class="danger"><b>同样是「查每人借了几本科幻」，写法 A 返回 8 行（科幻借阅数为 0 的也留着），写法 B 只返回 5 行。</b>（你的库有 9～12 号，所以写法 A 你跑出来是 12 行——末尾多 4 行 0；写法 B 仍是 5 行，那 4 个人在 <code class="inline">WHERE</code> 处就被筛掉了。）<b>而且写法 B 里的 LEFT JOIN 已经名存实亡——它变成了 INNER JOIN。</b><br><br><b>原因就在执行顺序：</b><br><code class="inline">ON</code> 是在「拼接」阶段用的条件——不满足就拼不上，<b>但左表那一行还留着</b>（因为 LEFT JOIN 保证左表全留），右表字段补 NULL。<br><code class="inline">WHERE</code> 是在「拼接完之后」用的条件——<b>它对着拼好的结果筛行</b>，而补了 NULL 的那些行 <code class="inline">l.book_id</code> 是 NULL，<code class="inline">NULL IN (2,3,10)</code> 为 NULL，被筛掉。<b>左表全留的承诺就此作废。</b></div>
 <div class="ok"><b>一句话记法：</b><br><b>想「筛左表」→ 条件写 WHERE。</b><br><b>想「只是看看右表里有没有匹配」→ 条件写 ON。</b><br><b>用了 LEFT JOIN 又想在 WHERE 里写右表的条件时，先停下来问自己：我是不是把它写成了 INNER JOIN？</b></div>
 <h3>ON 里还能写「附加条件」</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 只统计已归还的借阅，但每个读者都要出现
@@ -258,7 +288,19 @@ LEFT JOIN loan l ON r.reader_id = l.reader_id
                  AND l.return_date IS NOT NULL
 GROUP BY r.reader_id, r.name
 ORDER BY 已还数 DESC;</pre></div>
-<div class="note"><b>这句返回 8 行，一次都没还书的读者显示 0。</b>如果把 <code class="inline">AND l.return_date IS NOT NULL</code> 挪到 <code class="inline">WHERE</code>，那 14 条未还记录对应的读者会整行消失——<b>「没还过书的人」反而查不到了，正是你想统计的那批人。</b></div>
+<pre class="out">+------+--------+
+| name | 已还数 |
++------+--------+
+| 李四 |      3 |
+| 张三 |      2 |
+| 赵六 |      1 |
+| 王五 |      0 |
+| 孙七 |      0 |
+| 周八 |      0 |
+| 吴九 |      0 |
+| 郑十 |      0 |
++------+--------+</pre>
+<div class="note"><b>这句返回 8 行（你的库 12 行，末尾多 4 行 0），一次都没还书的读者显示 0——8 行版里这 5 个人恰好就是「借了书但一本都没还」的人（你的库 12 行，0 会变成 9 个：这 5 个 + 零借阅那 4 个）。</b>（0 那几行谁在前 MySQL 不承诺，这里按 reader_id 排。）<br><b>如果把 <code class="inline">AND l.return_date IS NOT NULL</code> 挪到 <code class="inline">WHERE</code>，会变成 3 行</b>（12 行也一样——零借阅那 4 人右表全 NULL，挪到 WHERE 照样被筛掉），只剩李四 3、张三 2、赵六 1。<br><b>消失的 5 个人合计 10 条未还记录，而全表未还有 14 条</b>，差的 4 条是张三 3 条 + 赵六 1 条：他们借过书也还过书，所以人还在表里，只是那几条未还记录被 <code class="inline">WHERE</code> 一并筛掉了。<b>「人消失」和「行消失」是两件事——这就是 LEFT JOIN 退化成 INNER JOIN 之后，连计数都会变的原因。</b></div>
 </section>
 
 <section>
@@ -284,7 +326,7 @@ ORDER BY price DESC;</pre></div>
 | 人类简史                 |  68.00 |
 | 未来简史                 |  68.00 |
 +--------------------------+--------+</pre>
-<div class="warn"><b>标量子查询必须只返回一行一列。</b>如果返回多行，报错：<br><code class="inline">ERROR 1242 (21000): Subquery returns more than 1 row</code><br><b>这个错很常见</b>——比如你想写 <code class="inline">= (SELECT price FROM book WHERE category = '科幻')</code>，但科幻有 3 本、3 个价格。<b>这时该用 <code class="inline">IN</code> 或 <code class="inline">MAX()</code>，而不是 <code class="inline">=</code>。</b></div>
+<div class="warn"><b>标量子查询必须只返回一行一列。</b>如果返回多行，报错：<br><code class="inline">ERROR 1242 (21000): Subquery returns more than 1 row</code><br><b>本 seed 的 <code class="inline">AVG(price)</code> 是 67.68</b>，所以这 6 本都是「比平均价贵」的书——数字可以自己验：12 本合计 812.20 ÷ 12。<br><b>这个错很常见</b>——比如你想写 <code class="inline">= (SELECT price FROM book WHERE category = '科幻')</code>，但科幻有 3 本、3 个价格。<b>这时该用 <code class="inline">IN</code> 或 <code class="inline">MAX()</code>，而不是 <code class="inline">=</code>。</b></div>
 <h3>② 列子查询：结果是一列值，配 IN</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 借过科幻书的读者（去重）
 SELECT DISTINCT r.name
@@ -294,14 +336,15 @@ WHERE r.reader_id IN (
   JOIN book b ON l.book_id = b.book_id
   WHERE b.category = '科幻'
 );</pre></div>
-<pre class="out">+--------+
-| name   |
-+--------+
-| 张三   |
-| 李四   |
-| 王五   |
-| 郑十   |
-+--------+</pre>
+<pre class="out">+------+
+| name |
++------+
+| 张三 |
+| 李四 |
+| 王五 |
+| 孙七 |
+| 郑十 |
++------+</pre>
 <h3>③ EXISTS：只关心「有没有」，不关心「是什么」</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT r.reader_id, r.name
 FROM reader r
@@ -309,18 +352,17 @@ WHERE EXISTS (
   SELECT 1 FROM loan l
   WHERE l.reader_id = r.reader_id AND l.return_date IS NULL
 );</pre></div>
-<pre class="out">+-----------+--------+
-| reader_id | name   |
-+-----------+--------+
-|         1 | 张三   |
-|         2 | 李四   |
-|         3 | 王五   |
-|         4 | 赵六   |
-|         5 | 孙七   |
-|         6 | 周八   |
-|         7 | 吴九   |
-|         8 | 郑十   |
-+-----------+--------+</pre>
+<pre class="out">+-----------+------+
+| reader_id | name |
++-----------+------+
+|         1 | 张三 |
+|         3 | 王五 |
+|         4 | 赵六 |
+|         5 | 孙七 |
+|         6 | 周八 |
+|         7 | 吴九 |
+|         8 | 郑十 |
++-----------+------+</pre>
 <div class="note"><b>注意这里的子查询用了外层的 <code class="inline">r.reader_id</code>——这叫「相关子查询」。</b>它会对<b>外层每一行</b>执行一次子查询。而前两个例子的子查询和外层无关，只算一次然后缓存结果。<br><br><b>性能上，非相关子查询通常更快。</b>但在 EXISTS 的场景里，优化器会把相关子查询改写成半连接（semi-join），通常和 JOIN 差不多快。<b>选 EXISTS 还是 IN，先看语义，别先想性能。</b><br><br><b>EXISTS 里的 <code class="inline">SELECT 1</code> 写成 <code class="inline">SELECT *</code> 也对</b>——因为 EXISTS 只判断「有没有行」，不关心选了哪些列，优化器会忽略这一部分。</div>
 <div class="danger"><b><code class="inline">NOT IN</code> + 子查询里有 NULL = 永远返回空集。</b>这是 SQL 里最坑的一个行为，务必记住：<br><code class="inline">WHERE x NOT IN (SELECT reader_id FROM loan)</code><br>如果 <code class="inline">reader_id</code> 列里有任何一个 NULL，<code class="inline">x NOT IN (1, 2, NULL)</code> 等价于 <code class="inline">x != 1 AND x != 2 AND x != NULL</code>，而最后一项是 NULL，整个表达式永远不为 true。<br><b>本例 loan.reader_id 是 NOT NULL，现在不会踩到。但换成 LEFT JOIN + IS NULL 永远安全。</b></div>
 <h3>④ 派生表：FROM 里的子查询</h3>
@@ -337,7 +379,7 @@ WHERE t.均价 &gt; 60;</pre></div>
 | 计算机   | 108.75 |
 | 历史     |  68.00 |
 +----------+--------+</pre>
-<div class="ok"><b>派生表必须起别名</b>（这里的 <code class="inline">AS t</code>），否则报 <code class="inline">Every derived table must have its own alias</code>。<b>MySQL 5.7 起优化器会把派生表「合并」进外层查询</b>，很多情况下不会真的物化成临时表，所以性能通常不用担心。<b>但 8.0 之前派生表不能建索引，大结果集还是会慢。</b></div>
+<div class="ok"><b>派生表必须起别名</b>（这里的 <code class="inline">AS t</code>），否则报 <code class="inline">Every derived table must have its own alias</code>。<b>MySQL 5.7 起优化器会把派生表「合并」进外层查询</b>，很多情况下不会真的物化成临时表，所以性能通常不用担心。<b>不能合并的时候（有 GROUP BY / DISTINCT / LIMIT / UNION 或聚合函数），才会真的物化成临时表——但优化器会按需自动给它建索引，这个能力 5.6 就有了。</b><b>所以「派生表一定慢」是个误会：真正的代价只有一处——那一步的结果必须整个先算出来，外层才能开始用。</b></div>
 </section>
 
 <section>
@@ -355,19 +397,19 @@ ORDER BY 借阅次数 DESC, b.title;</pre></div>
 | title                   | author        | 借阅次数 | 未还次数 |
 +-------------------------+---------------+----------+----------+
 | 三体                    | 刘慈欣        |        3 |        1 |
-| Python编程 从入门到实践 | 埃里克·马瑟斯 |        2 |        1 |
+| Python编程 从入门到实践 | 埃里克·马瑟斯 |        2 |        2 |
+| 三体Ⅱ·黑暗森林          | 刘慈欣        |        2 |        2 |
+| 人类简史                | 尤瓦尔·赫拉利 |        2 |        2 |
+| 百年孤独                | 马尔克斯      |        2 |        2 |
 | 算法导论                | 科尔曼        |        2 |        1 |
-| 三体Ⅱ·黑暗森林          | 刘慈欣        |        2 |        1 |
-| 百年孤独                | 马尔克斯      |        2 |        1 |
-| 人类简史                | 尤瓦尔·赫拉利 |        2 |        1 |
 | 红楼梦                  | 曹雪芹        |        2 |        1 |
 | 三体Ⅲ·死神永生          | 刘慈欣        |        1 |        0 |
-| 西游记                  | 吴承恩        |        1 |        0 |
 | 未来简史                | 尤瓦尔·赫拉利 |        1 |        1 |
-| 重构                    | 马丁·福勒     |        1 |        0 |
-| 深入理解计算机系统      | 布莱恩特      |        0 |        0 |
+| 深入理解计算机系统      | 布莱恩特      |        1 |        1 |
+| 西游记                  | 吴承恩        |        1 |        0 |
+| 重构                    | 马丁·福勒     |        1 |        1 |
 +-------------------------+---------------+----------+----------+</pre>
-<div class="note"><b>三个必须注意的地方：</b><br>① <b><code class="inline">GROUP BY</code> 里要写 <code class="inline">b.book_id</code>。</b>虽然按 <code class="inline">title</code> 分组也「能跑」，但<b>两本书同名就会合并成一行</b>。<b>永远按主键分组，把要显示的列一起放进 GROUP BY。</b><br>② <b><code class="inline">COUNT(l.loan_id)</code> 而不是 <code class="inline">COUNT(*)</code></b>——这样才能让「一次没借过」的书显示 0（最后一行就是）。<br>③ <b><code class="inline">SUM(CASE WHEN ... THEN 1 ELSE 0 END)</code> 是条件计数的标准写法。</b>MySQL 里还能写 <code class="inline">SUM(l.return_date IS NULL)</code>（布尔值在 MySQL 里就是 0/1），更短，但<b>可移植性差</b>，别的数据库不一定认。</div>
+<div class="note"><b>三个必须注意的地方：</b><br>① <b><code class="inline">GROUP BY</code> 里要写 <code class="inline">b.book_id</code>。</b>虽然按 <code class="inline">title</code> 分组也「能跑」，但<b>两本书同名就会合并成一行</b>。<b>永远按主键分组，把要显示的列一起放进 GROUP BY。</b><br>② <b><code class="inline">COUNT(l.loan_id)</code> 而不是 <code class="inline">COUNT(*)</code></b>——这样才能让「一次没借过」的书显示 0——本 seed 里 12 本书全被借过，所以每行都 ≥1；把某本书的借阅记录删光，它就会显示 0，而 <code class="inline">COUNT(*)</code> 会显示 1。<br>③ <b><code class="inline">SUM(CASE WHEN ... THEN 1 ELSE 0 END)</code> 是条件计数的标准写法。</b>MySQL 里还能写 <code class="inline">SUM(l.return_date IS NULL)</code>（布尔值在 MySQL 里就是 0/1），更短，但<b>可移植性差</b>，别的数据库不一定认。<br>④ <b>同一借阅次数的行，谁在前由 <code class="inline">b.title</code> 的排序规则决定。</b>本机是 <code class="inline">utf8mb4_0900_ai_ci</code>，换成 <code class="inline">utf8mb4_general_ci</code> 中文顺序就变。<b>所以核对这张表只看两列数字，不要用「第几行是哪本书」当判据。</b></div>
 <h3>三表连接：书 → 借阅 → 读者</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT b.title, r.name, l.borrow_date
 FROM loan l
@@ -379,12 +421,12 @@ LIMIT 6;</pre></div>
 <pre class="out">+-------------------------+------+-------------+
 | title                   | name | borrow_date |
 +-------------------------+------+-------------+
-| 算法导论                | 王五 | 2026-11-25  |
 | Python编程 从入门到实践 | 王五 | 2026-11-05  |
-| 三体                    | 郑十 | 2026-11-26  |
-| 百年孤独                | 吴九 | 2026-11-27  |
-| 人类简史                | 张三 | 2026-11-28  |
+| 百年孤独                | 张三 | 2026-11-10  |
+| 人类简史                | 周八 | 2026-11-12  |
 | 三体Ⅱ·黑暗森林          | 王五 | 2026-11-15  |
+| 重构                    | 吴九 | 2026-11-18  |
+| 未来简史                | 郑十 | 2026-11-20  |
 +-------------------------+------+-------------+</pre>
 <div class="ok"><b>JOIN 的顺序不影响结果，但影响可读性。</b>这里从 <code class="inline">loan</code> 出发，是因为<b>「借阅记录」是事实，书和读者是维度</b>——报表通常以事实表为中心，维度表往两边挂。<b>这叫星型模型，数据仓库里也是这么组织的。</b></div>
 </section>
@@ -400,8 +442,10 @@ SELECT '有未还', reader_id FROM loan WHERE return_date IS NULL;
 SELECT '有未还' AS 类型, reader_id FROM loan WHERE return_date IS NULL
 UNION ALL
 SELECT '有未还', reader_id FROM loan WHERE return_date IS NULL;</pre></div>
-<pre class="out">-- UNION 返回 8 行（14 条未还去重后是 8 个读者）
--- UNION ALL 返回 28 行（14 + 14，一条不少）</pre>
+<pre class="out">UNION      → 7 行（14 条未还记录去重后，剩 7 个读者；李四那 3 条全还了）
+UNION ALL  → 28 行（14 + 14，一条不少）
+
+（28 行明细太长不展开，这里只给行数；你自己跑一遍，行数对上就说明读懂了）</pre>
 <div class="danger"><b><code class="inline">UNION</code> 会做一次全局去重，代价是排序或哈希，数据量大时很慢。</b><b>如果两个结果集本来就不会重复（比如按年份拆分的两张表），一定要写 <code class="inline">UNION ALL</code></b>——这是最容易拿到的一个性能提升，改一个词，快好几倍。<br><br><b>「UNION 和 UNION ALL 结果一样」只在你确定没有重复时成立。</b>不确定就别赌。</div>
 <h3>UNION 的三个硬性要求</h3>
 <table>
@@ -434,7 +478,7 @@ ORDER BY 本数 DESC;</pre></div>
 <div class="warn"><b>做题的方式：先自己在 <code class="inline">mysql</code> 里敲一遍，跑不出结果再看答案。</b>直接看答案等于没做——<b>SQL 的错误几乎都不报错</b>，条件写错只会安静地少几行。</div>
 <div class="note"><b>这五条不是练习题，是「真实工作中会遇到的报表」。</b>每条都要求你先想清楚三件事：<b>哪些表 → 怎么连 → 按什么分组。</b>想清楚再动手，比边写边改快得多。</div>
 <ul class="task">
-<li><b>查询 1</b> · 每个出版社的书数、平均价、最贵的一本多少钱。要求：<b>一本书都没有的出版社也要出现</b>（书数显示 0）。按书数降序。</li>
+<li><b>查询 1</b> · 每个出版社的书数、平均价、最贵的一本多少钱。要求：<b>一本书都没有的出版社也要出现</b>（书数显示 0）。按书数降序。<b>注意：本 seed 6 家出版社都有书，所以 0 那行看不到——想看就先插一家：<code class="inline">INSERT INTO publisher VALUES (99, '测试社', '北京');</code>，跑完会多一行「测试社 | 0 | NULL | NULL」。</b></li>
 <li><b>查询 2</b> · 每个读者的姓名、借阅总数、未还数量、<b>逾期数量</b>。逾期定义：未归还 且 <code class="inline">due_date</code> 早于 <code class="inline">2026-12-01</code>。<b>一次没借过的读者也要出现。</b>按未还数量降序。</li>
 <li><b>查询 3</b> · 借过「科幻」类图书的读者姓名，以及他们借过的科幻书数量。按数量降序。<b>要求用子查询写</b>（两种写法都试：IN 和 EXISTS）。</li>
 <li><b>查询 4</b> · 每个分类的借阅次数和逾期次数。要求：<b>按分类分组，但要连到 loan 表</b>；没有借阅记录的分类也要出现（次数显示 0）。</li>
@@ -494,15 +538,60 @@ FROM reader r
 JOIN loan l ON r.reader_id = l.reader_id
 GROUP BY r.reader_id, r.name
 HAVING SUM(CASE WHEN l.return_date IS NULL THEN 1 ELSE 0 END) = COUNT(*);</pre></div></details>
-<div class="warn"><b>查询 2 和查询 4 有个共同的陷阱：<code class="inline">SUM</code> 在 LEFT JOIN 补 NULL 时返回 NULL 而不是 0。</b>如果某个读者一次都没借过，<code class="inline">l.return_date</code> 全是 NULL，<code class="inline">SUM(CASE WHEN NULL IS NULL THEN 1 ELSE 0 END)</code> 会算成 1（因为条件成立）——<b>他明明没借过书，却显示「未还 1」。</b><br><b>正确写法要在外面包一层 <code class="inline">COALESCE(SUM(...), 0)</code>，并且保证 <code class="inline">CASE</code> 里同时判断 <code class="inline">l.loan_id IS NOT NULL</code>。</b><b>参考答案里没加这层保护——请你先按参考答案跑，再自己改出正确版本，对比差异。</b></div>
-<details><summary>查询 3 的 IN 写法（与 EXISTS 对比）</summary><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT r.name AS 姓名, COUNT(*) AS 科幻借阅数
+<div class="warn"><b>查询 2 有个坑，而且这个坑「看起来像 SUM 返回了 NULL」，其实不是。</b><br>一次都没借过的读者，LEFT JOIN 之后只有一行，右表全是 NULL。<code class="inline">CASE WHEN l.return_date IS NULL</code> 里的 <code class="inline">NULL IS NULL</code> 是 <b>TRUE</b>，所以这一行算 <b>1</b>——<b>他明明没借过书，却显示「未还 1」。</b><br><b>注意：<code class="inline">SUM</code> 在这里并没有返回 NULL。</b><code class="inline">CASE</code> 的输出只有 0 和 1 两种，<code class="inline">SUM</code> 永远得到一个数。<b><code class="inline">SUM</code> 返回 NULL 只发生在「输入全是 NULL」时</b>，比如 <code class="inline">SUM(l.price)</code> 遇到那一行补出来的 NULL 列。<b>所以 <code class="inline">COALESCE(SUM(...), 0)</code> 在这句里一点用都没有</b>——它只处理 NULL，而这里根本不是 NULL。<br><b>唯一有效的修法只有一处：在 <code class="inline">CASE</code> 里加 <code class="inline">l.loan_id IS NOT NULL</code>。</b><b>参考答案没加，是故意留的——但你得能看见差别，样本里得有「零借阅读者」。</b><b>你现在就有：9～12 号那 4 个人跑查询 2，会显示「借阅总数 0、未还 1、逾期 1」——三个数里错两个。</b></div>
+<h3>自己动手造一个「零借阅读者」，把上面那个坑跑出来</h3>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- id 用 99，避开 9～12（那 4 个是手动插的）
+INSERT INTO reader VALUES (99, '测试零借阅', '13500000000', '2026-06-01', 1);</pre></div>
+<p>用最省事的方式只查这一个人，三句对照着看：</p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- ① 参考答案里的写法
+SELECT r.name, COUNT(l.loan_id) AS 借阅总数,
+       SUM(CASE WHEN l.return_date IS NULL THEN 1 ELSE 0 END) AS 未还
+FROM reader r LEFT JOIN loan l ON r.reader_id = l.reader_id
+WHERE r.reader_id = 99;</pre></div>
+<pre class="out">+------------+----------+------+
+| name       | 借阅总数 | 未还 |
++------------+----------+------+
+| 测试零借阅 |        0 |    1 |
++------------+----------+------+</pre>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- ② 外面包一层 COALESCE——没用
+SELECT COALESCE(SUM(CASE WHEN l.return_date IS NULL THEN 1 ELSE 0 END), 0) AS 未还
+FROM reader r LEFT JOIN loan l ON r.reader_id = l.reader_id
+WHERE r.reader_id = 99;</pre></div>
+<pre class="out">+------+
+| 未还 |
++------+
+|    1 |
++------+</pre>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- ③ 只有这一种改法有效
+SELECT r.name, COUNT(l.loan_id) AS 借阅总数,
+       SUM(CASE WHEN l.loan_id IS NOT NULL AND l.return_date IS NULL
+                THEN 1 ELSE 0 END) AS 未还
+FROM reader r LEFT JOIN loan l ON r.reader_id = l.reader_id
+WHERE r.reader_id = 99;</pre></div>
+<pre class="out">+------------+----------+------+
+| name       | 借阅总数 | 未还 |
++------------+----------+------+
+| 测试零借阅 |        0 |    0 |
++------------+----------+------+</pre>
+<div class="ok"><b>① 显示未还 1，② 照样 1，只有 ③ 是 0。</b><b>这三行输出就把「该修哪个地方」钉死了：问题不在 <code class="inline">SUM</code>，在 <code class="inline">CASE</code> 的判断条件。</b><br><br><b>顺便看清 <code class="inline">COUNT(l.loan_id)</code> 与 <code class="inline">COUNT(*)</code> 的差别：</b>这里写 <code class="inline">COUNT(*)</code> 会得到 <b>1</b>——补出来的那一行也是行，<code class="inline">COUNT(*)</code> 数行不看内容。<br><br>跑完记得删掉测试数据，否则后面题目对不上：<code class="inline">DELETE FROM reader WHERE reader_id = 99;</code></div>
+<details><summary>查询 3 的 IN 写法（和上面的 EXISTS 比一比）</summary><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT r.name, COUNT(*) AS 科幻借阅数
 FROM reader r
 JOIN loan l ON r.reader_id = l.reader_id
-JOIN book b ON l.book_id = b.book_id
-WHERE b.category = '科幻'
+WHERE l.book_id IN (
+  SELECT book_id FROM book WHERE category = '科幻'
+)
 GROUP BY r.reader_id, r.name
 ORDER BY 科幻借阅数 DESC;</pre></div>
-<div class="note"><b>这条其实最简单——直接两跳 JOIN 加 WHERE 就完了，根本不需要子查询。</b><code class="inline">EXISTS</code> 的写法反而绕。<b>所以要记住一句话：<code class="inline">EXISTS</code> 不是「高级写法」，它适合「只判断有没有、不需要右表任何字段」的场景。</b>本例要统计数量，JOIN 更直接。<b>能用 JOIN 解决就别用子查询，可读性优先。</b></div></details>
+<pre class="out">+------+------------+
+| name | 科幻借阅数 |
++------+------------+
+| 张三 |          2 |
+| 李四 |          1 |
+| 王五 |          1 |
+| 孙七 |          1 |
+| 郑十 |          1 |
++------+------------+</pre>
+<div class="note"><b>三种写法，一模一样的 5 行。</b>IN 问的是「这个 book_id 落不落在这个集合里」，EXISTS 问的是「存不存在这样一条 book」，JOIN 是「把 book 拼上来再筛」。<br><br><b>IN 的适用面最窄也最直白：</b>子查询只能返回一列，右边就是候选集合。<b>EXISTS 适合「只看有没有」</b>，因为它不取右表任何字段。本例要数量，两跳 JOIN 反而最短——还能把 <code class="inline">b.title</code> 顺手带出来。<br><br>补一句执行层面：MySQL 8 多数情况下会把 <code class="inline">IN</code> 子查询改写成半连接（semi-join），和 <code class="inline">EXISTS</code> 走同一条路径，所以别指望换写法能提速——<b>20 行数据上这三种都是瞬间返回，差别在可读性，不在速度</b>。速度的事 D032 再算。</div></details>
 </section>
 
 <section>
@@ -515,7 +604,7 @@ ORDER BY 科幻借阅数 DESC;</pre></div>
 - LEFT JOIN 计数要用 COUNT(右表主键)，不能用 COUNT(*)
 - 找「没有关联的」用 LEFT JOIN + IS NULL，比 NOT IN 安全
 - 五条报表查询全部跑通，最卡的是第 __ 条：&lt;原因&gt;</pre></div>
-<div class="ok"><b>验收标准：</b><br>① 五条查询全部跑出来，行数和你想的一致；<br>② 能说清「查询 2 里为什么用 <code class="inline">COUNT(l.loan_id)</code> 而不是 <code class="inline">COUNT(*)</code>」；<br>③ 能说清「ON 里的条件和 WHERE 里的条件，结果差在哪」；<br>④ 第 3 节那个「写法 A 返回 8 行、写法 B 返回 4 行」的例子，你能不看笔记复现出来。</div>
+<div class="ok"><b>验收标准：</b><br>① 五条查询全部跑出来，行数和你想的一致；<br>② 能说清「查询 2 里为什么用 <code class="inline">COUNT(l.loan_id)</code> 而不是 <code class="inline">COUNT(*)</code>」；<br>③ 能说清「ON 里的条件和 WHERE 里的条件，结果差在哪」；<br>④ 第 3 节那个「写法 A 返回 8 行（你库 12 行）、写法 B 返回 5 行」的例子，你能不看笔记复现出来。</div>
 <div class="purple"><b>明天开始讲「为什么慢」。</b>今天这五条查询在 20 条数据上都是瞬间返回，但如果 loan 表有 500 万行，查询 2 和查询 4 可能要跑几十秒——<b>差别只在于有没有索引、索引建在哪一列。</b>D032 会把这件事拆开：<code class="inline">EXPLAIN</code> 怎么看、B+ 树为什么是它、以及「加了索引反而更慢」的几种情况。</div>
 </section>
 
