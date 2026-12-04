@@ -64,7 +64,7 @@ def batch(urls, workers=WORKERS, job=download, verbose=True):
         for f in as_completed(futures):
             url = futures[f]
             try:
-                ok.append(f.result)
+                ok.append(f.result())
                 if verbose:
                     print(f"完成 {url}")
             except Exception as e:
@@ -92,7 +92,7 @@ def main():
     print()
     print(f"成功 {len(ok)} 个，失败 {len(fail)} 个")
     if fail:
-        print(f"失败清单：{fail}")
+        print(f"失败清单: {fail}")
     print(f"并发峰值 {peak} 个（上限 {WORKERS}）")
 
     if not real:
