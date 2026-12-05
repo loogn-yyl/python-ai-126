@@ -79,17 +79,18 @@ Records: 0  Duplicates: 0  Warnings: 0
 1 row in set (0.004 sec)
 ```
 
-- 对比表：
+- 对比表（按 FORMAT=TRADITIONAL 的口径填；屏幕上那份是树形，Table scan 对应 type=ALL，Covering index lookup 对应 type=ref）：
 | 项 | 无索引 | 有索引 |
 | --- | --- | --- |
 | type | ALL（全表扫）| ref（等值定位） |
 | possible_keys | NULL | idx_loan_reader |
 | key | NULL | idx_loan_reader |
 | key_len | NULL | 4（int 4 字节） |
-| rows（估算）| 100000 | 22846 |
+| rows（估算）| 99960 | 22846 |
 | Extra | Using where | Using index |
 | 真实行数 | 12500 | 12500 |
-| 耗时 | 0.031 sec | 0.004 sec |
+| 耗时 | 0.028 sec | 0.004 sec |
+rows 从 99960 掉到 22846，耗时 0.028 → 0.004（7 倍）。但两个 rows 都不是真数：99960 是统计表里的采样值（真实 100000，差 40），22846 是估算（真实 12500，高 83%）。
 
 2. 给 book 表建复合索引 (category, price)，然后用 5 条不同的 WHERE 组合去 EXPLAIN，判断哪些用上了索引、哪些没用。
 ```
@@ -148,14 +149,24 @@ Records: 0  Duplicates: 0  Warnings: 0
 +--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 1 row in set, 1 warning (0.001 sec)
 ```
+判断（只有第 ⑤ 条真用上了复合索引）：
+| # | WHERE | 走的是哪个索引 | 复合索引用了几列 |
+| --- | --- | --- | --- |
+| ① | category = '科幻' | idx_book_category（单列）| 0 |
+| ② | category = '历史' AND price = 68.00 | idx_book_category + Filter | 0 |
+| ③ | category = '科幻' AND price > 30 | idx_book_category + Filter | 0 |
+| ④ | price > 30 | 无，全表扫 | — |
+| ⑤ | category IN ('科幻','历史') AND price = 23.00 | idx_b_category_price | 2 |
 
 3. 把 WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11 改成范围写法 borrow_date >= '2025-11-01' AND borrow_date < '2025-12-01'，用 EXPLAIN 前后对比，记录 type 的变化。（改成整年 2025 也行，但那一整年占了一半数据，优化器可能干脆不用索引——对比就不干净了。）
+- 改前：
 ```
 SELECT * FROM loan_big
 WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11;
 ```
 表格省略，`4290 rows in set (0.012 sec)`
 
+- 改后：
 ```
 EXPLAIN SELECT * FROM loan_big
 WHERE borrow_date >= '2025-11-01' AND borrow_date < '2025-12-01';
