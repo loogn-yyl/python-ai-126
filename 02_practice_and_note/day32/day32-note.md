@@ -1,10 +1,14 @@
 ## D032 索引与事务
 - B+ 树：非叶子只存键+指针（扇出大），叶子存数据且用链表相连（范围快）
 - 聚簇索引叶子存整行；二级索引叶子存 索引列+主键 → 查非索引列要回表
-- 覆盖索引：Extra 出现 Using index，不回表，最省
+- 覆盖索引：传统格式 Extra 出 Using index，树形是 Covering index lookup，不回表，最省
 - 复合索引最左前缀；范围条件会截断后面的列；等值列放前面
-- EXPLAIN 先看四列：type / key / rows / Extra
+- EXPLAIN 先看四列：type / key / rows / Extra；rows 和 filtered 都是估算，不是真值
 - 索引失效六种：函数运算、隐式转换、前置 %、OR 无边、跳过最左列、命中率过高
+- 「用不了」还是「不想用」：看 SHOW WARNINGS 有没有 1739，以及 possible_keys 是不是 NULL
 - 事务 ACID：undo log 管原子性，redo log 管持久性，锁+MVCC 管隔离性
-- 不带索引的 UPDATE 会锁全表 —— 这是我今天亲眼看到的
+- MVCC：不开事务时每条 SELECT 自成事务（autocommit=1），A 提交后立刻读到新值；开了事务则快照在首次读时建立、整个事务复用，COMMIT 才换新
+- 锁：锁加在索引记录上。WHERE 不走索引就沿主键逐行扫，锁 12 行 + supremum；走唯一索引等值只剩 1 条 X,REC_NOT_GAP
+- MDL：ALTER 等的是元数据锁，lock_wait_timeout 默认 31536000 秒（一年），表现是「卡住」不是报错；一条没提交的事务能冻住整张表
+- 不带索引条件的 UPDATE 会锁全表 —— 这是我今天亲眼看到的
 - 实验记录在 day32/index-experiment.md
