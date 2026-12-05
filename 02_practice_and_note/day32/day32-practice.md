@@ -161,10 +161,18 @@ Records: 0  Duplicates: 0  Warnings: 0
 3. 把 WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11 改成范围写法 borrow_date >= '2025-11-01' AND borrow_date < '2025-12-01'，用 EXPLAIN 前后对比，记录 type 的变化。（改成整年 2025 也行，但那一整年占了一半数据，优化器可能干脆不用索引——对比就不干净了。）
 - 改前：
 ```
-SELECT * FROM loan_big
+EXPLAIN SELECT * FROM loan_big
 WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11;
 ```
-表格省略，`4290 rows in set (0.012 sec)`
+```
++----------------------------------------------------------------------------------------------------------------------------+
+| EXPLAIN                                                                                                                    |
++----------------------------------------------------------------------------------------------------------------------------+
+| -> Index lookup on loan_big using idx_borrow_ym (year(borrow_date) = 2025, month(borrow_date) = 11)  (cost=646 rows=4290)
+ |
++----------------------------------------------------------------------------------------------------------------------------+
+1 row in set, 1 warning (0.001 sec)
+```
 
 - 改后：
 ```
