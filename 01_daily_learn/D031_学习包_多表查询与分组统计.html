@@ -601,9 +601,9 @@ ORDER BY 科幻借阅数 DESC;</pre></div>
 - JOIN = 笛卡尔积 + 条件过滤；忘写 ON 会得到 行数相乘 的结果
 - INNER 只留匹配；LEFT 留左表全部；RIGHT 不用；MySQL 没有 FULL OUTER
 - ON vs WHERE：LEFT JOIN 时条件放 WHERE 会把左表全留变成 INNER 效果
-- LEFT JOIN 计数要用 COUNT(右表主键)，不能用 COUNT(*)
+- LEFT JOIN 计数要用 COUNT(右表主键)：右表被补出整行 NULL 时 COUNT(*) 会数成 1；内连接里两者等价
 - 找「没有关联的」用 LEFT JOIN + IS NULL，比 NOT IN 安全
-- 五条报表查询全部跑通，最卡的是第 __ 条：&lt;原因&gt;</pre></div>
+- 五条报表查询全部跑通；最卡的那条，能说清是卡在 ON、WHERE 还是 GROUP BY</pre></div>
 <div class="ok"><b>验收标准：</b><br>① 五条查询全部跑出来，行数和你想的一致；<br>② 能说清「查询 2 里为什么用 <code class="inline">COUNT(l.loan_id)</code> 而不是 <code class="inline">COUNT(*)</code>」；<br>③ 能说清「ON 里的条件和 WHERE 里的条件，结果差在哪」；<br>④ 第 3 节那个「写法 A 返回 8 行（你库 12 行）、写法 B 返回 5 行」的例子，你能不看笔记复现出来。</div>
 <div class="purple"><b>明天开始讲「为什么慢」。</b>今天这五条查询在 20 条数据上都是瞬间返回，但如果 loan 表有 500 万行，查询 2 和查询 4 可能要跑几十秒——<b>差别只在于有没有索引、索引建在哪一列。</b>D032 会把这件事拆开：<code class="inline">EXPLAIN</code> 怎么看、B+ 树为什么是它、以及「加了索引反而更慢」的几种情况。</div>
 </section>

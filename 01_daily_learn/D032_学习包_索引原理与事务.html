@@ -172,6 +172,12 @@ SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
 |    12500 |
 +----------+
 1 row in set (0.031 sec)</pre>
+<div class="warn"><b>如果你的 <code class="inline">EXPLAIN</code> 输出是一棵树、不是表格——那也对，是同一个计划的另一种画法。</b>格式由系统变量 <code class="inline">@@explain_format</code> 决定（MySQL 8.0.32 起才有这个变量）：<code class="inline">TRADITIONAL</code> 是表格，<code class="inline">TREE</code> 是树。教材用表格，是因为它和下一节「type 七档」能逐列对上；但不少实例默认给的是树（下面把外框去掉，只留三行）：<pre class="out">-&gt; Aggregate: count(0)  (cost=12371 rows=1)
+    -&gt; Filter: (loan_big.reader_id = 5)  (cost=10068 rows=9996)
+        -&gt; Table scan on loan_big  (cost=10068 rows=99960)</pre><b>从下往上读，只有三行：</b>「扫全表 99960 行」→「每行判断一次 <code class="inline">reader_id = 5</code>，留下 9996 行」→「数个数，返回 1 行」。这正是表格里的 <code class="inline">type=ALL</code> 加 <code class="inline">Extra=Using where</code>，只是 TREE 把「扫」和「筛」画成了两层，反而更直白。<br><b>想切回表格：</b><code class="inline">EXPLAIN FORMAT=TRADITIONAL SELECT ...</code>；想改默认值：<code class="inline">SET @@explain_format = TRADITIONAL;</code>（只影响当前连接，退出即恢复，不用改配置文件）。<br><b>加上索引后，同一棵树只剩两行（下面这段是本机实跑，不是示意）：</b><pre class="out">-&gt; Aggregate: count(0)  (cost=7576 rows=1)
+    -&gt; Covering index lookup on loan_big using idx_loan_reader (reader_id = 5)  (cost=2312 rows=22846)</pre><code class="inline">Filter</code> 那一层<b>整层消失</b>——条件不再是「扫完再筛」，而是索引定位的边界，所以表格里的 <code class="inline">Using where</code> 也一起没了。<code class="inline">Table scan</code> 换成 <code class="inline">Covering index lookup</code>：<code class="inline">lookup</code> 指等值定位、不是把索引整个扫一遍；<code class="inline">Covering</code> 对应表格里的 <code class="inline">Using index</code>，意思是<b>不回表</b>（<code class="inline">COUNT(*)</code> 只需要「有多少行」，索引条目里就有这个信息，一个表页都不用读）。</div>
+
+<div class="note"><b><code class="inline">rows</code> 是估算，不是数出来的。</b>InnoDB 靠采样页估行数，10 万行的表估成 99960 很正常，与真实值差几十上百都不算错——要精确值就 <code class="inline">SELECT COUNT(*) FROM loan_big</code>。<br><b>更别把 <code class="inline">Filter</code> 那行的 <code class="inline">9996</code> 当成真实命中数：</b>没有索引可利用时，MySQL 对等值条件按 <b>10%</b> 估（99960 × 0.1 ≈ 9996），这是常数不是统计。真实命中是 12500（8 个 <code class="inline">reader_id</code>，10 万 ÷ 8）。但别以为「有了索引 <code class="inline">rows</code> 就准了」：这张表加上索引后 <code class="inline">rows</code> 估成 <b>22846</b>，真实只有 12500，反而比 10% 常数错得更远（高 83%）。因为索引统计同样是采样来的——<code class="inline">SHOW INDEX</code> 里 <code class="inline">Cardinality</code> 只有 7，<code class="inline">mysql.innodb_index_stats</code> 里 <code class="inline">sample_size</code> 只有 9。而且<b>刷统计也救不回来</b>：<code class="inline">ANALYZE TABLE loan_big</code> 之后重跑，<code class="inline">rows</code> 仍是 22846（<code class="inline">cost</code> 只从 7576 挪到 7570）。所以这不是「统计过期，刷一下就好」。<code class="inline">rows</code> 始终只是估算，要真值只有一条路：<code class="inline">SELECT COUNT(*)</code>。</div>
 <h3>第二步：加上索引再跑一次</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE loan_big ADD INDEX idx_loan_reader (reader_id);
 
@@ -180,7 +186,7 @@ SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
 <pre class="out">+----+-------------+----------+------+-----------------+-----------------+---------+-------+-------+-------------+
 | id | select_type | table    | type | possible_keys   | key             | key_len | ref   |  rows | Extra       |
 +----+-------------+----------+------+-----------------+-----------------+---------+-------+-------+-------------+
-|  1 | SIMPLE      | loan_big | ref  | idx_loan_reader | idx_loan_reader | 4       | const | 12500 | Using index |
+|  1 | SIMPLE      | loan_big | ref  | idx_loan_reader | idx_loan_reader | 4       | const | 22846 | Using index |
 +----+-------------+----------+------+-----------------+-----------------+---------+-------+-------+-------------+
 
 +----------+
@@ -189,8 +195,16 @@ SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
 |    12500 |
 +----------+
 1 row in set (0.004 sec)</pre>
-<div class="ok"><b>三处变化，每一处都值得记住：</b><br><b>① <code class="inline">type</code> 从 <code class="inline">ALL</code> 变成 <code class="inline">ref</code></b>——从「全表扫描」变成「按索引定位」。<br><b>② <code class="inline">rows</code> 从 100000 变成 12500</b>——预估要读的行数少了 8 倍（因为 reader_id 只有 8 个值，每个值占 1/8）。<br><b>③ <code class="inline">Extra</code> 出现 <code class="inline">Using index</code></b>——这次连回表都省了，因为 <code class="inline">COUNT(*)</code> 只需要知道「有多少行」，而索引里就有全部信息（这叫覆盖索引）。<br><b>耗时从 0.031 秒降到 0.004 秒，快了近 8 倍。</b></div>
-<div class="danger"><b>但注意：这次「快 8 倍」不等于「索引万能」。</b>本例 10 万行里 <code class="inline">reader_id = 5</code> 有 12500 行，<b>命中率 12.5%</b>。如果条件改成命中 90% 的行，<b>MySQL 会主动放弃索引、改回全表扫描</b>——因为「先查索引再逐行回表」比「直接顺序扫一遍」还慢。<b>这是第 6 节要讲的「索引失效」里最反直觉的一条。</b></div>
+<div class="ok"><b>三处变化，每一处都值得记住：</b><br><b>① <code class="inline">type</code> 从 <code class="inline">ALL</code> 变成 <code class="inline">ref</code></b>——从「全表扫描」变成「按索引定位」。<br><b>② <code class="inline">rows</code> 从 99960 降到 22846</b>——预估要读的行数少了 4 倍多。注意它<b>不等于</b> 12500：真实读的是 12500 条索引项，估算高估了 83%。<code class="inline">type</code> 能从 <code class="inline">ALL</code> 跳到 <code class="inline">ref</code>，靠的是「少读一个数量级」这个量级，不靠这个估算准不准。<br><b>③ <code class="inline">Extra</code> 出现 <code class="inline">Using index</code></b>——这次连回表都省了，因为 <code class="inline">COUNT(*)</code> 只需要知道「有多少行」，而索引里就有全部信息（这叫覆盖索引）。<br><b>耗时从 0.031 秒降到 0.004 秒，快了近 8 倍。</b></div>
+<div class="danger"><b>但注意：这次「快 8 倍」不等于「索引万能」。</b>本例 10 万行里 <code class="inline">reader_id = 5</code> 有 12500 行，<b>命中率 12.5%</b>。<br><b>把条件放宽到 <code class="inline">reader_id &lt;= 5</code>（命中 62500 行，62.5%），MySQL 照样走索引：</b><pre class="out">-&gt; Aggregate: count(0)  (cost=21558 rows=1) (actual time=22..22 rows=1 loops=1)
+    -&gt; Filter: (loan_big.reader_id &lt;= 5)  (cost=10042 rows=49980) (actual time=0.944..19.7 rows=62500 loops=1)
+        -&gt; Covering index range scan on loan_big using idx_loan_reader over (reader_id &lt;= 5)  (cost=10042 rows=49980) (actual time=0.942..15.2 rows=62500 loops=1)</pre><code class="inline">type</code> 从 <code class="inline">ref</code> 变成 <code class="inline">range</code>，节点名也换成了 <code class="inline">Covering index range scan</code>。<b>关键在于它没回表：</b>读 62.5% 的索引仍然比读 100% 的表便宜——<b><code class="inline">cost</code> 10042 对全表扫的 10068，只差 26</b>。差这么点也照用，因为 cost 只要小一点就算赢。<br><b>所以「命中率高就放弃索引」有个前提：必须回表。</b>一旦要取的列不在索引里，62500 次随机回表的代价才会压过顺序扫一遍，优化器才改判（第 6 节 ⑥ 用 <code class="inline">SELECT *</code> 演示的正是这个前提）。<br><b>顺手再看两处：</b>估算 <code class="inline">49980</code>、实测 <code class="inline">62500</code>，又偏了 20%；中间那层 <code class="inline">Filter</code> 其实是多余的（<code class="inline">range</code> 已经把范围限死了），可它仍然逐行复核了一遍，<code class="inline">19.7 − 15.2 ≈ 4.5</code> 毫秒就花在这 62500 次判断上。<b>「索引失效」里最反直觉的一条是：命中率高不一定放弃索引，要看它要不要回表。</b></div>
+<div class="note"><b>想知道估算到底差多少，让 MySQL 自己报：<code class="inline">EXPLAIN ANALYZE</code>。</b>它<b>真跑一遍</b>这条查询，每个节点后面会多一对括号——<b>前面是估算，后面是实测</b>：
+<pre class="out">-&gt; Aggregate: count(0)  (cost=7570 rows=1) (actual time=5.01..5.01 rows=1 loops=1)
+    -&gt; Covering index lookup on loan_big using idx_loan_reader (reader_id = 5)  (cost=2306 rows=22846) (actual time=0.541..4.31 rows=12500 loops=1)</pre>
+<b><code class="inline">22846</code> 对 <code class="inline">12500</code>，估算高了 83%，一行就看清。</b><br><b><code class="inline">actual time=0.541..4.31</code> 的单位是毫秒：</b>0.541 是吐出<b>第一行</b>的时间（沿着 B+ 树走到 <code class="inline">reader_id = 5</code> 的起点），4.31 是<b>吐完 12500 行</b>的时间。外层 <code class="inline">5.01</code> 是整条语句——聚合那层只多花约 0.7 毫秒，和客户端报的 <code class="inline">0.006 sec</code> 对得上。<br><b><code class="inline">loops=1</code> 是「这个节点被调用了几次」：</b>单表查询永远是 1；被驱动表在连接里会是 <code class="inline">loops=N</code>，那时 <code class="inline">rows</code> 读作「每轮的行数」，总行数要自己乘 <code class="inline">rows × loops</code>——这是读 <code class="inline">EXPLAIN ANALYZE</code> 最容易掉进去的坑。<br><b>它和 <code class="inline">EXPLAIN</code> 最大的区别是「真执行」：</b>成本不会花掉时间，执行会。所以它是排查慢查询的最后一步，不是每次 <code class="inline">EXPLAIN</code> 的替代品。</div>
+<div class="ok"><b>再把「要取所有列」加回去——<code class="inline">SELECT *</code>，计划立刻翻：</b><pre class="out">-&gt; Filter: (loan_big.reader_id &lt;= 5)  (cost=10068 rows=49980) (actual time=2.06..35.4 rows=62500 loops=1)
+    -&gt; Table scan on loan_big  (cost=10068 rows=99960) (actual time=2.05..28.8 rows=100000 loops=1)</pre><b>同一个 <code class="inline">WHERE</code>、同样 62.5% 的命中率，只因为要取的列不在索引里，<code class="inline">Covering index range scan</code> 就变成了 <code class="inline">Table scan</code>：</b>树上没有 <code class="inline">using idx_loan_reader</code>、没有 <code class="inline">Covering</code>，就是老实读 10 万行（28.8 毫秒），再逐行判断留下 62500 行（多花 6.6 毫秒）。<b>这就是「必须回表」四个字的实测版。</b><br><b>两个容易踩的地方：</b>① 上面那句 <code class="inline">SET @@explain_format = TRADITIONAL</code> 对它<b>无效</b>——<code class="inline">EXPLAIN ANALYZE</code> 固定输出树，不认这个变量；② 客户端报 <code class="inline">0.044 sec</code>，而执行只占 35.4 毫秒，差的 8 毫秒是替你把 62500 行结果集造出来又扔掉，这正是「它真执行」的代价。<br><b>也别拿它和上一条的 22 毫秒直接比：</b>那条 <code class="inline">SELECT COUNT(*)</code> 只数个数、一行数据都不产出，这条要真产出 62500 行，比的不是同一件事。</div>
 </section>
 
 <section>
@@ -284,8 +298,16 @@ WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08
 <tr><th>列</th><th>看什么</th><th>合格线</th></tr>
 <tr><td><code class="inline">type</code></td><td>访问类型，<b>最重要的一列</b></td><td><b>至少要到 <code class="inline">range</code></b>，出现 <code class="inline">ALL</code> 就要警惕</td></tr>
 <tr><td><code class="inline">key</code></td><td>实际用了哪个索引</td><td>NULL 表示没走索引（除非表很小）</td></tr>
-<tr><td><code class="inline">rows</code></td><td>预估扫描行数</td><td><b>越小越好</b>，和实际返回行数差太多要 ANALYZE</td></tr>
+<tr><td><code class="inline">rows</code></td><td>预估扫描行数</td><td><b>越小越好</b>；和实际返回行数差太多说明统计偏了，但 <code class="inline">ANALYZE</code> 也不一定纠得回来，看真相只能 <code class="inline">SELECT COUNT(*)</code></td></tr>
 <tr><td><code class="inline">Extra</code></td><td>额外动作</td><td>出现 <code class="inline">Using filesort</code> / <code class="inline">Using temporary</code> 要留意</td></tr>
+<div class="note"><b>输出是 TREE 格式的话，这四列藏在节点里：</b>
+  <table style="margin-top:12px">
+    <tr><th>表格列</th><th>TREE 里在哪</th></tr>
+    <tr><td><code class="inline">type</code></td><td>节点的动词：<code class="inline">Table scan</code>（ALL）、<code class="inline">Index lookup</code>（ref）、<code class="inline">Index range scan</code>（range）</td></tr>
+    <tr><td><code class="inline">key</code></td><td><code class="inline">using idx_loan_reader</code> 那一段；整棵树里找不到 <code class="inline">using</code>，就是没走索引</td></tr>
+    <tr><td><code class="inline">rows</code></td><td>每个节点末尾 <code class="inline">(cost=… rows=…)</code> 里的 rows，越靠上的节点越接近最终结果</td></tr>
+    <tr><td><code class="inline">Extra</code></td><td>节点前缀：<code class="inline">Filter</code> 对应 Using where、<code class="inline">Covering</code> 对应 Using index、<code class="inline">Sort</code> 对应 Using filesort</td></tr>
+  </table></div>
 </table>
 <h3>type 的七档，从好到坏</h3>
 <table>
@@ -357,7 +379,7 @@ EXPLAIN SELECT * FROM loan_big WHERE book_id &gt; 0;</pre></div>
 +----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
 |  1 | SIMPLE      | loan_big | ALL  | idx_loan_book | NULL | NULL    | NULL | 100000 | Using where |
 +----+-------------+----------+------+---------------+------+---------+------+--------+-------------+</pre>
-<div class="ok"><b><code class="inline">possible_keys</code> 有值但 <code class="inline">key</code> 是 NULL——这就是「优化器算过了，走索引更慢，所以不用」。</b>因为要读的行占全表的绝大部分，<b>「走索引 + 逐行回表」的总 IO 比「顺序扫一遍」更多</b>（顺序扫磁盘时有预读，走索引是随机读）。<br><br><b>这不是 bug，是正确决策。看到这种情况不用优化，你要做的是检查「业务上真的需要捞这么多行吗」。</b></div>
+<div class="ok"><b><code class="inline">possible_keys</code> 有值但 <code class="inline">key</code> 是 NULL——这就是「优化器算过了，走索引更慢，所以不用」。</b>因为要读的行占全表的绝大部分，<b>「走索引 + 逐行回表」的总 IO 比「顺序扫一遍」更多</b>（顺序扫磁盘时有预读，走索引是随机读）。§3 末尾用 <code class="inline">EXPLAIN ANALYZE</code> 跑过同款场景（<code class="inline">reader_id &lt;= 5</code> 命中 62.5% 再套 <code class="inline">SELECT *</code>）：表扫 10 万行花 <b>28.8 毫秒</b>，筛选出 62500 行再多花 <b>6.6 毫秒</b>——成本模型认为这比「走索引 + 逐行回表 62500 次」更便宜，所以它选了表扫。<br><br><b>这不是 bug，是正确决策。看到这种情况不用优化，你要做的是检查「业务上真的需要捞这么多行吗」。</b></div>
 <div class="note"><b>把六条压缩成一句：索引只在「能快速缩小候选集」时才被用。</b>任何让「缩小」这个动作失效的写法——函数、类型转换、前置通配符、OR、跳过最左列、命中率过高——都会让优化器放弃它。<b>排查顺序：先看 <code class="inline">EXPLAIN</code> 的 <code class="inline">type</code> 和 <code class="inline">key</code>，再回去看 SQL 的 WHERE 长什么样。</b></div>
 </section>
 
