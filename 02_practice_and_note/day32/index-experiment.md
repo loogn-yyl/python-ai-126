@@ -601,9 +601,14 @@ EXPLAIN FORMAT=TRADITIONAL ... title LIKE '%简史%'
   4. **`Note 1003` 不能当判据**：它显示的是原样条件，`phone` 直接和数字比，**没有任何 `cast`**——转换发生在执行期比较时，不在 SQL 改写阶段。**唯一可靠判据是 warnings 里有没有 1739。**
   5. **`filtered` 又全是常数**：等值 10.00（12 行表真实 8.33%）、const 情形 100.00（唯一索引确定一行）、范围 50.00（实验八）。**三个值没有一个是按数据分布算的。**
 
-- [ ] **第 5、6 题 MVCC 与锁**：终端 A `START TRANSACTION; UPDATE loan_big SET book_id = book_id WHERE reader_id <= 5;` 不提交，终端 B 改主键不同的另一行，观察是否被卡到 `innodb_lock_wait_timeout`（默认 50 秒）报 `ERROR 1205`。**这一条是「索引影响锁」的唯一证据**：查询快不快是其次，锁全表在高并发下才要命。
+- [x] **第 5、6 题 MVCC 与锁（已完成，答案在 `day32-practice.md` 第 5、6 题）**
+
+  两件都实测过了，这里只留结论，过程见 practice：
+
+  - **MVCC 分两层**：A 未提交时 B 任何情况都看不到（undo log + 版本链）；A 提交后 B 看不看得见，取决于 B 在不在事务里——不开事务会立刻看到新值，开了事务则保持旧值直到自己 `COMMIT`。
+  - **锁的范围由「怎么找行」决定**：`WHERE author = '刘慈欣'`（无索引）锁住 `PRIMARY` 上 **13** 条（12 行 + supremum），`LOCK_MODE = X`；`WHERE book_id = 2`（唯一索引等值）只有 **1** 条，`LOCK_MODE = X,REC_NOT_GAP`。前者让另一个终端改无关行也 `ERROR 1205`，后者 0.000 秒返回。
 
 ---
 
 *本记录里的计划、行数、耗时都来自 2026-12-05 在 `bookloop` 库上的实跑输出，`EXPLAIN ANALYZE` 的树只重排了换行缩进，数字一个没改。*  
-*`rows` / `cost` 是 MySQL 自己给的**估算**，不是结果；标「未测」的两处确实没测，附二的锁实验确实还没跑——留空比编一个数有用。*
+*`rows` / `cost` 是 MySQL 自己给的**估算**，不是结果；标「未测」的两处确实没测——留空比编一个数有用。锁与 MVCC 两题已在 12-05 晚补跑，结论见上。*
