@@ -9,17 +9,18 @@
 索引把「找行」从扫全表变成走一段路，但**优化器是拿估算的成本去选路的**；估算错了，它就会选错——
 同一张表、同样的数据，它自己挑的方案比 `FORCE INDEX` 指的那条慢 **14 倍**。
 
-## 零、先记住这七个判据
+## 零、先记住这八个判据
 
-| 列              | 怎么读                                                                                                                    |
-|-----------------|---------------------------------------------------------------------------------------------------------------------------|
-| `type`          | `ALL` 全表扫 / `index` 扫整棵索引 / `range` 索引范围 / `ref` 等值定位 / `index_merge` 多索引求交                          |
-| `possible_keys` | **有值 = 有得选；`NULL` = 没得选**。有值却没选还要再劈一刀：无 1739 = 太贵放弃，有 1739 = 引擎拒绝                        |
-| `key`           | 实际用了哪棵索引；`NULL` = 没用                                                                                           |
-| `key_len`       | 用上了**几列**：`INT` 4、`DATE` 3、`VARCHAR(20)` utf8mb4 = 20×4+2 = **82**                                                |
-| `rows`          | **估算**要读多少行，不是结果行数；`filtered` 也是估算                                                                     |
-| `SHOW WARNINGS` | **`1739` = 索引因类型/排序规则转换而不可用**。`type=ALL` 且 `possible_keys` 有值时，靠它区分「太贵」和「用不了」          |
-| `Extra`         | `Using index` 覆盖不回表 / `Using where` 取到行再筛 / `Using index condition` 索引上筛（ICP） / `Using filesort` 额外排序 |
+| 列              | 怎么读                                                                                                                             |
+|-----------------|------------------------------------------------------------------------------------------------------------------------------------|
+| `type`          | `ALL` 全表扫 / `index` 扫整棵索引 / `range` 索引范围 / `ref` 等值定位 / `index_merge` 多索引求交                                   |
+| `possible_keys` | **有值 = 有得选；`NULL` = 没得选**。有值却没选还要再劈一刀：无 1739 = 太贵放弃，有 1739 = 引擎拒绝                                 |
+| `key`           | 实际用了哪棵索引；`NULL` = 没用                                                                                                    |
+| `key_len`       | 用上了**几列**：`INT` 4、`DATE` 3、`VARCHAR(20)` utf8mb4 = 20×4+2 = **82**                                                         |
+| `rows`          | **估算**要读多少行，不是结果行数；`filtered` 也是估算                                                                              |
+| `SHOW WARNINGS` | **`1739` = 索引因类型/排序规则转换而不可用**。`type=ALL` 且 `possible_keys` 有值时，靠它区分「太贵」和「用不了」                   |
+| `Extra`         | `Using index` 覆盖不回表 / `Using where` 取到行再筛 / `Using index condition` 索引上筛（ICP） / `Using filesort` 额外排序          |
+| `filtered`      | 100% 以下是**猜的比例**，而且是硬编码常数：等值 10.00、范围 50.00、`LIKE '%x%'` 11.11（1/9）。它和 `rows` 相乘就是树形里的估算行数 |
 
 ## 一、总览：十四次 EXPLAIN 的十四个结果
 
@@ -463,6 +464,64 @@ SELECT n_rows FROM mysql.innodb_table_stats WHERE table_name = 'loan_big';
 **一句话**：`possible_keys` 就是那条分界线——**有值 = 选过但放弃；NULL = 根本没得选。** 两种 `type = ALL` 长一个样，药方相反。
 
 **要不要优化**：不用。`book_id > 0` 这种「命中全表」的条件在业务里本身没意义，真正的修法是**检查业务是否真需要捞这么多行**（分页、加更严的条件），而不是逼优化器走索引。
+
+## 实验九 · `LIKE` 前缀能不能走索引（§6 ③）
+
+**前置**：`ALTER TABLE book ADD INDEX idx_book_title (title);` -> `SHOW INDEX` 从 4 行变 5 行，`Sub_part = NULL`（整列索引）、`Cardinality = 12`。
+
+**一个环境坑**：本机 `SELECT @@explain_format;` = `TREE`，`EXPLAIN` 直接出树，不是 12 列网格。要 12 列得写 `EXPLAIN FORMAT=TRADITIONAL`，或 `SET SESSION explain_format = 'TRADITIONAL';`（这条 `SET` 只影响当前会话）。
+
+```
+EXPLAIN ... title LIKE '三体%'
+  -> Index range scan on book using idx_book_title
+     over ('三体' <= title <= '三体????…')          cost=1.61  rows=3
+
+EXPLAIN ... title LIKE '%简史%'
+  -> Filter: (book.title like '%简史%')             cost=1.45  rows=1.33
+       -> Table scan on book                        cost=1.45  rows=12
+
+EXPLAIN FORMAT=TRADITIONAL ... title LIKE '%简史%'
+  type=ALL / possible_keys=NULL / key=NULL / rows=12 / filtered=11.11 / Using where
+```
+
+**三条结论**：
+
+1. 那串 `?` 不是乱码，是**范围的上界**——`LIKE '三体%'` 被改写成了 `title >= '三体' AND title <= '三体<一串最大字符>'`。**前缀能走索引的机制就在这里**：两端都确定，能定位起点往后扫。
+2. `filtered = 11.11` 和树形里的 `rows = 1.33` 是同一个数：`12 x 11.11% = 1.33`。**11.11% 是 MySQL 对前置通配 `LIKE` 硬编码的常数（1/9），不是统计值**；真实命中 2 行，估 1.33。
+3. `possible_keys = NULL` —— 这条属于「**根本没得选**」，不是「选过又放弃」。与实验八（`possible_keys` 有值、`key` 为 NULL）是两种病。
+
+**`SHOW WARNINGS` 这次帮不上忙**：只有 `Note 1003`，内容是原样语句，`LIKE '%简史%'` 一个字都没改。对比实验六那次的 `Warning 1739`（直接说「因类型转换，这个索引用不了」）——**`1003` 反映语法改写，不反映优化器决策，不能当判据**。
+
+**代价反直觉**：走索引 `cost=1.61`，全表扫 `cost=1.45`。12 行在同一页里，走索引要「查索引 -> 回表」来回三趟。**这张表只能证明「走不走索引」，证明不了「快多少」。**
+
+## 实验十 · 元数据锁：`ALTER` 为什么能卡十分钟
+
+**场景**：终端 A `START TRANSACTION; SELECT * FROM book WHERE book_id = 2;`（只读、不提交）；终端 C `ALTER TABLE book ADD INDEX idx_book_title (title);` -> **没有任何输出，一直卡着**。按 `^C` 得到 `ERROR 1317 Query execution was interrupted`（自己中断的，不是数据库失败）。
+
+**为什么不报 1205**：
+
+| 等的是什么                           | 超时参数                   | 默认值                |
+|--------------------------------------|----------------------------|-----------------------|
+| 行锁（`UPDATE` 撞 `UPDATE`）         | `innodb_lock_wait_timeout` | 50 秒 -> `ERROR 1205` |
+| 元数据锁 MDL（`ALTER` 撞未提交事务） | `lock_wait_timeout`        | 31536000 秒（365 天） |
+
+**三张表，缺一不可**：
+
+| 想知道                     | 查哪里                              | 看哪个字段                                                  |
+|----------------------------|-------------------------------------|-------------------------------------------------------------|
+| 有没有人在等               | `SHOW PROCESSLIST`                  | `State = Waiting for table metadata lock`                   |
+| 谁开着事务、多久、改了几行 | `information_schema.innodb_trx`     | `trx_mysql_thread_id` / `trx_started` / `trx_rows_modified` |
+| 谁握着哪把锁、谁在排队     | `performance_schema.metadata_locks` | `LOCK_TYPE` / `LOCK_STATUS`                                 |
+| 我自己是哪个连接           | `SELECT CONNECTION_ID();`           | 查之前先做这一步                                            |
+
+**实测读数**：
+
+- `SHOW PROCESSLIST` 里 `Id 73` 是 `Sleep`、`Time = 73`、`Info = NULL`，看起来最可疑——**它不是元凶**。
+- `innodb_trx` 给出 `trx_mysql_thread_id = 74`、`secs = 578`、`trx_rows_modified = 1`。**578 和 `PROCESSLIST` 里任何 `Time` 都对不上**——`Time` 是「连接空闲多久」，不是「事务开了多久」，拿它判长事务一定错。
+- `metadata_locks` 三行：`74 SHARED_WRITE GRANTED` / `77 SHARED_UPGRADABLE GRANTED` / `77 EXCLUSIVE PENDING`。**`ALTER` 分两步取锁**，第一步拿到、第二步卡住。
+- 两行 `77` 的 `PROCESSLIST_STATE` 完全一样——**那是会话级字段，不是锁级**，只能看 `LOCK_STATUS`。
+
+**解开**：在持锁连接里 `ROLLBACK;`，`ALTER` 立刻完成，`SHOW INDEX` 从 4 行变 5 行。急救用 `KILL <id>`（断连接、回滚事务）；`KILL QUERY <id>` 只终止语句，**不解锁**。
 
 ## 附一 · `Cardinality` 到底是什么（第 7 题）
 

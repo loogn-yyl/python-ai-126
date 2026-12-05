@@ -161,7 +161,7 @@ Records: 100000  Duplicates: 0  Warnings: 0</pre>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>EXPLAIN SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;
 SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
 <pre class="out">+----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
-| id | select_type | table    | type | possible_keys | key  | key_len | ref  |   rows | Extra       |
+| id | select_type | table    | type | possible_keys | key  | key_len | ref  | rows   | Extra       |
 +----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
 |  1 | SIMPLE      | loan_big | ALL  | NULL          | NULL | NULL    | NULL | 100000 | Using where |
 +----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
@@ -184,9 +184,9 @@ SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
 EXPLAIN SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;
 SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
 <pre class="out">+----+-------------+----------+------+-----------------+-----------------+---------+-------+-------+-------------+
-| id | select_type | table    | type | possible_keys   | key             | key_len | ref   |  rows | Extra       |
+| id | select_type | table    | type | possible_keys   | key             | key_len | ref   | rows  | Extra       |
 +----+-------------+----------+------+-----------------+-----------------+---------+-------+-------+-------------+
-|  1 | SIMPLE      | loan_big | ref  | idx_loan_reader | idx_loan_reader | 4       | const | 22846 | Using index |
+|  1 | SIMPLE      | loan_big | ref  | idx_loan_reader | idx_loan_reader |       4 | const | 22846 | Using index |
 +----+-------------+----------+------+-----------------+-----------------+---------+-------+-------+-------------+
 
 +----------+
@@ -255,13 +255,13 @@ EXPLAIN SELECT book_id FROM book WHERE category = '科幻';</pre></div>
 <pre class="out">+----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------+
 | id | select_type | table | type | possible_keys     | key               | key_len | ref   | rows | Extra |
 +----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------+
-|  1 | SIMPLE      | book  | ref  | idx_book_category | idx_book_category | 82      | const |    3 | NULL  |
+|  1 | SIMPLE      | book  | ref  | idx_book_category | idx_book_category |      82 | const |    3 | NULL  |
 +----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------+
 
 +----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------------+
 | id | select_type | table | type | possible_keys     | key               | key_len | ref   | rows | Extra       |
 +----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------------+
-|  1 | SIMPLE      | book  | ref  | idx_book_category | idx_book_category | 82      | const |    3 | Using index |
+|  1 | SIMPLE      | book  | ref  | idx_book_category | idx_book_category |      82 | const |    3 | Using index |
 +----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------------+</pre>
 <div class="ok"><b><code class="inline">Extra</code> 里出现 <code class="inline">Using index</code>，意味着「这次查询完全靠索引就答完了，一次回表都没有」。</b>这是能拿到的<b>最好</b>的一种优化，因为它不增加任何存储成本——只是把 SQL 改成「只要索引里有的列」。<br><br><b>实战用法：</b>列表页只显示 id 和标题，就别 <code class="inline">SELECT *</code>。<b>把「要查的列」和「索引包含的列」对齐，是所有优化的第一招。</b></div>
 <div class="note" style="font-size:13.5px"><b>顺手记住 <code class="inline">key_len = 82</code> 这个数是怎么来的：</b><code class="inline">category</code> 是 <code class="inline">VARCHAR(20)</code>，utf8mb4 下一个字符最多占 4 字节 → 20 × 4 = 80；<code class="inline">VARCHAR</code> 还要 2 字节记长度 → <b>82</b>。<b>反过来，这一列能告诉你「索引用到了哪几列」</b>：第 4 节那个复合索引 <code class="inline">(reader_id, borrow_date, due_date)</code> 三列全用上是 4 + 3 + 3 = <b>10</b>（<code class="inline">INT</code> 4 字节、<code class="inline">DATE</code> 3 字节），只用到第一列就是 <b>4</b>。<b>看到 key_len 比「全列」小，就说明后面的列没参与定位。</b></div>
@@ -294,7 +294,7 @@ WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08
 <pre class="out">+----+-------------+-------+------+-----------------------------------------+-----------------+---------+-------+------+----------+-------------+
 | id | select_type | table | type | possible_keys                           | key             | key_len | ref   | rows | filtered | Extra       |
 +----+-------------+-------+------+-----------------------------------------+-----------------+---------+-------+------+----------+-------------+
-|  1 | SIMPLE      | loan  | ref  | idx_loan_reader,idx_loan_due,idx_r_date | idx_loan_reader | 4       | const |    1 |     5.00 | Using where |
+|  1 | SIMPLE      | loan  | ref  | idx_loan_reader,idx_loan_due,idx_r_date | idx_loan_reader |       4 | const |    1 |     5.00 | Using where |
 +----+-------------+-------+------+-----------------------------------------+-----------------+---------+-------+------+----------+-------------+</pre>
 <div class="warn">
 <b>看 <code class="inline">key</code>：不是刚建的 <code class="inline">idx_r_date</code>，是单列的 <code class="inline">idx_loan_reader</code>。</b>而 <code class="inline">possible_keys</code> 里三个候选都在——<b>能用 ≠ 会选</b>。
@@ -377,7 +377,7 @@ WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08
 <pre class="out">+----+-------------+----------+------+-----------------------------------------------------+-------------+---------+-------------+------+----------+-------+
 | id | select_type | table    | type | possible_keys                                       | key         | key_len | ref         | rows | filtered | Extra |
 +----+-------------+----------+------+-----------------------------------------------------+-------------+---------+-------------+------+----------+-------+
-|  1 | SIMPLE      | loan_big | ref  | idx_loan_due,idx_loan_reader,idx_r_date,idx_r_date2 | idx_r_date2 | 7       | const,const |   71 |   100.00 | NULL  |
+|  1 | SIMPLE      | loan_big | ref  | idx_loan_due,idx_loan_reader,idx_r_date,idx_r_date2 | idx_r_date2 |       7 | const,const |   71 |   100.00 | NULL  |
 +----+-------------+----------+------+-----------------------------------------------------+-------------+---------+-------------+------+----------+-------+</pre>
 <div class="ok">
 <b>四个字段一起看，这次它真的把索引用到底了：</b>
@@ -404,7 +404,7 @@ WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08
 <pre class="out">+----+-------------+----------+------------+-------+---------------+-------------+---------+------+------+----------+-----------------------+
 | id | select_type | table    | partitions | type  | possible_keys | key         | key_len | ref  | rows | filtered | Extra                 |
 +----+-------------+----------+------------+-------+---------------+-------------+---------+------+------+----------+-----------------------+
-|  1 | SIMPLE      | loan_big | NULL       | range | idx_r_date2   | idx_r_date2 | 10      | NULL |    1 |   100.00 | Using index condition |
+|  1 | SIMPLE      | loan_big | NULL       | range | idx_r_date2   | idx_r_date2 |      10 | NULL |    1 |   100.00 | Using index condition |
 +----+-------------+----------+------------+-------+---------------+-------------+---------+------+------+----------+-----------------------+</pre>
 <div class="ok">
 <b><code class="inline">key_len = 10</code> —— 三列全参与定位了（4 + 3 + 3）。</b>这正是上一小节想验证而没法验证的那件事：<b>不是索引结构用不上第三列，是优化器没排它上场</b>。<br><br>
@@ -520,9 +520,9 @@ WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11;
 SELECT * FROM loan_big
 WHERE borrow_date &gt;= '2025-11-01' AND borrow_date &lt; '2025-12-01';</pre></div>
 <pre class="out">+----+-------------+----------+------------+------+---------------+------+---------+------+-------+----------+-------------+
-| id | select_type | table    | partitions | type | possible_keys | key  | key_len | ref  |  rows | filtered | Extra       |
+| id | select_type | table    | partitions | type | possible_keys | key  | key_len | ref  | rows  | filtered | Extra       |
 +----+-------------+----------+------------+------+---------------+------+---------+------+-------+----------+-------------+
-|  1 | SIMPLE      | loan_big | NULL       | ALL  | NULL          | NULL |    NULL | NULL | 99960 |   100.00 | Using where |
+|  1 | SIMPLE      | loan_big | NULL       | ALL  | NULL          | NULL | NULL    | NULL | 99960 |   100.00 | Using where |
 +----+-------------+----------+------------+------+---------------+------+---------+------+-------+----------+-------------+</pre>
 <div class="warn"><b><code class="inline">possible_keys</code> 是 <code class="inline">NULL</code>，不是「有值但没用」。</b>本节第 ⑥ 条会看到 <code class="inline">possible_keys = idx_loan_book</code>、<code class="inline">key = NULL</code>，那才是「算过了，太贵，不用」。这里连候选都没进：<code class="inline">YEAR(borrow_date)</code> 这个表达式在索引里根本不存在，优化器无从下手。<b>同样一个 <code class="inline">key = NULL</code>，成因完全不同。</b></div>
 
@@ -628,7 +628,7 @@ mysql&gt; EXPLAIN SELECT * FROM reader FORCE INDEX (uk_reader_phone) WHERE phone
 +----+-------------+--------+------------+-------+-----------------+-----------------+---------+-------+------+----------+-------+
 | id | select_type | table  | partitions | type  | possible_keys   | key             | key_len | ref   | rows | filtered | Extra |
 +----+-------------+--------+------------+-------+-----------------+-----------------+---------+-------+------+----------+-------+
-|  1 | SIMPLE      | reader | NULL       | const | uk_reader_phone | uk_reader_phone | 82      | const |    1 |   100.00 | NULL  |
+|  1 | SIMPLE      | reader | NULL       | const | uk_reader_phone | uk_reader_phone |      82 | const |    1 |   100.00 | NULL  |
 +----+-------------+--------+------------+-------+-----------------+-----------------+---------+-------+------+----------+-------+
 1 row in set, 1 warning (0.000 sec)</pre>
 <div class="ok"><b>三条计划并排看，差别一眼到底：</b><br><br><b>传数字</b> → <code class="inline">type = ALL</code>、<code class="inline">key = NULL</code>、<code class="inline">rows = 12</code>（整张表全读）。<b>加 <code class="inline">FORCE INDEX</code> 也救不回来，一个字都没变——不是「不想用」，是「用不了」。</b><br><b>传字符串</b> → <code class="inline">type = const</code>、<code class="inline">key_len = 82</code>、<code class="inline">rows = 1</code>。<b><code class="inline">key_len = 82</code> 正好印证 20 × 4 + 2，一个字不差。</b></div>
@@ -638,9 +638,42 @@ mysql&gt; EXPLAIN SELECT * FROM reader FORCE INDEX (uk_reader_phone) WHERE phone
 <div class="danger"><b>为什么会转换？</b>字符串列和数字比较时，MySQL 只能把<b>列</b>转成数字——<b>方向由「哪边能转」决定</b>：整数能无损转成字符串，反过来 <code class="inline">'abc'</code> 转不成数字，所以它统一把字符串侧转过去。<b>列一转，B+ 树里的顺序就失效了，索引自然用不上；而且这句 SQL 不报错，只在 <code class="inline">SHOW WARNINGS</code> 里留一行。</b><br><br><b>还有更阴的：</b>若 <code class="inline">phone</code> 里存着 <code class="inline">'13800001111abc'</code> 这种脏值，转数字后等于 13800001111，<b>会匹配到不该匹配的行</b>。所以这类条件不但慢，还可能给出错结果。<br><br><b>反过来的情形仍然成立</b>：整数列和字符串比较，MySQL 把常量字符串转成数字，<b>列本身没动，索引照用</b>。所以「隐式转换一定失效」是错的——<b>要看是哪一边被转换：列被转换就失效，常量被转换就没事。</b></div>
 <div class="note"><b>建这套实验前值得先确认的两件事（本节实测的表结构）</b><br>① <code class="inline">phone</code> 是 <code class="inline">VARCHAR(20) NOT NULL</code>，<b>不是 <code class="inline">CHAR(11)</code></b>；<br>② <code class="inline">phone</code> 上确实有索引，是 <code class="inline">UNIQUE KEY uk_reader_phone (phone)</code>，<code class="inline">Cardinality = 12</code>。<b>若你的表上 <code class="inline">phone</code> 没索引，两条都是 <code class="inline">ALL</code>，这个实验无从谈起。</b></div>
 <h3>③ LIKE 以 % 开头</h3>
-<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT * FROM book WHERE title LIKE '三体%';    -- 能用
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 前置：title 上必须先有索引，否则两条都是全表扫，差别看不出来
+ALTER TABLE book ADD INDEX idx_book_title (title);
+
+SELECT * FROM book WHERE title LIKE '三体%';    -- 能用
 SELECT * FROM book WHERE title LIKE '%简史%';   -- 用不上</pre></div>
-<div class="note"><b>跑之前先 <code class="inline">SHOW INDEX FROM book;</code> 看一眼 <code class="inline">title</code> 上有没有索引。</b><code class="inline">book</code> 上原本只有 <code class="inline">idx_book_category</code>，<b>没有 <code class="inline">title</code> 索引的话两条 LIKE 都是全表扫，差别看不出来</b>。先补一句 <code class="inline">ALTER TABLE book ADD INDEX idx_book_title (title);</code>，再 <code class="inline">EXPLAIN</code> 对比两条的 <code class="inline">type</code>。</div>
+<div class="note"><b>建索引前先 <code class="inline">SHOW INDEX FROM book;</code> 确认 <code class="inline">title</code> 上到底有没有索引。</b><code class="inline">book</code> 原本只有四个（<code class="inline">PRIMARY</code>、<code class="inline">uk_book_isbn</code>、<code class="inline">idx_book_pub</code>、<code class="inline">idx_book_category</code>），<b>没有 <code class="inline">title</code> 的</b>。补上之后变五个，<code class="inline">idx_book_title</code> 那行 <code class="inline">Sub_part = NULL</code>（整列索引，不是前缀索引）、<code class="inline">Cardinality = 12</code>。</div>
+<div class="warn"><b>先记一个环境差异：这台机器的 <code class="inline">EXPLAIN</code> 默认出树形（<code class="inline">TREE</code>），不是前面那些 12 列网格。</b>用 <code class="inline">SELECT @@explain_format;</code> 能确认，值就是 <code class="inline">TREE</code>。<b>要 12 列格式，写成 <code class="inline">EXPLAIN FORMAT=TRADITIONAL SELECT ...</code>，或者先 <code class="inline">SET SESSION explain_format = 'TRADITIONAL';</code>。</b>本教材除本节这两处外全是 12 列格式，照抄时输出形状对不上，多半就是这个原因。</div>
+<pre class="out">mysql&gt; EXPLAIN SELECT * FROM book WHERE title LIKE '三体%';
+-&gt; Index range scan on book using idx_book_title over ('三体' &lt;= title &lt;= '三体????…'), with index condition: (book.title like '三体%')  (cost=1.61 rows=3)
+1 row in set, 2 warnings (0.001 sec)
+
+mysql&gt; EXPLAIN SELECT * FROM book WHERE title LIKE '%简史%';
+-&gt; Filter: (book.title like '%简史%')  (cost=1.45 rows=1.33)
+    -&gt; Table scan on book  (cost=1.45 rows=12)
+1 row in set, 1 warning (0.000 sec)</pre>
+<div class="note"><b>第一条那串 <code class="inline">?</code> 原文是一长串（把范围上界补满到列宽），这里在原位置截断成 <code class="inline">????…</code>，其余字符逐字保留。</b></div>
+<div class="ok"><b>那串 <code class="inline">?</code> 不是乱码，是「范围的上界」——这就是「前缀匹配为什么能走索引」的唯一硬证据。</b><code class="inline">LIKE '三体%'</code> 被改写成了 <code class="inline">title &gt;= '三体' AND title &lt;= '三体&lt;一串最大字符&gt;'</code>。<b>凡是以「三体」开头的字符串，都落在这个区间里</b>，所以能沿 B+ 树定位起点、往后扫。<br><br><b>而 <code class="inline">'%简史%'</code> 翻译不出这样的区间</b>——起点不确定，只能全扫。<b>区别不在「有没有 %」，在「能不能算出一个两端都确定的区间」。</b></div>
+<div class="note"><b>树形输出要从下往上读</b>：<code class="inline">'%简史%'</code> 那棵是先 <code class="inline">Table scan on book</code>（扫 12 行），再到上层 <code class="inline">Filter</code> 逐行筛。<b>12 列网格里这句话只有一个 <code class="inline">Using where</code>，看不出「扫」和「筛」是两个阶段。</b></div>
+<div class="note"><b>还有个反直觉的数：走索引那条 <code class="inline">cost=1.61</code>，全表扫那条 <code class="inline">cost=1.45</code>——全表扫反而更便宜。</b>12 行就在一个数据页里，走索引要「查索引 → 拿主键 → 回表」，来回三趟。<b>所以这张表只能证明「走不走索引」，证明不了「快多少」；要证明快多少，得用十万行的 <code class="inline">loan_big</code>（§6 ① 那组 7.7 倍就是这么来的）。</b></div>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 树形不显示 possible_keys，要看这个必须切回 12 列
+EXPLAIN FORMAT=TRADITIONAL SELECT * FROM book WHERE title LIKE '%简史%';</pre></div>
+<pre class="out">mysql&gt; EXPLAIN FORMAT=TRADITIONAL SELECT * FROM book WHERE title LIKE '%简史%';
++----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------------+
+| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra       |
++----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------------+
+|  1 | SIMPLE      | book  | NULL       | ALL  | NULL          | NULL | NULL    | NULL |   12 |    11.11 | Using where |
++----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------------+
+1 row in set (0.001 sec)</pre>
+<div class="warn"><b><code class="inline">possible_keys = NULL</code> 是这条的关键。</b>它说明优化器<b>连候选都没把它列进来</b>——不是「列进来又淘汰」，是<b>压根没考虑</b>。<br><br>这和 §6 ⑥ 那种「命中率太高、列进来了但放弃」不是一回事：那种 <code class="inline">possible_keys</code> 有值、<code class="inline">key</code> 是 <code class="inline">NULL</code>。<b>同样是 <code class="inline">type=ALL</code>，<code class="inline">possible_keys</code> 空不空，决定药方完全不同。</b></div>
+<div class="ok"><b><code class="inline">filtered = 11.11</code> 和树形里那个 <code class="inline">rows = 1.33</code> 是同一个数。</b><code class="inline">12 × 11.11% = 1.33</code>——树形的小数就是「扫描行数 × 过滤比例」算出来的。<br><br><b>而 11.11% 不是统计出来的，是 MySQL 对「前置通配符 LIKE」硬编码的常数（1/9）。</b>真实命中 2 行，估 1.33 行。<b>这跟 §6 ⑥ 那个 <code class="inline">filtered = 50.00</code> 是同一族：看着像测量值，其实是猜的。</b></div>
+<table>
+<tr><th>失效原因</th><th><code class="inline">SHOW WARNINGS</code> 里有什么</th><th>能不能当判据</th></tr>
+<tr><td>隐式类型转换（§6 ②）</td><td><code class="inline">Warning 1739 ... due to type or collation conversion</code></td><td><b>能</b>，它直接说出「这个索引用不了，因为类型转换」</td></tr>
+<tr><td>LIKE 前置通配（本节）</td><td><code class="inline">Note 1003</code>，原样语句</td><td><b>不能</b>，语句一字未改，看不出优化器在想什么</td></tr>
+</table>
+<div class="note"><b>结论：<code class="inline">1003</code> 只反映「语法层面被改写成了什么」，不反映「优化器为什么放弃」。</b>要看决策看 <code class="inline">EXPLAIN</code>；要看<b>拒绝理由</b>，只有 <code class="inline">1739</code> 那一类 Warning。</div>
 <div class="note"><code class="inline">'三体%'</code> 是「前缀固定」，<b>可以在索引里定位到起点往后扫</b>；<code class="inline">'%简史%'</code> 是「中间任意」，<b>没法定位起点</b>，只能全扫。<br><br><b>解法有三种：</b>① 需求允许就改成前缀查；② 数据量不大（几万行）就别管它；③ 真的要做全文检索，<b>用 MySQL 的 FULLTEXT 索引，或者上 Elasticsearch</b>——<b>不要试图给 <code class="inline">'%x%'</code> 建个普通索引然后期待它生效。</b></div>
 <h3>④ OR 连接的条件有一边没索引</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 假设 author 没有索引：整句退化成全表扫描
@@ -694,15 +727,107 @@ EXPLAIN SELECT * FROM loan_big WHERE book_id &gt; 0;</pre></div>
 </table>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>START TRANSACTION;
 
--- 借书：插一条借阅记录
+-- 借书第一步：插一条借阅记录
 INSERT INTO loan (book_id, reader_id, borrow_date, due_date)
 VALUES (2, 3, '2026-12-01', '2026-12-15');
 
--- 如果这里还有别的操作（比如扣库存），一起放进来
--- UPDATE book SET available = available - 1 WHERE book_id = 2;
+-- 借书第二步：扣库存。这两条要么全成，要么全不成
+UPDATE book SET available = available - 1 WHERE book_id = 2;
 
 COMMIT;      -- 两条都生效
 -- ROLLBACK; -- 或者两条都不要</pre></div>
+<pre class="out">mysql&gt; START TRANSACTION;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql&gt; INSERT INTO loan (book_id, reader_id, borrow_date, due_date)
+-&gt; VALUES (2, 3, '2026-12-01', '2026-12-15');
+Query OK, 1 row affected (0.001 sec)
+
+mysql&gt; UPDATE book SET available = available - 1 WHERE book_id = 2;
+Query OK, 1 row affected (0.001 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql&gt; COMMIT;
+Query OK, 0 rows affected (0.001 sec)</pre>
+<div class="note"><b>第一眼最容易犯嘀咕的是两个 <code class="inline">0 rows affected</code>。</b><code class="inline">START TRANSACTION</code> 和 <code class="inline">COMMIT</code> 都回 <code class="inline">0 rows affected</code>——<b>因为它们根本不碰数据行，只切换事务状态</b>。<b><code class="inline">0 rows affected</code> 绝不等于「没生效」</b>，判断成功只看前面那个 <code class="inline">Query OK</code> 还是 <code class="inline">ERROR</code>。<br><br>顺带说 <code class="inline">-&gt;</code>：<b>那是 mysql 客户端给的多行输入提示符，不用你敲</b>。看到它说明上一句还没敲分号，客户端在等你把话说完。</div>
+<div class="warn"><b>整段输出里，只有 <code class="inline">UPDATE</code> 多打了一行 <code class="inline">Rows matched</code>。</b><code class="inline">INSERT</code> 和 <code class="inline">DELETE</code> 都不会有这行，<b>这是 <code class="inline">UPDATE</code> 独有的反馈</b>：</div>
+<table>
+<tr><th>字段</th><th>意思</th><th>怎么读</th></tr>
+<tr><td><code class="inline">Rows matched</code></td><td><code class="inline">WHERE</code> 命中了多少行</td><td>命中但值没变 → 还是 1</td></tr>
+<tr><td><code class="inline">Changed</code></td><td>值<b>真的变了</b>的行数</td><td><code class="inline">matched=1, changed=0</code>：找着了，但 <code class="inline">available</code> 本来就是这个数，MySQL 跳过写，<b>不算失败</b></td></tr>
+<tr><td><code class="inline">Warnings</code></td><td>非致命告警条数</td><td><code class="inline">0</code> 才是干净</td></tr>
+</table>
+<div class="warn"><b>但这段代码有个隐患：顺序是「先插记录，再减库存」，而且没检查库存够不够。</b>那 <code class="inline">available</code> 已经为 0 时会怎样？<b>在 <code class="inline">book</code> 这张表上，它减不下去。</b><br><br><code class="inline">SHOW CREATE TABLE book\G</code> 里有两行是关键：<br><code class="inline">available smallint unsigned NOT NULL DEFAULT '0'</code><br><code class="inline">CONSTRAINT ck_book_available CHECK (((available &gt;= 0) and (available &lt;= total_copies)))</code><br><br><b>这是两道防线：</b>无符号列让 <code class="inline">0 - 1</code> 直接报 <b><code class="inline">ERROR 1690</code> 越界</b>；就算你把它改成有符号列，那条 <code class="inline">CHECK</code> 也会挡下来，报 <b>3819</b>。<b>所以库存变不成负数。</b><br><br><b>但「报错」不等于「安全」，这是两件事。</b>业务上「库存不足」应该是<b>正常的失败返回</b>——用户看到「这本书借完了」；而不是让 SQL 抛异常、整个事务回滚——用户看到 500。<b>而且真正会造成超卖的，不是这种一句写死的 <code class="inline">UPDATE</code>，是「先 <code class="inline">SELECT</code> 判断够不够、再 <code class="inline">UPDATE</code> 扣减」这种两步走的写法</b>，中间那个空隙别人能插进来。<b>那要等 D033 用 Python 才演示得出来。</b></div>
+<div class="ok"><b>正确的顺序是「先减库存，减成功了才插记录」</b>，把「有没有库存」交给 <code class="inline">WHERE</code> 判断，让它表现为 <b>0 行受影响</b>，而不是负数或报错：</div>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>START TRANSACTION;
+
+-- 先减库存：available &gt; 0 是守卫，没库存就不改任何行
+UPDATE book SET available = available - 1
+WHERE book_id = 2 AND available &gt; 0;
+
+-- 这一步要检查影响行数：0 行 = 没库存，直接回滚
+-- （mysql 客户端里看上面的 Rows matched；程序里看 rowcount）
+
+INSERT INTO loan (book_id, reader_id, borrow_date, due_date)
+VALUES (2, 3, '2026-12-01', '2026-12-15');
+
+COMMIT;</pre></div>
+<pre class="out">mysql&gt; START TRANSACTION;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql&gt; UPDATE book SET available = available - 1
+-&gt; WHERE book_id = 2 AND available &gt; 0;
+Query OK, 1 row affected (0.001 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql&gt; INSERT INTO loan (book_id, reader_id, borrow_date, due_date)
+-&gt; VALUES (2, 3, '2026-12-01', '2026-12-15');
+Query OK, 1 row affected (0.001 sec)
+
+mysql&gt; COMMIT;
+Query OK, 0 rows affected (0.001 sec)</pre>
+<div class="warn"><b>但这一屏只证明了一半——它证明「有库存时守卫不碍事」，<code class="inline">Rows matched: 1</code> 说明这个条件对正常借书毫无影响。</b><b>它没有证明「没库存时守卫真能拦住」</b>，因为 <code class="inline">book_id = 2</code> 有货，<code class="inline">available &gt; 0</code> 这一段根本没被执行到过滤。<b>守卫没被考验过的代码，等于没写过。</b></div>
+<div class="ok"><b>下面这个实验一次验两件事：守卫真的会拦住，以及 <code class="inline">ROLLBACK</code> 真的能撤销。</b>用事务自己造「没库存」，验完回滚，不用手工记原值：</div>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>START TRANSACTION;
+
+-- 第一步：人为把库存清成 0（在自己的事务里，别人看不见）
+UPDATE book SET available = 0 WHERE book_id = 2;
+
+-- 第二步：跑守卫版。应该一行都不改
+UPDATE book SET available = available - 1
+WHERE book_id = 2 AND available &gt; 0;
+
+-- 第三步：回滚，把第一步的「清空」也一起撤销
+ROLLBACK;
+
+-- 第四步：确认恢复成原值
+SELECT available FROM book WHERE book_id = 2;</pre></div>
+<pre class="out">mysql&gt; START TRANSACTION;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql&gt; UPDATE book SET available = 0 WHERE book_id = 2;          -- 人为清空
+Query OK, 1 row affected (0.000 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql&gt; UPDATE book SET available = available - 1
+-&gt; WHERE book_id = 2 AND available &gt; 0;                       -- 守卫应挡住
+Query OK, 0 rows affected (0.000 sec)
+Rows matched: 0  Changed: 0  Warnings: 0
+
+mysql&gt; ROLLBACK;                                                   -- 撤销第一步的清空
+Query OK, 0 rows affected (0.001 sec)
+
+mysql&gt; SELECT available FROM book WHERE book_id = 2;               -- 确认恢复成原值
++-----------+
+| available |
++-----------+
+|         3 |
++-----------+
+1 row in set (0.000 sec)</pre>
+<div class="ok"><b>这个实验一次验完了三件事，每一件都对上了：</b><br>① 第 2 步 <code class="inline">Rows matched: 0  Changed: 0</code>——<b>守卫真的把那一行挡在 <code class="inline">WHERE</code> 外面，引擎一行都没碰</b>；<br>② 第 3 步 <code class="inline">ROLLBACK</code>——<b>第一步那句「清空」被一起撤销了</b>；<br>③ 第 4 步 <code class="inline">available = 3</code>——<b>回到跑之前的数，数据库上没留下任何痕迹。这就是原子性的体感。</b></div>
+<div class="warn"><b>这一屏里有三个 <code class="inline">Query OK, 0 rows affected</code>，但意思不一样，别混为一谈。</b><br><code class="inline">START TRANSACTION</code> 和 <code class="inline">ROLLBACK</code> 那两个是<b>「不涉及数据行」</b>；中间 <code class="inline">UPDATE</code> 那个是<b>「<code class="inline">WHERE</code> 一行都没匹配上」</b>。<br><br><b>区分方法：看它下面有没有 <code class="inline">Rows matched</code> 那一行。</b>有，说明这条语句真去匹配了行，后面的数字是匹配结果；没有，说明它压根不针对数据行。<b>光看 <code class="inline">0 rows affected</code> 是分不出来的。</b></div>
+<div class="note"><b>把第三步的 <code class="inline">ROLLBACK</code> 换成 <code class="inline">COMMIT</code> 会怎样？</b>那句「清空」就永久生效，<b><code class="inline">available</code> 变成 0，库存凭空消失</b>。<b>事务只保证「要么全做要么全不做」，不保证「做错了能自动发现」</b>——选 <code class="inline">COMMIT</code> 还是 <code class="inline">ROLLBACK</code> 是写代码的人的责任。唯一的兜底是：<b>没提交的事务在 <code class="inline">exit</code>（断开连接）时会被自动回滚</b>，所以「跑一半跑了」通常不会留下半截数据。</div>
+<div class="note"><b>两句话记住这个改造：</b>① <code class="inline">AND available &gt; 0</code> 把「库存不足」从<b>异常</b>变成<b>正常的业务分支</b>；② <b>先做会失败的那一步</b>，失败了就没有后面要回滚的东西。<b>D035 会用 Python 把这个「看 rowcount 决定提交还是回滚」真写一遍，那也是那周三条硬要求的第一条。</b></div>
 <div class="warn"><b>MySQL 默认 <code class="inline">autocommit = 1</code>，每条语句自己就是一个事务。</b>所以你平时不写 <code class="inline">START TRANSACTION</code> 也没问题——<b>但一旦要「多条语句要么全成」就必须显式开启。</b><br><br><b>查当前设置：</b><code class="inline">SELECT @@autocommit;</code>。<code class="inline">SET autocommit = 0;</code> 之后所有语句都要手动 <code class="inline">COMMIT</code>——<b>忘了提交，别人永远看不到你改的东西，而且你占着锁。这是新手最容易造成的「锁表事故」。</b></div>
 <h3>四种隔离级别：越隔离越慢</h3>
 <table>
@@ -714,41 +839,348 @@ COMMIT;      -- 两条都生效
 </table>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT @@transaction_isolation;
 SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;</pre></div>
-<pre class="out">+-------------------------+
+<pre class="out">mysql&gt; SELECT @@transaction_isolation;
++-------------------------+
 | @@transaction_isolation |
 +-------------------------+
 | REPEATABLE-READ         |
-+-------------------------+</pre>
++-------------------------+
+1 row in set (0.000 sec)
+
+mysql&gt; SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;
+Query OK, 0 rows affected (0.000 sec)</pre>
+<div class="note"><b><code class="inline">SESSION</code> 这个词的意思是「只改当前这个连接」。</b><b>退出重连，又回到 <code class="inline">REPEATABLE-READ</code>。</b>想真改默认值有两条路：① <code class="inline">SET GLOBAL</code>——<b>只影响之后新建的连接，已经在连着的那些不受影响</b>；② 写进 <code class="inline">my.cnf</code> 的 <code class="inline">[mysqld]</code> 段 <code class="inline">transaction-isolation = READ-COMMITTED</code>，<b>要重启才生效</b>。<br><br><b>改完别只看 <code class="inline">Query OK</code>，再查一遍 <code class="inline">SELECT @@transaction_isolation;</code></b>——它应该变成 <code class="inline">READ-COMMITTED</code>。<b><code class="inline">Query OK</code> 只说明这句话被接受了，不说明它落在你想要的那个变量上。</b></div>
+<div class="warn"><b>这一句改完，先别急着往下做第 8 节。</b>第 8 节的 MVCC 演示——「A 改了不提交，B 查不到；A <code class="inline">COMMIT</code> 之后 B 再查，<b>还是旧值</b>」——<b>这个结果只在 <code class="inline">REPEATABLE READ</code> 下成立</b>。<b>在 <code class="inline">READ COMMITTED</code> 下，A 一提交，B 再查立刻就看到新值</b>，教材那屏预期输出会对不上，你会以为自己操作错了。<br><br><b>两个办法：</b>① <code class="inline">exit</code> 重连——最干净，默认值自动回来；② <code class="inline">SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ;</code> 手工改回。<br><br><b>这也是隔离级别最容易踩的坑：它是会话级的，改一次就一直留着，你自己都忘了改过。</b>哪天发现「同一个查询两次结果不一样」或者「明明该看不到却看到了」，<b>先查 <code class="inline">@@transaction_isolation</code></b>。</div>
 <div class="note"><b>三个「读」的定义，一句话讲清：</b><br><b>脏读：</b>读到了别人<b>还没提交</b>的修改（他可能马上回滚，你读的就是假数据）。<br><b>不可重复读：</b>同一个事务里读两次，<b>结果不一样</b>（别人在中间提交了修改）。<br><b>幻读：</b>同一个事务里查两次「有多少行」，<b>行数变了</b>（别人在中间插入了新行）。<br><br><b>MySQL 的 REPEATABLE READ 靠 MVCC 解决了不可重复读，靠「间隙锁」基本解决了幻读</b>——这是它比 Oracle 默认级别更强的地方。<b>但注意「基本」两个字：间隙锁只在特定查询下生效，极端并发场景仍可能出现幻读。</b></div>
 </section>
 
 <section>
   <h2><span class="n">8</span>MVCC 与锁：为什么改了没提交，别人看不见</h2>
-<p>两个终端各开一个 <code class="inline">mysql</code>，A 改数据不提交，B 去查——<b>B 看不到 A 的改动</b>。这不是「锁住了」，是 MVCC 在起作用。</p>
-<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 终端 A
+<p>两个终端各开一个 <code class="inline">mysql</code>，A 改数据不提交，B 去查——<b>B 看不到 A 的改动</b>。这不是「锁住了」，是 MVCC 在起作用。<b>但「看不看得见」要分两层说</b>，这两层的判据完全不同：</p>
+<div class="warn"><b>第一层：A 没提交，B 一定看不见。</b>这一层跟隔离级别无关，也跟 B 有没有开事务无关——<b>未提交的改动对任何别人都不可见。</b></div>
+<div class="codebox run sql" data-run="两个终端"><button class="copy">复制</button><pre>-- 终端 A：改价，先别提交
 START TRANSACTION;
 UPDATE book SET price = 999.00 WHERE book_id = 2;
-SELECT price FROM book WHERE book_id = 2;   -- 看到 999（自己的改动自己可见）
--- 先别提交，切到终端 B
+SELECT price FROM book WHERE book_id = 2;   -- 999.00（自己的改动自己可见）
 
--- 终端 B
-SELECT price FROM book WHERE book_id = 2;   -- 看到 23.00，旧值
+-- 终端 B：查同一行
+SELECT price FROM book WHERE book_id = 2;   -- 23.00（A 没提交，看不到）
 
--- 终端 A
+-- 终端 A：提交
+COMMIT;</pre></div>
+<pre class="out">mysql&gt; SELECT price FROM book WHERE book_id = 2;
++--------+
+| price  |
++--------+
+| 999.00 |
++--------+
+1 row in set (0.000 sec)
+
+mysql&gt; SELECT price FROM book WHERE book_id = 2;
++-------+
+| price |
++-------+
+| 23.00 |
++-------+
+1 row in set (0.000 sec)</pre>
+<div class="note"><b>上面两个查询是同一时刻、同一行，一个 999 一个 23。</b>上面那条在终端 A（改它的那个会话里），下面那条在终端 B。<br><br><b>为什么 B 读到旧值？</b>A 的改动还在事务里没提交，<b>旧版本存在 undo log 里</b>。B 读的时候 InnoDB 判断「这个版本是未提交的，我不能看」，就顺着 <code class="inline">DB_ROLL_PTR</code> 找回旧值 23.00。<b>A 自己看得见 999，是因为「自己的改动自己可见」</b>——它读的是自己写的最新版本，不用回退。</div>
+<div class="warn"><b>第二层：A 提交之后，B 能不能看见？取决于 B 在不在一个事务里。</b>这是本节最容易错的地方——<b>同一行、同一时刻提交，B 的两种写法结果完全相反</b>。下面两组都是在 <code class="inline">REPEATABLE READ</code> 和 <code class="inline">autocommit = 1</code> 下实跑的。</div>
+<h3>写法一：B 不显式开事务</h3>
+<div class="codebox run sql" data-run="两个终端"><button class="copy">复制</button><pre>-- ① 终端 A：START TRANSACTION; 然后 UPDATE ... price = 999.00; 不提交
+-- ② 终端 B：直接查（B 没有 START TRANSACTION）
+SELECT price FROM book WHERE book_id = 2;   -- 23.00，看不见 A 的改动
+
+-- ③ 终端 A：COMMIT;
+
+-- ④ 终端 B：再查
+SELECT price FROM book WHERE book_id = 2;   -- 999.00 ← 立刻看见了</pre></div>
+<pre class="out">mysql&gt; SELECT price FROM book WHERE book_id = 2;
++-------+
+| price |
++-------+
+| 23.00 |
++-------+
+1 row in set (0.000 sec)
+
+mysql&gt; SELECT price FROM book WHERE book_id = 2;
++--------+
+| price  |
++--------+
+| 999.00 |
++--------+
+1 row in set (0.000 sec)</pre>
+<div class="ok"><b>B 第二次立刻看到了 999.00——这不是「可重复读失效」。</b>因为 B 没有 <code class="inline">START TRANSACTION</code>，<code class="inline">autocommit = 1</code> 下<b>每条 <code class="inline">SELECT</code> 自己就是一个独立事务</b>：第一条查完这个事务就结束了，第二条是<b>全新的事务、全新的快照</b>，当然看得见别人已经提交的东西。<b>「可重复读」的前提是「在同一个事务里读两次」——不显式开事务，根本没有「同一个事务」可言。</b></div>
+<h3>写法二：B 先 START TRANSACTION</h3>
+<div class="codebox run sql" data-run="两个终端"><button class="copy">复制</button><pre>-- ① 终端 B：先开事务，第一次查就建立了快照
+START TRANSACTION;
+SELECT price FROM book WHERE book_id = 2;   -- 23.00
+
+-- ② 终端 A：改价并提交
+START TRANSACTION;
+UPDATE book SET price = 999.00 WHERE book_id = 2;
+SELECT price FROM book WHERE book_id = 2;   -- 999.00（自己可见）
 COMMIT;
 
--- 终端 B 再查
-SELECT price FROM book WHERE book_id = 2;   -- 还是 23.00（可重复读）
--- 退出重连之后才是 999</pre></div>
+-- ③ 回到终端 B：再查，还是旧值
+SELECT price FROM book WHERE book_id = 2;   -- 23.00　← 可重复读在这里
+
+-- ④ 终端 B 提交后：才是新值
+COMMIT;
+SELECT price FROM book WHERE book_id = 2;   -- 999.00</pre></div>
+<pre class="out">-- ① 终端 B：开事务，第一次查建立快照
+mysql&gt; START TRANSACTION;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql&gt; SELECT price FROM book WHERE book_id = 2;
++-------+
+| price |
++-------+
+| 23.00 |
++-------+
+1 row in set (0.000 sec)
+
+-- ② 终端 A：改价、查自己的改动、提交
+mysql&gt; START TRANSACTION;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql&gt; UPDATE book SET price = 999.00 WHERE book_id = 2;
+Query OK, 1 row affected (0.001 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql&gt; SELECT price FROM book WHERE book_id = 2;
++--------+
+| price  |
++--------+
+| 999.00 |
++--------+
+1 row in set (0.000 sec)
+
+mysql&gt; COMMIT;
+Query OK, 0 rows affected (0.001 sec)
+
+-- ③ 回到终端 B：A 已经提交了，B 还是看到旧值
+mysql&gt; SELECT price FROM book WHERE book_id = 2;
++-------+
+| price |
++-------+
+| 23.00 |
++-------+
+1 row in set (0.001 sec)
+
+-- ④ 终端 B 提交后，换新快照
+mysql&gt; COMMIT;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql&gt; SELECT price FROM book WHERE book_id = 2;
++--------+
+| price  |
++--------+
+| 999.00 |
++--------+
+1 row in set (0.000 sec)</pre>
+<div class="ok"><b>第 ③ 步和第 ④ 步之间只差一个 <code class="inline">COMMIT</code>，结果从 23.00 跳到 999.00。</b>这两步摆在一起，快照的规则就一句话：<b>快照在事务里第一次读的时候建立，整个事务复用它，直到 <code class="inline">COMMIT</code> / <code class="inline">ROLLBACK</code> 结束才换新快照。</b><br><br><b>A 在中间提交了，但 B 的快照是 A 提交之前拍的</b>——就像你拍完照片，别人再改房间，照片里不会跟着变。</div>
+<table>
+<tr><th>B 的做法</th><th>A 提交前</th><th>A 提交后</th><th>为什么</th></tr>
+<tr><td>不显式开事务</td><td>23.00</td><td><b>999.00</b></td><td>每条 <code class="inline">SELECT</code> 自己一个事务，每次取新快照</td></tr>
+<tr><td>先 <code class="inline">START TRANSACTION</code></td><td>23.00</td><td><b>23.00</b>（<code class="inline">COMMIT</code> 后才 999.00）</td><td>快照在事务首次读时建立，整个事务复用</td></tr>
+</table>
+<div class="warn"><b>所以「可重复读」保障的是「同一个事务内两次读一致」，不是「你查两次一定一样」。</b>排查线上「同一个查询一会儿一个新值一会儿一个旧值」时，<b>先问「这两次查询是不是同一个事务里的」</b>，再看 <code class="inline">@@transaction_isolation</code>。<b>顺序反了会查半天。</b></div>
 <div class="note"><b>MVCC 的实现：每行数据带两个隐藏列</b>——<code class="inline">DB_TRX_ID</code>（最后修改它的事务 id）和 <code class="inline">DB_ROLL_PTR</code>（指向 undo log 里的上一个版本）。<br>普通 <code class="inline">SELECT</code>（快照读）会判断「这个版本我该不该看见」，<b>看不见就顺着 undo log 往回找历史版本</b>——所以不加锁也能读到一致的数据。<br><br><b>但有两种读不走 MVCC：</b><br>① <code class="inline">SELECT ... FOR UPDATE</code> / <code class="inline">LOCK IN SHARE MODE</code>（当前读，加锁）<br>② <code class="inline">UPDATE</code> / <code class="inline">DELETE</code> / <code class="inline">INSERT</code>（当前读，必须看最新值）</div>
 <h3>锁的粒度：走不走索引，差别极大</h3>
-<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 走主键：只锁这一行
+<p><b>先看清楚前提：<code class="inline">book</code> 表上没有 <code class="inline">author</code> 索引。</b><code class="inline">SHOW INDEX FROM book;</code> 只有这四个：</p>
+<table>
+<tr><th>Key_name</th><th>Column_name</th><th>Non_unique</th></tr>
+<tr><td><code class="inline">PRIMARY</code></td><td><code class="inline">book_id</code></td><td>0（唯一）</td></tr>
+<tr><td><code class="inline">uk_book_isbn</code></td><td><code class="inline">isbn</code></td><td>0（唯一）</td></tr>
+<tr><td><code class="inline">idx_book_pub</code></td><td><code class="inline">pub_id</code></td><td>1（普通）</td></tr>
+<tr><td><code class="inline">idx_book_category</code></td><td><code class="inline">category</code></td><td>1（普通）</td></tr>
+</table>
+<div class="warn"><b>所以 <code class="inline">WHERE author = '刘慈欣'</code> 只能全表扫描——扫过的每一行都要加锁。</b><br><br><b>但下面这条必须开着不提交才看得见锁</b>：<code class="inline">autocommit = 1</code> 时语句一执行完锁就释放了，你在同一个终端里永远看不到它锁了什么。<b>「查锁」这件事天生需要两个终端。</b></div>
+<div class="codebox run sql" data-run="终端 A"><button class="copy">复制</button><pre>START TRANSACTION;
+UPDATE book SET price = 100 WHERE author = '刘慈欣';
+-- 不提交，切到终端 B</pre></div>
+<pre class="out">mysql&gt; START TRANSACTION;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql&gt; UPDATE book SET price = 100 WHERE author = '刘慈欣';
+Query OK, 1 row affected (0.001 sec)
+Rows matched: 3  Changed: 1  Warnings: 0</pre>
+<div class="note"><b>顺带又把 <code class="inline">matched</code> 和 <code class="inline">changed</code> 演了一遍：匹配 3 行，只改了 1 行。</b>因为前面实验已经把其中 2 本的价格改成 100 了，<b>它们"匹配上了但值没变"，MySQL 跳过写</b>。<code class="inline">Rows matched: 3  Changed: 1</code> 这一行就是证据。</div>
+<h3>去终端 B 看锁了什么</h3>
+<div class="codebox run sql" data-run="终端 B"><button class="copy">复制</button><pre>SELECT INDEX_NAME, LOCK_MODE, COUNT(*) AS locks
+FROM performance_schema.data_locks
+WHERE OBJECT_NAME = 'book'
+GROUP BY INDEX_NAME, LOCK_MODE;</pre></div>
+<pre class="out">+------------+-----------+-------+
+| INDEX_NAME | LOCK_MODE | locks |
++------------+-----------+-------+
+| NULL       | IX        |     1 |
+| PRIMARY    | X         |    13 |
++------------+-----------+-------+
+2 rows in set (0.003 sec)</pre>
+<div class="ok"><b>两行输出，三个要点，一个都不能漏。</b></div>
+<table>
+<tr><th>看到的</th><th>意思</th><th>为什么</th></tr>
+<tr><td><code class="inline">INDEX_NAME = PRIMARY</code></td><td>锁加在<b>主键索引</b>上，不是 <code class="inline">author</code></td><td><b>InnoDB 的锁加在「索引记录」上。</b><code class="inline">author</code> 没索引可用，扫描只能沿着聚簇索引（就是 <code class="inline">PRIMARY</code>）一路走下去，<b>走到哪行锁哪行</b>——所以锁的是 12 条主键记录，不是「author 这一列」</td></tr>
+<tr><td><code class="inline">locks = 13</code></td><td>比 12 行多一条</td><td>多出来的是 <b><code class="inline">supremum pseudo-record</code></b>——主键最后一个值之后的无限区间。<code class="inline">REPEATABLE READ</code> 加的是<b>临键锁</b>（记录锁 + 间隙锁），扫到表尾会锁住 supremum，<b>防止别人插入新行</b>。所以 13 = 12 行 + 1 个 supremum</td></tr>
+<tr><td><code class="inline">NULL / IX / 1</code></td><td><b>表级意向锁</b></td><td><code class="inline">IX</code> = Intention eXclusive，「这个事务打算在这张表里加行锁」。它加在<b>表</b>上，不对应任何一行，所以 <code class="inline">LOCK_DATA</code> 是 <code class="inline">NULL</code></td></tr>
+</table>
+<div class="note"><b>再确认一下到底锁了哪些行：</b><br><code class="inline">SELECT DISTINCT LOCK_DATA FROM performance_schema.data_locks WHERE OBJECT_NAME = 'book' ORDER BY 1;</code><br><b>实测结果是 <code class="inline">1</code> 到 <code class="inline">12</code> 全部出现，末尾多一条 <code class="inline">supremum pseudo-record</code>。</b><b>注意里面包括那 9 本不是刘慈欣的书——它们没被修改，只是被扫过了，也被锁住了。</b></div>
+<div class="warn"><b>这张表只有 12 行，锁 12 行不算什么。换成 100 万行的表呢？</b>这就是为什么这条 UPDATE 在线上能酿成事故：<b>你只改 1 行，却让整张表的所有写入排队。</b></div>
+<h3>验证「真的被锁住」</h3>
+<div class="codebox run sql" data-run="终端 B"><button class="copy">复制</button><pre>-- 先缩短等待时间，不然要干等 50 秒
+SET SESSION innodb_lock_wait_timeout = 5;
+
+-- 改一本跟刘慈欣毫无关系的书
+UPDATE book SET price = 88 WHERE book_id = 1;</pre></div>
+<pre class="out">mysql&gt; SET SESSION innodb_lock_wait_timeout = 5;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql&gt; UPDATE book SET price = 88 WHERE book_id = 1;
+ERROR 1205 (HY000): Lock wait timeout exceeded; try restarting transaction</pre>
+<div class="danger"><b>这一条 <code class="inline">ERROR 1205</code> 就是今天最重要的证据。</b>终端 B 改的是 <code class="inline">book_id = 1</code>——<b>主键命中、跟 <code class="inline">author</code> 一点关系没有、行也完全不同</b>，却因为终端 A 那条不带索引的 <code class="inline">UPDATE</code> 而硬生生卡了 5 秒，最后超时。</div>
+<div class="warn"><b>对照组：把 <code class="inline">WHERE</code> 换成主键，同样的操作立刻成功。</b>终端 A 先 <code class="inline">ROLLBACK</code>，再：</div>
+<div class="codebox run sql" data-run="两个终端"><button class="copy">复制</button><pre>-- 终端 A：这次走主键，不提交
+START TRANSACTION;
 UPDATE book SET price = 100 WHERE book_id = 2;
 
--- 不走索引：锁住整张表的所有行（因为要逐行扫，扫过的都锁）
-UPDATE book SET price = 100 WHERE author = '刘慈欣';</pre></div>
+-- 终端 B：第一步，先确认锁的范围
+SELECT INDEX_NAME, LOCK_MODE, COUNT(*) AS locks
+FROM performance_schema.data_locks
+WHERE OBJECT_NAME = 'book'
+GROUP BY INDEX_NAME, LOCK_MODE;
+
+-- 终端 B：第二步，改另一行
+UPDATE book SET price = 88 WHERE book_id = 1;</pre></div>
+<pre class="out">-- 终端 A：走主键，不提交
+mysql&gt; START TRANSACTION;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql&gt; UPDATE book SET price = 100 WHERE book_id = 2;
+Query OK, 1 row affected (0.001 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+-- 终端 B：第一步，锁只有 1 条
+mysql&gt; SELECT INDEX_NAME, LOCK_MODE, COUNT(*) AS locks
+-&gt; FROM performance_schema.data_locks
+-&gt; WHERE OBJECT_NAME = 'book'
+-&gt; GROUP BY INDEX_NAME, LOCK_MODE;
++------------+---------------+-------+
+| INDEX_NAME | LOCK_MODE     | locks |
++------------+---------------+-------+
+| NULL       | IX            |     1 |
+| PRIMARY    | X,REC_NOT_GAP |     1 |
++------------+---------------+-------+
+2 rows in set (0.001 sec)
+
+-- 终端 B：第二步，改另一行，0.000 秒返回
+mysql&gt; UPDATE book SET price = 88 WHERE book_id = 1;
+Query OK, 0 rows affected (0.000 sec)
+Rows matched: 1  Changed: 0  Warnings: 0</pre>
+<div class="ok"><b>同样是「改一行、不提交」，唯一的差别是 <code class="inline">WHERE</code> 用的列有没有索引：锁从 13 条变成 1 条，B 从「卡 5 秒报 1205」变成「0.000 秒返回」。</b>这就是「索引决定锁范围」的完整证据，也是今天验收标准里写「这条最重要」的那一条。</div>
+<div class="warn"><b>别漏了 <code class="inline">LOCK_MODE</code> 从 <code class="inline">X</code> 变成了 <code class="inline">X,REC_NOT_GAP</code>——这个后缀不是随便加的。</b><br><br><code class="inline">X</code> 是临键锁（记录锁 + 间隙锁）；<code class="inline">X,REC_NOT_GAP</code> 是<b>纯记录锁，不锁间隙</b>。<br><br><b>为什么走主键就退化了？</b>因为 <code class="inline">book_id</code> 是<b>唯一索引</b>，<code class="inline">WHERE book_id = 2</code> 是<b>等值匹配</b>，MySQL 能确定「最多命中一行」，<b>不存在「中间还会插进来一行」的可能，所以不需要锁间隙</b>。全表扫时不行——你不知道后面还有没有别的行，只能整段锁住，连表尾的 supremum 一起锁。<br><br><b>那个后缀就是在告诉你：这条锁防不防「别人插入新行」。</b></div>
+<div class="note"><b>这一屏还藏着个小坑：B 的 <code class="inline">UPDATE</code> 返回的是 <code class="inline">0 rows affected</code>。</b>因为 <code class="inline">book_id = 1</code> 那本书的价格<b>已经是 88 了</b>（前面实验改的），匹配到 1 行但值没变。<b>但它 0.000 秒就返回了——这才是关键。</b><br><br><b>「0 行受影响」和「卡住超时」是两回事</b>：前者是正常返回，后者是 <code class="inline">ERROR 1205</code>。<b>判断有没有被锁，看的是「返回了没有」和「花了多久」，不是 <code class="inline">affected rows</code>。</b></div>
+<table>
+<tr><th></th><th><code class="inline">WHERE author = '刘慈欣'</code></th><th><code class="inline">WHERE book_id = 2</code></th></tr>
+<tr><td>用到索引</td><td>无，全表扫</td><td><code class="inline">PRIMARY</code>（唯一索引等值）</td></tr>
+<tr><td><code class="inline">data_locks</code> 条数</td><td><b>13</b>（12 行 + supremum）</td><td><b>1</b></td></tr>
+<tr><td><code class="inline">LOCK_MODE</code></td><td><code class="inline">X</code>（临键锁）</td><td><code class="inline">X,REC_NOT_GAP</code>（纯记录锁）</td></tr>
+<tr><td>另一个终端改别的行</td><td><b>卡 5 秒，<code class="inline">ERROR 1205</code></b></td><td><b>0.000 秒返回</b></td></tr>
+</table>
+<div class="warn"><b>做这个对照有个前提：B 改的 <code class="inline">book_id = 1</code> 必须和 A 锁的 <code class="inline">book_id = 2</code> 不同。</b>改同一行是「行与行互斥」，跟索引没关系，反而看不出差别——那不是实验失败，是实验设计错了。</div>
 <div class="danger"><b>InnoDB 的锁是加在「索引记录」上的，不是加在「行」上的。</b>如果 <code class="inline">WHERE</code> 里的列没有索引，<b>MySQL 只能全表扫描，扫过的每一行都要加锁</b>——效果上等于锁表，其他事务的写入全部阻塞。<br><br><b>这就是为什么 D030 里那个「安全模式」要求 WHERE 必须用主键或唯一键</b>——它防的不只是「误删全表」，还有「不知不觉锁全表」。<b>线上出现「突然所有写入都卡住」，十次有八次是某条不带索引的 UPDATE。</b></div>
 <div class="warn"><b>三种锁的名字，知道就行，不用背：</b><br><b>记录锁</b>（Record Lock）锁住某一行；<br><b>间隙锁</b>（Gap Lock）锁住「两个索引值之间的空隙」，防止别人往中间插——这是防幻读的关键；<br><b>临键锁</b>（Next-Key Lock）= 记录锁 + 前面的间隙，REPEATABLE READ 下默认就是这个。<br><b>实际排查时你需要的不是这些名字，而是：<code class="inline">SELECT * FROM performance_schema.data_locks;</code>（8.0）看当前谁锁了什么。</b></div>
+<h3>第三种锁：元数据锁（MDL）——一条没提交的查询能让 ALTER 卡十分钟</h3>
+<p>前面两类（记录锁、间隙锁）锁的都是<b>数据</b>。<code class="inline">ALTER TABLE</code> 要改的是<b>表结构</b>，走的是另一套机制：<b>元数据锁（Metadata Lock，简称 MDL）</b>。<b>它的表现和行锁完全不同——不报错、不超时，就是一直卡着。</b></p>
+<div class="codebox run sql" data-run="两个终端"><button class="copy">复制</button><pre>-- 终端 A：开事务，只读一行，不提交
+START TRANSACTION;
+SELECT * FROM book WHERE book_id = 2;
+
+-- 终端 C：另开一个连接，给 title 加索引
+ALTER TABLE book ADD INDEX idx_book_title (title);   -- 没有任何输出，一直卡着</pre></div>
+<div class="warn"><b>卡住时按 <code class="inline">^C</code>，得到的是 <code class="inline">ERROR 1317 Query execution was interrupted</code>——那是你自己中断的，不是数据库让它失败的。</b>它也不会像行锁那样等一会儿就报 <code class="inline">1205</code>，因为等的东西根本不同。</div>
+<table>
+<tr><th>等的是什么</th><th>超时参数</th><th>默认值</th><th>超时后</th></tr>
+<tr><td>行锁（<code class="inline">UPDATE</code> 撞 <code class="inline">UPDATE</code>）</td><td><code class="inline">innodb_lock_wait_timeout</code></td><td>50 秒</td><td><code class="inline">ERROR 1205</code></td></tr>
+<tr><td><b>元数据锁 MDL</b>（<code class="inline">ALTER</code> 撞未提交事务）</td><td><code class="inline">lock_wait_timeout</code></td><td><b>31536000 秒（365 天）</b></td><td>实际上等于永不超时</td></tr>
+</table>
+<div class="danger"><b>31536000 秒 = 一年。</b>所以它表现为「卡住」而不是「报错」。<b>而且 <code class="inline">ALTER</code> 跟 <code class="inline">WHERE</code> 走不走索引毫无关系——哪怕表里一行数据都没有，只要有人开着事务不提交，它照样卡。</b></div>
+<h3>怎么查：三张表，缺一不可</h3>
+<p><b><code class="inline">SHOW PROCESSLIST</code> 只告诉你「有人在等」，不告诉你「谁在挡」。</b>这次实测正好把这个坑暴露出来。</p>
+<pre class="out">mysql&gt; SHOW PROCESSLIST;
++----+-----------------+-----------+----------+---------+--------+---------------------------------+------------------------------------------------------------------------------+
+| Id | User            | Host      | db       | Command | Time   | State                           | Info                                                                         |
++----+-----------------+-----------+----------+---------+--------+---------------------------------+------------------------------------------------------------------------------+
+|  5 | event_scheduler | localhost | NULL     | Daemon  | 288105 | Waiting on empty queue          | NULL                                                                         |
+| 73 | root            | localhost | bookloop | Sleep   |     73 |                                 | NULL                                                                         |
+| 74 | root            | localhost | bookloop | Query   |      0 | init                            | SHOW PROCESSLIST                                                             |
+| 77 | root            | localhost | bookloop | Query   |    105 | Waiting for table metadata lock | ALTER TABLE book ADD INDEX idx_book_title (title)   -- 会卡住，别动它        |
++----+-----------------+-----------+----------+---------+--------+---------------------------------+------------------------------------------------------------------------------+
+4 rows in set, 1 warning (0.000 sec)</pre>
+<div class="warn"><b>五行里最容易读错的是 <code class="inline">Id 73</code> 那行：<code class="inline">Command = Sleep</code>、<code class="inline">Time = 73</code>、<code class="inline">Info = NULL</code>。</b>它看起来最可疑（空闲最久、什么也没干），<b>但实测它不是元凶</b>——它是清白的。<br><br><b>根因是 <code class="inline">Time</code> 这一列的意思：它是「这条连接空闲了多久」，不是「事务开了多久」。</b>拿它判断长事务，一定判错。</div>
+<div class="ok"><b><code class="inline">Sleep</code> 正是线上事故的伪装：这个连接不执行语句，CPU 和 IO 都是 0，监控上看不出异常，可它握着整张表的元数据锁。</b>这就是「数据库明明没在干活，整张表却谁都写不进去」的样子。</div>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 谁开着事务、开了多久、改了但没提交几行
+SELECT trx_id, trx_state, trx_started,
+       TIMESTAMPDIFF(SECOND, trx_started, NOW()) AS secs,
+       trx_mysql_thread_id, trx_rows_modified
+FROM information_schema.innodb_trx;</pre></div>
+<pre class="out">mysql&gt; SELECT trx_id, trx_state, trx_started,
+-&gt;        TIMESTAMPDIFF(SECOND, trx_started, NOW()) AS secs,
+-&gt;        trx_mysql_thread_id, trx_rows_modified
+-&gt; FROM information_schema.innodb_trx;
++--------+-----------+---------------------+------+---------------------+-------------------+
+| trx_id | trx_state | trx_started         | secs | trx_mysql_thread_id | trx_rows_modified |
++--------+-----------+---------------------+------+---------------------+-------------------+
+|   3094 | RUNNING   | 2026-12-05 18:37:07 |  578 |                  74 |                 1 |
++--------+-----------+---------------------+------+---------------------+-------------------+
+1 row in set (0.001 sec)</pre>
+<div class="ok"><b>这一行给了 <code class="inline">SHOW PROCESSLIST</code> 三个给不了的信息：谁（<code class="inline">trx_mysql_thread_id = 74</code>）、开了多久（<code class="inline">secs = 578</code>，将近十分钟）、改了但没提交几行（<code class="inline">trx_rows_modified = 1</code>）。</b></div>
+<div class="warn"><b>注意 <code class="inline">578</code> 这个数和 <code class="inline">PROCESSLIST</code> 里任何一个 <code class="inline">Time</code> 都对不上（那边是 73 和 105）。</b>事务的真实年龄只能从 <code class="inline">trx_started</code> 算，<b><code class="inline">PROCESSLIST.Time</code> 查不出来</b>。<b>下次再遇到「这条 SQL 卡了很久」，先查这张表，别盯着 <code class="inline">Time</code> 猜。</b></div>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 谁握着哪把锁、谁在排队，一条查到连接号
+SELECT m.OBJECT_NAME, m.LOCK_TYPE, m.LOCK_STATUS,
+       t.PROCESSLIST_ID, t.PROCESSLIST_STATE
+FROM performance_schema.metadata_locks m
+JOIN performance_schema.threads t ON t.THREAD_ID = m.OWNER_THREAD_ID
+WHERE m.OBJECT_NAME = 'book';</pre></div>
+<pre class="out">mysql&gt; SELECT m.OBJECT_NAME, m.LOCK_TYPE, m.LOCK_STATUS,
+-&gt;        t.PROCESSLIST_ID, t.PROCESSLIST_STATE
+-&gt; FROM performance_schema.metadata_locks m
+-&gt; JOIN performance_schema.threads t ON t.THREAD_ID = m.OWNER_THREAD_ID
+-&gt; WHERE m.OBJECT_NAME = 'book';
++-------------+-------------------+-------------+----------------+---------------------------------+
+| OBJECT_NAME | LOCK_TYPE         | LOCK_STATUS | PROCESSLIST_ID | PROCESSLIST_STATE               |
++-------------+-------------------+-------------+----------------+---------------------------------+
+| book        | SHARED_WRITE      | GRANTED     |             74 | executing                       |
+| book        | SHARED_UPGRADABLE | GRANTED     |             77 | Waiting for table metadata lock |
+| book        | EXCLUSIVE         | PENDING     |             77 | Waiting for table metadata lock |
++-------------+-------------------+-------------+----------------+---------------------------------+
+3 rows in set (0.002 sec)</pre>
+<div class="note"><b>三种 <code class="inline">LOCK_TYPE</code>，对应三类操作——这张表比任何文字定义都好用：</b></div>
+<table>
+<tr><th><code class="inline">LOCK_TYPE</code></th><th>谁拿的</th><th>什么操作会拿它</th></tr>
+<tr><td><code class="inline">SHARED_READ</code></td><td>只读事务</td><td><code class="inline">SELECT</code></td></tr>
+<tr><td><code class="inline">SHARED_WRITE</code></td><td>本次的持锁方（<code class="inline">74</code>）</td><td><code class="inline">INSERT</code> / <code class="inline">UPDATE</code> / <code class="inline">DELETE</code></td></tr>
+<tr><td><code class="inline">SHARED_UPGRADABLE</code></td><td><code class="inline">ALTER</code> 的第一步</td><td>先拿一个「可升级」的共享锁，再往上换</td></tr>
+<tr><td><code class="inline">EXCLUSIVE</code></td><td><code class="inline">ALTER</code> 真正改结构时</td><td>改表定义</td></tr>
+</table>
+<div class="ok"><b><code class="inline">74</code> 拿的是 <code class="inline">SHARED_WRITE</code>，不是 <code class="inline">SHARED_READ</code>——和 <code class="inline">trx_rows_modified = 1</code> 正好对上：它执行过写操作。</b>只读的 <code class="inline">SELECT</code> 拿的是 <code class="inline">SHARED_READ</code>，同样会挡住 <code class="inline">ALTER</code>，只是锁型不同。</div>
+<div class="warn"><b>同一个 <code class="inline">PROCESSLIST_ID = 77</code> 出现两行，一行 <code class="inline">GRANTED</code>、一行 <code class="inline">PENDING</code>——因为 <code class="inline">ALTER</code> 是分两步取锁的。</b>先拿 <code class="inline">SHARED_UPGRADABLE</code>（<b>拿到了</b>），再升级成 <code class="inline">EXCLUSIVE</code>（<b>卡在这一步</b>）。<br><br><b>而且这两行的 <code class="inline">PROCESSLIST_STATE</code> 一模一样，都写着 <code class="inline">Waiting for table metadata lock</code>。</b>那个字段是<b>会话级</b>的，不是锁级的——<b>看它分不出哪把锁在等，只能看 <code class="inline">LOCK_STATUS</code>。</b></div>
+<table>
+<tr><th>你想知道</th><th>查哪里</th><th>看哪个字段</th></tr>
+<tr><td>有没有人在等</td><td><code class="inline">SHOW PROCESSLIST</code></td><td><code class="inline">State = Waiting for table metadata lock</code></td></tr>
+<tr><td>谁开着事务、多久了、改了几行</td><td><code class="inline">information_schema.innodb_trx</code></td><td><code class="inline">trx_mysql_thread_id</code>、<code class="inline">trx_started</code>、<code class="inline">trx_rows_modified</code></td></tr>
+<tr><td><b>谁握着哪把锁、谁在排队</b></td><td><code class="inline">performance_schema.metadata_locks</code></td><td><code class="inline">LOCK_TYPE</code>、<code class="inline">LOCK_STATUS</code></td></tr>
+<tr><td><b>我自己是哪个连接</b></td><td><code class="inline">SELECT CONNECTION_ID();</code></td><td>——<b>查之前先做这一步</b></td></tr>
+</table>
+<div class="danger"><b>最后一行不是凑数的：这次实测里 <code class="inline">innodb_trx</code> 报的 <code class="inline">trx_mysql_thread_id = 74</code>，正好就是敲这些诊断语句的那个窗口。</b>也就是说，<b>很多人是在持锁的那个会话里查「谁持锁」，看到的当然是自己。</b>先 <code class="inline">SELECT CONNECTION_ID();</code> 确认自己在哪个连接，再比对数字。</div>
+<div class="ok"><b>解开只需要一句：在持锁那个连接里 <code class="inline">ROLLBACK;</code>，<code class="inline">ALTER</code> 立刻完成——实测 <code class="inline">SHOW INDEX FROM book;</code> 从 4 行变成 5 行。</b></div>
+<table>
+<tr><th>命令</th><th>干什么</th><th>能解开 MDL 阻塞吗</th></tr>
+<tr><td><code class="inline">KILL QUERY 74</code></td><td>只终止正在跑的那一条语句</td><td><b>不能</b>，事务还开着，锁还在</td></tr>
+<tr><td><code class="inline">KILL 74</code></td><td>断掉整个连接，事务被回滚</td><td><b>能</b></td></tr>
+</table>
+<div class="warn"><b>「杀查询」和「杀连接」是两件事：杀连接才回滚事务，杀查询不解锁。</b>处理「表被锁住」用的是 <code class="inline">KILL &lt;id&gt;</code>。<br><br><b>还有一条本机没实测、按 MDL 兼容规则推断的：<code class="inline">EXCLUSIVE</code> 在排队期间，后面所有访问这张表的语句（包括纯 <code class="inline">SELECT</code>）也会跟着排。</b>所以是三层——一个没提交的事务挡住 <code class="inline">ALTER</code>，<code class="inline">ALTER</code> 再挡住整张表的读写。</div>
+<div class="note"><b>今天一共撞上三种锁，一个比一个隐蔽：</b>① <b>记录锁</b>——改一行锁一行，肉眼看不见；② <b>间隙锁 / 临键锁</b>——连「还没插入的空隙」都锁；③ <b>元数据锁</b>——不锁数据、锁表结构，卡起来不报错也不超时。</div>
 </section>
 
 <section>
