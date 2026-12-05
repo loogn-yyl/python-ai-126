@@ -172,7 +172,7 @@ SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
 |    12500 |
 +----------+
 1 row in set (0.031 sec)</pre>
-<div class="warn"><b>如果你的 <code class="inline">EXPLAIN</code> 输出是一棵树、不是表格——那也对，是同一个计划的另一种画法。</b>格式由系统变量 <code class="inline">@@explain_format</code> 决定（MySQL 8.0.32 起才有这个变量）：<code class="inline">TRADITIONAL</code> 是表格，<code class="inline">TREE</code> 是树。教材用表格，是因为它和下一节「type 七档」能逐列对上；但不少实例默认给的是树（下面把外框去掉，只留三行）：<pre class="out">-&gt; Aggregate: count(0)  (cost=12371 rows=1)
+<div class="warn"><b>如果你的 <code class="inline">EXPLAIN</code> 输出是一棵树、不是表格——那也对，是同一个计划的另一种画法。</b>格式由系统变量 <code class="inline">@@explain_format</code> 决定（MySQL 8.0.32 起才有这个变量）：<code class="inline">TRADITIONAL</code> 是表格，<code class="inline">TREE</code> 是树。教材用表格，是因为它和下一节「type 八档」能逐列对上；但不少实例默认给的是树（下面把外框去掉，只留三行）：<pre class="out">-&gt; Aggregate: count(0)  (cost=12371 rows=1)
     -&gt; Filter: (loan_big.reader_id = 5)  (cost=10068 rows=9996)
         -&gt; Table scan on loan_big  (cost=10068 rows=99960)</pre><b>从下往上读，只有三行：</b>「扫全表 99960 行」→「每行判断一次 <code class="inline">reader_id = 5</code>，留下 9996 行」→「数个数，返回 1 行」。这正是表格里的 <code class="inline">type=ALL</code> 加 <code class="inline">Extra=Using where</code>，只是 TREE 把「扫」和「筛」画成了两层，反而更直白。<br><b>想切回表格：</b><code class="inline">EXPLAIN FORMAT=TRADITIONAL SELECT ...</code>；想改默认值：<code class="inline">SET @@explain_format = TRADITIONAL;</code>（只影响当前连接，退出即恢复，不用改配置文件）。<br><b>加上索引后，同一棵树只剩两行（下面这段是本机实跑，不是示意）：</b><pre class="out">-&gt; Aggregate: count(0)  (cost=7576 rows=1)
     -&gt; Covering index lookup on loan_big using idx_loan_reader (reader_id = 5)  (cost=2312 rows=22846)</pre><code class="inline">Filter</code> 那一层<b>整层消失</b>——条件不再是「扫完再筛」，而是索引定位的边界，所以表格里的 <code class="inline">Using where</code> 也一起没了。<code class="inline">Table scan</code> 换成 <code class="inline">Covering index lookup</code>：<code class="inline">lookup</code> 指等值定位、不是把索引整个扫一遍；<code class="inline">Covering</code> 对应表格里的 <code class="inline">Using index</code>，意思是<b>不回表</b>（<code class="inline">COUNT(*)</code> 只需要「有多少行」，索引条目里就有这个信息，一个表页都不用读）。</div>
@@ -264,6 +264,7 @@ EXPLAIN SELECT book_id FROM book WHERE category = '科幻';</pre></div>
 |  1 | SIMPLE      | book  | ref  | idx_book_category | idx_book_category | 82      | const |    3 | Using index |
 +----+-------------+-------+------+-------------------+-------------------+---------+-------+------+-------------+</pre>
 <div class="ok"><b><code class="inline">Extra</code> 里出现 <code class="inline">Using index</code>，意味着「这次查询完全靠索引就答完了，一次回表都没有」。</b>这是能拿到的<b>最好</b>的一种优化，因为它不增加任何存储成本——只是把 SQL 改成「只要索引里有的列」。<br><br><b>实战用法：</b>列表页只显示 id 和标题，就别 <code class="inline">SELECT *</code>。<b>把「要查的列」和「索引包含的列」对齐，是所有优化的第一招。</b></div>
+<div class="note" style="font-size:13.5px"><b>顺手记住 <code class="inline">key_len = 82</code> 这个数是怎么来的：</b><code class="inline">category</code> 是 <code class="inline">VARCHAR(20)</code>，utf8mb4 下一个字符最多占 4 字节 → 20 × 4 = 80；<code class="inline">VARCHAR</code> 还要 2 字节记长度 → <b>82</b>。<b>反过来，这一列能告诉你「索引用到了哪几列」</b>：第 4 节那个复合索引 <code class="inline">(reader_id, borrow_date, due_date)</code> 三列全用上是 4 + 3 + 3 = <b>10</b>（<code class="inline">INT</code> 4 字节、<code class="inline">DATE</code> 3 字节），只用到第一列就是 <b>4</b>。<b>看到 key_len 比「全列」小，就说明后面的列没参与定位。</b></div>
 <h3>没有主键会怎样</h3>
 <div class="warn"><b>InnoDB 的表必须有聚簇索引。</b>规则依次是：① 有主键就用主键；② 没主键就用第一个「所有列都 NOT NULL 的唯一索引」；③ 都没有，<b>自动生成一个 6 字节的隐藏 <code class="inline">DB_ROW_ID</code></b>。<br><b>第三种情况下，所有二级索引存的都是这个隐藏 id。</b>如果你后来加了一个业务唯一键想当主键，<b>整个表要重建</b>——因为所有二级索引里的「主键值」都得换。<b>所以建表时一定要显式声明主键，哪怕是自增的。</b></div>
 </section>
@@ -288,18 +289,178 @@ EXPLAIN SELECT book_id FROM book WHERE category = '科幻';</pre></div>
 EXPLAIN SELECT * FROM loan
 WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08';</pre></div>
 <div class="danger"><b><code class="inline">borrow_date &gt; '...'</code> 是范围条件，<code class="inline">due_date</code> 就用不上索引定位了。</b>原因很直观：<b>在 reader_id 和 borrow_date 都确定之后，due_date 才是有序的；而 borrow_date 是个范围时，这个范围内每个 borrow_date 的 due_date 各自有序但彼此无关</b>，没法当成一个整体来二分。<br><br><b>所以建复合索引时，等值条件列放前面，范围条件列放最后。</b><code class="inline">(reader_id, due_date, borrow_date)</code> 在「按 reader 查、按 due_date 精确筛、按 borrow_date 排序」的场景下更合适——<b>索引的列顺序要按查询来定，没有「通用最优顺序」。</b></div>
+<h3>但 EXPLAIN 不一定会选它</h3>
+<p>上面那张表说的是「<b>结构上支不支持</b>」；<code class="inline">EXPLAIN</code> 回答的是另一个问题——「<b>优化器最后挑了谁</b>」。把刚才那条查询真跑一遍：</p>
+<pre class="out">+----+-------------+-------+------+-----------------------------------------+-----------------+---------+-------+------+----------+-------------+
+| id | select_type | table | type | possible_keys                           | key             | key_len | ref   | rows | filtered | Extra       |
++----+-------------+-------+------+-----------------------------------------+-----------------+---------+-------+------+----------+-------------+
+|  1 | SIMPLE      | loan  | ref  | idx_loan_reader,idx_loan_due,idx_r_date | idx_loan_reader | 4       | const |    1 |     5.00 | Using where |
++----+-------------+-------+------+-----------------------------------------+-----------------+---------+-------+------+----------+-------------+</pre>
+<div class="warn">
+<b>看 <code class="inline">key</code>：不是刚建的 <code class="inline">idx_r_date</code>，是单列的 <code class="inline">idx_loan_reader</code>。</b>而 <code class="inline">possible_keys</code> 里三个候选都在——<b>能用 ≠ 会选</b>。
+<ul style="margin:8px 0 8px 22px;font-size:13.5px;line-height:1.75">
+<li><b><code class="inline">key_len = 4</code></b> —— 只用到了 <code class="inline">reader_id</code> 一列（<code class="inline">INT</code> 4 字节）。真用上三列该是 10。</li>
+<li><b><code class="inline">type = ref</code> 而不是 <code class="inline">range</code></b> —— 再证一次：只有一个等值列参与了定位，范围那两列没进来。</li>
+<li><b><code class="inline">Extra = Using where</code></b> —— <code class="inline">borrow_date</code> / <code class="inline">due_date</code> 是取到行之后才逐行判断的，不是靠索引筛的。</li>
+<li><b><code class="inline">filtered = 5.00</code></b> —— 优化器估「定位到的行里只有 5% 通过后面的条件」，<b>这是估算，不是实测筛选率</b>。</li>
+</ul>
+<b>为什么挑窄的？</b>因为 <code class="inline">SELECT *</code> 要回表：两个索引最终都得回表，回表次数由「<code class="inline">reader_id = 5</code> 命中几行」决定，跟索引宽窄无关。既然回表省不掉，那就选<b>更窄</b>的那棵（4 字节 vs 10 字节，同样的页能装更多条目）。<b>复合索引的价值不在「这一次省了回表」，在于它能在索引内部就把范围条件筛掉——那要数据量足够大才显出来。</b>
+</div>
+<div class="note"><b>但这张表只有 20 行，<code class="inline">rows = 1</code> 已经是最小估算单位。</b>在 20 行的表上比索引，差别根本量不出来，优化器也可能只是挑了个成本最低的。<b>要看出复合索引到底有没有用，得换成第 1 节那张十万行的表：</b>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE loan_big ADD INDEX idx_r_date (reader_id, borrow_date, due_date);
+EXPLAIN SELECT * FROM loan_big
+WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08';</pre></div>
+十万行时 <code class="inline">reader_id = 5</code> 命中 <b>12500</b> 行，单列索引要回表 12500 次；复合索引才有可能先在索引内部用 <code class="inline">borrow_date</code> 的范围把大部分筛掉。<b>跑出来 <code class="inline">key</code> 换成了 <code class="inline">idx_r_date</code>，才说明它真起了作用。</b></div>
+<h3>实测：它选了第三种方案</h3>
+<p>真在十万行上跑，结果是<b>第三种东西</b>——既不是复合索引，也不是单列索引：</p>
+<pre class="out">+----+-------------+----------+-------------+-----------------------------------------+------------------------------+---------+------+------+----------+------------------------------------------------------------+
+| id | select_type | table    | type        | possible_keys                           | key                          | key_len | ref  | rows | filtered | Extra                                                      |
++----+-------------+----------+-------------+-----------------------------------------+------------------------------+---------+------+------+----------+------------------------------------------------------------+
+|  1 | SIMPLE      | loan_big | index_merge | idx_loan_due,idx_loan_reader,idx_r_date | idx_loan_due,idx_loan_reader | 3,4     | NULL |   32 |    32.86 | Using intersect(idx_loan_due,idx_loan_reader); Using where |
++----+-------------+----------+-------------+-----------------------------------------+------------------------------+---------+------+------+----------+------------------------------------------------------------+</pre>
+<div class="danger">
+<b><code class="inline">type = index_merge</code>，<code class="inline">Extra</code> 里写着 <code class="inline">Using intersect(idx_loan_due, idx_loan_reader)</code>——优化器把两个单列索引各扫了一遍，取主键交集，再回表。</b>它宁可现搭一个「索引交集」，也不用你建好的复合索引。
+<ul style="margin:8px 0 8px 22px;font-size:13.5px;line-height:1.75">
+<li><b><code class="inline">key</code> 里有两个索引</b> —— 这是 <code class="inline">index_merge</code> 独有的现象，其余所有 <code class="inline">type</code> 都只有一个 <code class="inline">key</code></li>
+<li><b><code class="inline">key_len = 3,4</code></b> —— 跟 <code class="inline">key</code> 一一对应：<code class="inline">due_date</code> 是 <code class="inline">DATE</code> 3 字节，<code class="inline">reader_id</code> 是 <code class="inline">INT</code> 4 字节</li>
+<li><b><code class="inline">ref = NULL</code></b> —— 因为没有任何一个索引是「拿着常量直接定位」，两路都是扫描后求交，没有 <code class="inline">ref</code> 可言</li>
+<li><b><code class="inline">rows = 32</code></b> —— 估算交集只剩 32 行</li>
+<li><b><code class="inline">filtered = 32.86</code></b> —— 再乘一道：<code class="inline">32 × 32.86% ≈ 10.5</code>，才是优化器估的最终行数</li>
+</ul>
+<b>为什么它觉得这比复合索引便宜？把两种方案的成本摆一起就清楚了：</b><br>
+① <b>用 <code class="inline">idx_r_date</code></b>：<code class="inline">reader_id = 5</code> 定位到 <b>12500</b> 行；<code class="inline">borrow_date &gt; '2026-11-01'</code> 是范围，能在索引内部筛到约 4%（数据铺在 700 天里，这个条件只覆盖最后 30 天）≈ <b>537 行</b>；第三列 <code class="inline">due_date</code> 被范围条件截断，用不上——<b>剩下 537 行全要回表</b>，回表之后再逐行判断 <code class="inline">due_date</code>。<br>
+② <b>用 index_merge</b>：<code class="inline">due_date = '2026-12-08'</code> 和 <code class="inline">reader_id = 5</code> 各扫一遍，交集只剩 <b>32 行</b>——<b>回表 32 次</b>。<br>
+<b>32 对 537，优化器当然选后者。</b>
+</div>
+<div class="warn">
+<b>根因不是「复合索引没用」，是<code class="inline">列序建反了</code>。</b>你把范围列 <code class="inline">borrow_date</code> 放在了中间，它一出现就把后面的 <code class="inline">due_date</code> 截断了——<b>这个索引实际上退化成了 <code class="inline">(reader_id, borrow_date)</code>，白瞎了第三列。</b>教材前面那句「等值列放前面，范围条件列放最后」，说的就是这件事，只不过这次是你亲手把它证出来了。
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 换成「等值 + 等值 + 范围」的顺序
+ALTER TABLE loan_big ADD INDEX idx_r_date2 (reader_id, due_date, borrow_date);
+EXPLAIN SELECT * FROM loan_big
+WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08';</pre></div>
+这时候前两列都是等值，能一路定位到「<code class="inline">reader_id=5</code> 且 <code class="inline">due_date='2026-12-08'</code>」的那一小段，第三列 <code class="inline">borrow_date</code> 作为范围在索引内部继续筛。<b>按道理 <code class="inline">type</code> 该变成 <code class="inline">range</code>、<code class="inline">key</code> 该变成 <code class="inline">idx_r_date2</code>。</b>
+</div>
+<h3>列序改对了，还是没选它</h3>
+<p>建完 <code class="inline">idx_r_date2</code> 再跑一次，<code class="inline">possible_keys</code> 里确实多了一个——但 <code class="inline">key</code> 一个字没动：</p>
+<pre class="out">+----+-------------+----------+-------------+-----------------------------------------------------+------------------------------+---------+------+------+----------+------------------------------------------------------------+
+| id | select_type | table    | type        | possible_keys                                       | key                          | key_len | ref  | rows | filtered | Extra                                                      |
++----+-------------+----------+-------------+-----------------------------------------------------+------------------------------+---------+------+------+----------+------------------------------------------------------------+
+|  1 | SIMPLE      | loan_big | index_merge | idx_loan_due,idx_loan_reader,idx_r_date,idx_r_date2 | idx_loan_due,idx_loan_reader | 3,4     | NULL |   32 |    32.86 | Using intersect(idx_loan_due,idx_loan_reader); Using where |
++----+-------------+----------+-------------+-----------------------------------------------------+------------------------------+---------+------+------+----------+------------------------------------------------------------+</pre>
+<div class="danger">
+<b><code class="inline">possible_keys</code> 从 3 个变成 4 个，<code class="inline">idx_r_date2</code> 进去了——它「有资格」了；可 <code class="inline">key</code> 还是 <code class="inline">idx_loan_due,idx_loan_reader</code>。「列序对了」只是拿到入场券，不等于会被选中。</b>
+<br><br>
+<b>为什么还是输？因为优化器比的是估算，不是事实：</b>
+<ul style="margin:8px 0 8px 22px;font-size:13.5px;line-height:1.75">
+<li><b>index_merge 这条路，它估 32 行</b> —— 两个索引求交</li>
+<li><b><code class="inline">idx_r_date2</code> 这条路，它估「<code class="inline">reader_id=5</code> 且 <code class="inline">due_date='2026-12-08'</code>」的行数</b> —— 真实是 <b>71 行</b>，估算只会更保守</li>
+</ul>
+<b>它拿「估 71 行」去比「估 32 行」，于是选了 index_merge。</b>可 32 是错的：<code class="inline">SELECT COUNT(*) FROM loan_big WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08';</code> 跑出来正是 <b>71</b>，一个不多一个不少。<b>也就是说 <code class="inline">rows=32</code> 把结果低估了一半以上，再乘 <code class="inline">filtered=32.86%</code> 变成 10.5 行——估 10.5、实 71，差近 7 倍，优化器就是拿这个数做的决定。</b>（<b>但「行数少就赢」这句话不完整</b>——下一小节你会看到同样的「71 对 32」，它却选了 71 那一侧。行数只是成本的一部分。）
+</div>
+<div class="note">
+<b>这是这一节第三次「预测失败」，也是最有价值的一次：</b>前两次估算错了但计划没错（差 83% 照样对、差 20% 只差 26 个 cost），<b>这一次估算错直接导致了错的选择</b>。三件事连起来才是完整的一课——<b>优化器不是在看真相，它在看自己那份错得不少的估算。</b>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- ① 强制用它，看三列到底用上没有（key_len 该是 10 = 4+3+3）
+EXPLAIN SELECT * FROM loan_big FORCE INDEX(idx_r_date2)
+WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08';
+
+-- ② 两条都真跑一遍，比实际耗时
+EXPLAIN ANALYZE SELECT * FROM loan_big
+WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08';
+
+EXPLAIN ANALYZE SELECT * FROM loan_big FORCE INDEX(idx_r_date2)
+WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08';</pre></div>
+① 里 <code class="inline">key_len = 10</code> 就证明三列全参与定位；如果不到 10，说明某一列没进来，得回头看列序。<br>
+② 里比 <code class="inline">actual time</code>：<b>如果 FORCE 那条更快，就是「优化器选错了」的铁证</b>——道理也简单，index_merge 要扫两个索引再求交，<code class="inline">idx_r_date2</code> 一次定位就到位，回表行数还都是 71。<b>这正解释了 <code class="inline">FORCE INDEX</code> 为什么存在</b>：不是迷信，是知道估算不可靠时的人工干预。
+</div>
+<h3>只摘掉一个条件，它立刻用上了 <code class="inline">idx_r_date2</code></h3>
+<p>把 <code class="inline">borrow_date &gt; '2026-11-01'</code> 摘掉，<b>其余一个字不改</b>，再跑一次：</p>
+<pre class="out">+----+-------------+----------+------+-----------------------------------------------------+-------------+---------+-------------+------+----------+-------+
+| id | select_type | table    | type | possible_keys                                       | key         | key_len | ref         | rows | filtered | Extra |
++----+-------------+----------+------+-----------------------------------------------------+-------------+---------+-------------+------+----------+-------+
+|  1 | SIMPLE      | loan_big | ref  | idx_loan_due,idx_loan_reader,idx_r_date,idx_r_date2 | idx_r_date2 | 7       | const,const |   71 |   100.00 | NULL  |
++----+-------------+----------+------+-----------------------------------------------------+-------------+---------+-------------+------+----------+-------+</pre>
+<div class="ok">
+<b>四个字段一起看，这次它真的把索引用到底了：</b>
+<ul style="margin:8px 0 8px 22px;font-size:13.5px;line-height:1.75">
+<li><b><code class="inline">key_len = 7</code></b> —— <code class="inline">reader_id</code> 是 <code class="inline">INT</code> 4 字节、<code class="inline">due_date</code> 是 <code class="inline">DATE</code> 3 字节，<b>4 + 3 = 7</b>，两列全都进了定位。这和刚才那次「82 = 20×4+2」是同一套算法。</li>
+<li><b><code class="inline">ref = const,const</code></b> —— 两列都是拿常量直接定位，<b>两个 <code class="inline">const</code> 对应两列</b>（上一小节只有一个 <code class="inline">const</code>，因为只有第一列参与了定位）。</li>
+<li><b><code class="inline">Extra = NULL</code></b> —— 既没有 <code class="inline">Using where</code>（条件全在索引里做完了），也没有 <code class="inline">Using index</code>（<code class="inline">SELECT *</code> 得回表取列）。<b>「两个都没有」也是一种信息</b>：定位在索引里完成，取列在表里完成。</li>
+<li><b><code class="inline">rows = 71</code></b> —— 这次的估算<b>一毫不差</b>。</li>
+</ul>
+</div>
+<div class="note">
+<b>同样是估算，这次凭什么准到 71？</b>对比一下那个 <code class="inline">22846</code>（真实 12500，高了 83%）：<br><br>
+<b>单列 <code class="inline">reader_id = 5</code> 要命中一万多条记录、跨上百个索引页</b>，引擎不可能把上百页全读一遍去数，只能读开头几页再<b>外推</b>——外推就会偏。<b>而 <code class="inline">(reader_id = 5, due_date = '2026-12-08')</code> 这个前缀总共只命中 71 条，一两页就装完了</b>，一页一数就是真值。<br><br>
+<b>所以「估算准不准，取决于它要不要外推」</b>，而不是「有没有索引」。这句是我按「索引下潜只能看少量页」推出来的解释，官方文档没这么写；要坐实，得看 <code class="inline">EXPLAIN FORMAT=JSON</code> 里的 <code class="inline">rows_examined_per_scan</code> 和 <code class="inline">cost_info</code>。
+</div>
+<div class="danger">
+<b>这组数据和上一小节的「71 比 32」正面冲突，我上一轮的解释是错的，必须摊开说。</b><br><br>
+<b>同样的两个候选</b>：<code class="inline">idx_r_date2</code> 这条路估 <b>71</b> 行，<code class="inline">index_merge</code> 那条路估 <b>32</b> 行。<b>上一小节它选了 32，这一小节它选了 71。</b>如果成本只由「估出来的行数」决定，它不该翻。<br><br>
+<b>真正的规则是：优化器比的是 cost，不是 rows。</b><code class="inline">index_merge</code> 要<b>扫两棵索引、各自吐主键、再排序求交</b>，每一行都背着额外开销；<code class="inline">ref</code> 只是顺着索引走一趟。<b>32 行的 <code class="inline">index_merge</code> 未必比 71 行的 <code class="inline">ref</code> 便宜</b>——差多少，只有把两条路的 cost 摆出来才知道。<br><br>
+<b>那它凭什么改判、两种计划到底差多少？下一小节不推了，直接量。</b>
+</div>
+<h3><code class="inline">FORCE INDEX</code> 一压，真相就出来了</h3>
+<p><b><code class="inline">FORCE INDEX</code> 的意思是「别选了，就用这棵」。</b>同一个查询压上它，<code class="inline">type</code> 和 <code class="inline">key_len</code> 同时变了：</p>
+<pre class="out">+----+-------------+----------+------------+-------+---------------+-------------+---------+------+------+----------+-----------------------+
+| id | select_type | table    | partitions | type  | possible_keys | key         | key_len | ref  | rows | filtered | Extra                 |
++----+-------------+----------+------------+-------+---------------+-------------+---------+------+------+----------+-----------------------+
+|  1 | SIMPLE      | loan_big | NULL       | range | idx_r_date2   | idx_r_date2 | 10      | NULL |    1 |   100.00 | Using index condition |
++----+-------------+----------+------------+-------+---------------+-------------+---------+------+------+----------+-----------------------+</pre>
+<div class="ok">
+<b><code class="inline">key_len = 10</code> —— 三列全参与定位了（4 + 3 + 3）。</b>这正是上一小节想验证而没法验证的那件事：<b>不是索引结构用不上第三列，是优化器没排它上场</b>。<br><br>
+<b>其余四个字段一起读：</b>
+<ul style="margin:8px 0 8px 22px;font-size:13.5px;line-height:1.75">
+<li><b><code class="inline">type = range</code></b> —— 第三列是范围条件（<code class="inline">borrow_date &gt;</code>），所以从 <code class="inline">ref</code> 退成 <code class="inline">range</code>；<b>但前两列的等值定位一点没丢</b>，范围是「先钉住 <code class="inline">reader_id=5</code> 和 <code class="inline">due_date</code>，再往后扫」。</li>
+<li><b><code class="inline">possible_keys</code> 只剩一个</b> —— 不是你建的三棵都不见了，是 <code class="inline">FORCE INDEX</code> 把它们从候选里划掉了。</li>
+<li><b><code class="inline">Extra = Using index condition</code></b> —— 索引条件下推（ICP）：三个条件<b>在索引页上就判完</b>，不合格的行根本不回表。</li>
+<li><b><code class="inline">rows = 1</code></b> —— 估算 1 行，实际 71 行，<b>低估 70 倍</b>。<b>这是本节的第四个估算样本，也是唯一一次往低处错</b>，可它选的计划反而是最快的。</li>
+</ul>
+</div>
+<p>光看计划还不够，<b>两条都真跑一遍</b>（<code class="inline">EXPLAIN ANALYZE</code> 会实际执行）：</p>
+<pre class="out">-&gt; Filter: ((loan_big.due_date = DATE'2026-12-08') and (loan_big.reader_id = 5) and (loan_big.borrow_date &gt; DATE'2026-11-01'))
+     (cost=25.5 rows=10.7)  (actual time=0.106..3.6 rows=71 loops=1)
+    -&gt; Intersect rows sorted by row ID  (cost=25.5 rows=32.5)  (actual time=0.103..3.58 rows=71 loops=1)
+        -&gt; Index range scan on loan_big using idx_loan_due over (due_date = '2026-12-08')
+           (cost=0.00209..0.297 rows=142)  (actual time=0.0518..0.0974 rows=142 loops=1)
+        -&gt; Index range scan on loan_big using idx_loan_reader over (reader_id = 5)
+           (cost=618e-6..14.1 rows=22846)  (actual time=0.014..2.86 rows=12425 loops=1)</pre>
+<pre class="out">-&gt; Index range scan on loan_big using idx_r_date2
+   over (reader_id = 5 AND due_date = '2026-12-08' AND '2026-11-01' &lt; borrow_date),
+   with index condition: ((loan_big.due_date = DATE'2026-12-08') and (loan_big.reader_id = 5) and (loan_big.borrow_date &gt; DATE'2026-11-01'))
+   (cost=0.71 rows=1)  (actual time=0.0361..0.252 rows=71 loops=1)</pre>
+<table style="margin-top:12px">
+<tr><th>路线</th><th>谁选的</th><th>干了什么</th><th>实测总耗时</th></tr>
+<tr><td><code class="inline">index_merge</code></td><td><b>优化器自己</b></td><td>扫 <code class="inline">idx_loan_due</code> 142 条 + <code class="inline">idx_loan_reader</code> 一万多条，排序求交</td><td><b>3.6 ms</b></td></tr>
+<tr><td><code class="inline">idx_r_date2</code></td><td>FORCE INDEX 逼的</td><td>一次定位到 71 条，索引上判完条件</td><td><b>0.252 ms</b></td></tr>
+</table>
+<div class="danger">
+<b>快 14 倍。优化器选错了，这不是推测，是量出来的。</b><br><br>
+<b>时间都花在哪，两个节点说得很清楚：</b><code class="inline">index_merge</code> 里最贵的是 <code class="inline">idx_loan_reader</code> 那一路——<b>2.86 ms</b>，因为它要顺着索引把 <code class="inline">reader_id = 5</code> 的一万两千多条全部走一遍；<code class="inline">idx_loan_due</code> 那一路只有 142 条，<b>0.0974 ms</b>，几乎免费。求交本身再花 <b>0.7 ms</b>。<b>而 FORCE 那条一次定位只要 0.252 ms，比单扫一路还快。</b><br><br>
+<b>为什么单扫一路反而更慢？</b>因为它俩是「两条腿各跑一遍再对齐」，而 <code class="inline">idx_r_date2</code> 是「一条腿直接走到终点」。<b>这个代价，优化器的成本模型没算对。</b><br><br>
+<b>还有个数值得记一下：</b>被驱动的 <code class="inline">idx_loan_reader</code> 那一路 <code class="inline">actual rows=12425</code>，比 <code class="inline">SELECT COUNT(*)</code> 的 <b>12500</b> 少 75。<b>最可能的解释是求交算法「一路读空就停」</b>——<code class="inline">idx_loan_due</code> 只有 142 条，它的最大 row ID 一到，剩下的 <code class="inline">reader_id</code> 行不可能再匹配，扫描就地收工。（这一条是推断，不影响结论。）<br><br>
+<b>最后一个我答不上来的问题，得说清楚：</b>上面这棵 FORCE 树的 <code class="inline">cost</code> 是 <b>0.71</b>，而优化器自己挑的那个是 <b>25.5</b>——<b>它明明能算出 0.71，却选了 25.5。</b>这说明它<b>没有把这条路按 0.71 记进候选</b>；是压根没进候选，还是进候选时用了另一套估价，只有 <code class="inline">FORMAT=JSON</code> 里的 <code class="inline">considered_access_paths</code> 能回答。我不替它编。
+</div>
+<div class="note"><b>别把 <code class="inline">index_merge</code> 当成好方案记。</b>它要<b>扫两个索引、排序、求交集</b>，代价常被估算低估——上面 <b>3.6 ms 对 0.252 ms</b> 就是它的账单；而且受 <code class="inline">optimizer_switch</code> 里 <code class="inline">index_merge</code> 系列开关控制，不同版本行为会变。<b>它的定位是「没有合适复合索引时的次优解」</b>——看到它，第一反应应该是「该建的那棵复合索引还缺着」。<br>顺带：这条查询的真实结果不是 32 行也不是 10.5 行，按第 1 节的造数公式推是 <b>71 行</b>（<code class="inline">n % 700 = 692</code> 落在 2026-11-24 借出、<code class="inline">n % 8 = 4</code> 才对应 5 号读者，100000 ÷ 700 × 一半 ≈ 71）。<b>估 10.5 行、实 71 行，差近 7 倍</b>——<code class="inline">rows</code> 和 <code class="inline">filtered</code> 都是估的，<code class="inline">SELECT COUNT(*)</code> 跑出来正是 <b>71</b>，与按造数公式反推的一字不差。</div>
+
+
+
 <div class="ok"><b>一个复合索引 <code class="inline">(a,b,c)</code> 相当于三个索引：<code class="inline">(a)</code>、<code class="inline">(a,b)</code>、<code class="inline">(a,b,c)</code>。</b>所以<b>不要建 <code class="inline">(a)</code> 又建 <code class="inline">(a,b)</code></b>——前者是后者的前缀，纯属浪费。<b>MySQL 8.0 有个「索引跳跃扫描」（skip scan）能在某些情况下绕过最左前缀，但只在第一列取值很少时才生效，不能指望它。</b></div>
 </section>
 
 <section>
   <h2><span class="n">5</span>EXPLAIN：先只看这四列</h2>
 <p><code class="inline">EXPLAIN</code> 输出有十几列，新手会被吓住。<b>先只看四列，其余的等你看懂了这四列再说。</b></p>
+<div class="note" style="font-size:13.5px"><b>先解释一个每次都会看到的东西：<code class="inline">1 row in set, 1 warning</code>。</b>这条 <code class="inline">warning</code> <b>不是错误</b>，绝大多数时候就是 <code class="inline">Note 1003</code>——优化器把你这句 SQL <b>改写之后的样子</b>。想看具体内容，紧跟一句 <code class="inline">SHOW WARNINGS;</code>（竖排更好读用 <code class="inline">SHOW WARNINGS\G</code>）。
+<b>你会看到三样东西：<code class="inline">Level = Note</code>、<code class="inline">Code = 1003</code>、<code class="inline">Message</code> 是一整行改写后的 SQL。</b>（Message 很长，表格模式会被撑到几百列，所以竖排 <code class="inline">\G</code> 才看得清。）<br><br><b>真跑出来，Message 结尾那一段长这样：</b><br><code class="inline">where ((`bookloop`.`loan_big`.`due_date` = DATE'2026-12-08') and (`bookloop`.`loan_big`.`reader_id` = 5))</code><br>两个细节值得注意：<b>① 你写的字符串 <code class="inline">'2026-12-08'</code> 被改写成类型化字面量 <code class="inline">DATE'2026-12-08'</code></b>；<b>② 条件的先后顺序被重排了</b>（你写的是 <code class="inline">reader_id</code> 在前，它给换成了 <code class="inline">due_date</code> 在前）。<b>所以别拿这段去跟你原来的语句逐字比对——它是改写后的形态，不是你的原文。</b>
+<b>为什么会有这一条：</b>MySQL 5.6 时代要写 <code class="inline">EXPLAIN EXTENDED</code> 才给改写后的语句；<b>8.0 起 EXTENDED 被并进默认行为</b>，于是每次 <code class="inline">EXPLAIN</code> 都附一条 note，<code class="inline">EXPLAIN EXTENDED</code> 本身反而成了废弃语法（用了会报 1287）。<br><br><b>一个最常见的改写：<code class="inline">COUNT(*)</code> 变成 <code class="inline">count(0)</code>。</b>第 1 节 TREE 格式树顶那个 <code class="inline">Aggregate: count(0)</code> 就是它——不是另一个函数，是同一个东西的改写写法。<br><b>怎么分辨要不要管：</b>看 <code class="inline">Code</code>——<code class="inline">1003</code> 且 <code class="inline">Level=Note</code> 忽略即可；<code class="inline">1287</code> 是用了废弃语法，该改；其余 <code class="inline">Warning</code> / <code class="inline">Error</code> 级别的才要当真。</div>
+
 <table>
 <tr><th>列</th><th>看什么</th><th>合格线</th></tr>
 <tr><td><code class="inline">type</code></td><td>访问类型，<b>最重要的一列</b></td><td><b>至少要到 <code class="inline">range</code></b>，出现 <code class="inline">ALL</code> 就要警惕</td></tr>
 <tr><td><code class="inline">key</code></td><td>实际用了哪个索引</td><td>NULL 表示没走索引（除非表很小）</td></tr>
 <tr><td><code class="inline">rows</code></td><td>预估扫描行数</td><td><b>越小越好</b>；和实际返回行数差太多说明统计偏了，但 <code class="inline">ANALYZE</code> 也不一定纠得回来，看真相只能 <code class="inline">SELECT COUNT(*)</code></td></tr>
 <tr><td><code class="inline">Extra</code></td><td>额外动作</td><td>出现 <code class="inline">Using filesort</code> / <code class="inline">Using temporary</code> 要留意</td></tr>
+</table>
 <div class="note"><b>输出是 TREE 格式的话，这四列藏在节点里：</b>
   <table style="margin-top:12px">
     <tr><th>表格列</th><th>TREE 里在哪</th></tr>
@@ -308,19 +469,26 @@ WHERE reader_id = 5 AND borrow_date &gt; '2026-11-01' AND due_date = '2026-12-08
     <tr><td><code class="inline">rows</code></td><td>每个节点末尾 <code class="inline">(cost=… rows=…)</code> 里的 rows，越靠上的节点越接近最终结果</td></tr>
     <tr><td><code class="inline">Extra</code></td><td>节点前缀：<code class="inline">Filter</code> 对应 Using where、<code class="inline">Covering</code> 对应 Using index、<code class="inline">Sort</code> 对应 Using filesort</td></tr>
   </table></div>
-</table>
-<h3>type 的七档，从好到坏</h3>
+<h3>type 的八档，从好到坏</h3>
 <table>
 <tr><th>type</th><th>含义</th><th>什么时候出现</th></tr>
 <tr><td><code class="inline">system</code></td><td>表只有一行</td><td>系统表</td></tr>
 <tr><td><code class="inline">const</code></td><td>主键或唯一索引等值查，<b>最多一行</b></td><td><code class="inline">WHERE id = 5</code></td></tr>
 <tr><td><code class="inline">eq_ref</code></td><td>JOIN 时被连表用主键等值匹配</td><td>每行只匹配一条</td></tr>
 <tr><td><code class="inline">ref</code></td><td>普通索引等值查</td><td><code class="inline">WHERE category = '科幻'</code></td></tr>
+<tr><td><code class="inline">index_merge</code></td><td><b>两个索引各扫一遍，取交集 / 并集</b>（<code class="inline">Extra</code> 里写 <code class="inline">Using intersect</code> / <code class="inline">Using union</code>）</td><td>WHERE 里多个条件<b>各自都有索引</b>，但没建对应的复合索引</td></tr>
 <tr><td><code class="inline">range</code></td><td>索引范围扫描</td><td><code class="inline">WHERE id BETWEEN 1 AND 100</code></td></tr>
 <tr><td><code class="inline">index</code></td><td><b>扫整个索引树</b>（不是扫表，但也扫了全部）</td><td>只查索引列但没有过滤条件</td></tr>
 <tr><td><code class="inline">ALL</code></td><td><b>全表扫描</b></td><td>没索引，或者优化器判断走索引更慢</td></tr>
 </table>
-<div class="warn"><b><code class="inline">index</code> 这一档最容易误判。</b>名字看着像「用了索引」，实际是<b>从头到尾扫一遍索引树</b>——比 <code class="inline">ALL</code> 快一点（因为索引比表窄），但本质还是全扫。<b>看到 <code class="inline">type=index</code> 不要高兴，它不是好事。</b></div>
+<div class="warn"><b><code class="inline">index</code> 这一档最容易误判。</b>名字看着像「用了索引」，实际是<b>从头到尾扫一遍索引树</b>——比 <code class="inline">ALL</code> 快一点（因为索引比表窄），但本质还是全扫。<b>看到 <code class="inline">type=index</code> 不要高兴，它不是好事。</b><br><br><b><code class="inline">index_merge</code> 同理，别当目标。</b>它排在 <code class="inline">range</code> 前面，看着不错，实际是「该建的复合索引还缺着」的信号——第 4 节那个十万行的例子就是活证据：优化器宁可现搭一个索引交集，也不用建错列序的复合索引。</div>
+<h3>另外两列，顺手看懂</h3>
+<table>
+<tr><th>列</th><th>怎么读</th></tr>
+<tr><td><code class="inline">key_len</code></td><td><b>索引实际用了多长</b>。等值列全部用上、且列都 <code class="inline">NOT NULL</code> 时，累加各列字节数：<code class="inline">INT</code> 4、<code class="inline">DATE</code> 3、<code class="inline">VARCHAR(n)</code> × utf8mb4 = n×4+2。第 3 节那个 82 = 20×4+2，第 4 节那个 4 = <code class="inline">INT</code> 一列。<b>比「全列之和」小，就说明后面的列没参与定位</b>（范围条件之后的列一律不算）</td></tr>
+<tr><td><code class="inline">filtered</code></td><td><b>这一层筛完还剩百分之几</b>，也是估算。<code class="inline">100.00</code> 表示「没有额外条件要筛」；<code class="inline">5.00</code> 表示「还要靠 <code class="inline">WHERE</code> 逐行丢掉 95%」。<b>它和 <code class="inline">rows</code> 一起决定下一层的估算行数：实际参与连接的行数 ≈ rows × filtered%</b>，这是多表 JOIN 时优化器最容易错的一环</td></tr>
+</table>
+<div class="warn"><b><code class="inline">filtered</code> 尤其不能当真。</b>它是引擎按「条件类型」套的默认常数（范围条件一个值、等值条件另一个值），<b>压根没看你的数据分布</b>。看到 <code class="inline">5.00</code> 不要推「这里只筛出 5%」，想知道真相就 <code class="inline">SELECT COUNT(*)</code> 同一组条件数一遍。</div>
 <h3>Extra 里三个要警惕的词</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>EXPLAIN SELECT * FROM book ORDER BY author;</pre></div>
 <pre class="out">+----+-------------+-------+------+---------------+------+---------+------+------+----------------+
@@ -351,15 +519,128 @@ WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11;
 -- 用得上：把运算挪到常量那边
 SELECT * FROM loan_big
 WHERE borrow_date &gt;= '2025-11-01' AND borrow_date &lt; '2025-12-01';</pre></div>
+<pre class="out">+----+-------------+----------+------------+------+---------------+------+---------+------+-------+----------+-------------+
+| id | select_type | table    | partitions | type | possible_keys | key  | key_len | ref  |  rows | filtered | Extra       |
++----+-------------+----------+------------+------+---------------+------+---------+------+-------+----------+-------------+
+|  1 | SIMPLE      | loan_big | NULL       | ALL  | NULL          | NULL |    NULL | NULL | 99960 |   100.00 | Using where |
++----+-------------+----------+------------+------+---------------+------+---------+------+-------+----------+-------------+</pre>
+<div class="warn"><b><code class="inline">possible_keys</code> 是 <code class="inline">NULL</code>，不是「有值但没用」。</b>本节第 ⑥ 条会看到 <code class="inline">possible_keys = idx_loan_book</code>、<code class="inline">key = NULL</code>，那才是「算过了，太贵，不用」。这里连候选都没进：<code class="inline">YEAR(borrow_date)</code> 这个表达式在索引里根本不存在，优化器无从下手。<b>同样一个 <code class="inline">key = NULL</code>，成因完全不同。</b></div>
+
+<p>把函数挪到常量那边，同一个索引立刻活了：</p>
+
+<pre class="out">+----+-------------+----------+------------+-------+-----------------+-----------------+---------+------+------+----------+-----------------------+
+| id | select_type | table    | partitions | type  | possible_keys   | key             | key_len | ref  | rows | filtered | Extra                 |
++----+-------------+----------+------------+-------+-----------------+-----------------+---------+------+------+----------+-----------------------+
+|  1 | SIMPLE      | loan_big | NULL       | range | idx_loan_borrow | idx_loan_borrow |       3 | NULL | 4290 |   100.00 | Using index condition |
++----+-------------+----------+------------+-------+-----------------+-----------------+---------+------+------+----------+-----------------------+</pre>
+
+<p>两条语句返回的行一模一样（都是 <b>4290</b> 行），<b>差别只在 <code class="inline">EXPLAIN</code> 里</b>：</p>
+
+<table>
+<tr><th>项</th><th>函数版</th><th>范围版</th></tr>
+<tr><td><code class="inline">type</code></td><td><b>ALL</b></td><td>range</td></tr>
+<tr><td><code class="inline">possible_keys</code></td><td><b>NULL</b></td><td>idx_loan_borrow</td></tr>
+<tr><td><code class="inline">key</code></td><td>NULL</td><td>idx_loan_borrow</td></tr>
+<tr><td><code class="inline">key_len</code></td><td>NULL</td><td>3</td></tr>
+<tr><td><code class="inline">rows</code>（估 / 真实）</td><td>99960 / 100000</td><td>4290 / <b>4290</b></td></tr>
+<tr><td><code class="inline">Extra</code></td><td>Using where</td><td>Using index condition</td></tr>
+<tr><td>中间层</td><td><code class="inline">Filter</code> 逐行算 10 万次函数</td><td><b>没有 Filter</b></td></tr>
+</table>
+
+<p>光看计划还不够，两条都真跑一遍：</p>
+
+<pre class="out">-&gt; Filter: ((year(loan_big.borrow_date) = 2025) and (month(loan_big.borrow_date) = 11))
+   (cost=10068 rows=99960)  (actual time=1.21..35.9 rows=4290 loops=1)
+    -&gt; Table scan on loan_big  (cost=10068 rows=99960)  (actual time=1.16..29.3 rows=100000 loops=1)
+
+-&gt; Index range scan on loan_big using idx_loan_borrow
+   over ('2025-11-01' &lt;= borrow_date &lt; '2025-12-01'),
+   with index condition: ((loan_big.borrow_date &gt;= DATE'2025-11-01') and (loan_big.borrow_date &lt; DATE'2025-12-01'))
+   (cost=1931 rows=4290)  (actual time=0.629..4.65 rows=4290 loops=1)</pre>
+<div class="ok"><b>35.9 ms 对 4.65 ms，7.7 倍。</b>差的不只是扫描量（10 万行 vs 4290 行），更在中间那层：函数版的 <code class="inline">Table scan</code> 自己只花 <b>29.3 ms</b>，上面那层 <code class="inline">Filter</code> 把它拖到 <b>35.9 ms</b>，<b>6.6 ms 全是逐行算 <code class="inline">year()</code> 和 <code class="inline">month()</code> 的开销</b>。范围版没有 <code class="inline">Filter</code> 层，条件跟着索引页一起判完了。</div>
+<div class="note"><b>这一条和第 4 节的 <code class="inline">index_merge</code> 不是一类问题：优化器没错，是 SQL 没给它选择。</b><code class="inline">rows = 99960</code> 对真实 10 万行只偏 0.04%，估得挺准，可它仍然只能全表扫，<b>因为索引里没有能用来定位的东西。</b>估得准也会慢，前提是<b>路本来就只有一条</b>。</div>
+
 <div class="danger"><b>这是最常见的一条，也是危害最大的一条</b>——因为两种写法<b>结果完全一样</b>，你不会觉得有问题，只是「今天这个接口有点慢」。<br><br><b>原理：索引里存的是 <code class="inline">borrow_date</code> 的原值，不是 <code class="inline">YEAR(borrow_date)</code>。</b>要对每一行都算一次函数，只能逐行扫——<b>索引就白建了。</b><b>记法：索引列单独放在等号/不等号一边，任何运算、函数、类型转换都挪到另一边。</b></div>
+<h3>① 的另一条出路：函数索引（MySQL 8.0.13+）</h3>
+<p>不想改 SQL，也可以<b>把「算好的年月」本身建成索引</b>：</p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 括号要套两层：((表达式), (表达式))，少一层就变成普通列索引了
+ALTER TABLE loan_big ADD INDEX idx_borrow_ym ((YEAR(borrow_date)), (MONTH(borrow_date)));
+
+-- 原来那句，一个字都不用改
+EXPLAIN SELECT * FROM loan_big
+WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11;</pre></div>
+<pre class="out">+----+-------------+----------+------------+------+---------------+---------------+---------+-------------+------+----------+-------+
+| id | select_type | table    | partitions | type | possible_keys | key           | key_len | ref         | rows | filtered | Extra |
++----+-------------+----------+------------+------+---------------+---------------+---------+-------------+------+----------+-------+
+|  1 | SIMPLE      | loan_big | NULL       | ref  | idx_borrow_ym | idx_borrow_ym |       7 | const,const | 4290 |   100.00 | NULL  |
++----+-------------+----------+------------+------+---------------+---------------+---------+-------------+------+----------+-------+</pre>
+<div class="ok"><code class="inline">type</code> 从 <code class="inline">ALL</code> 变成 <code class="inline">ref</code>，<code class="inline">ref = const,const</code>（两个常量各定位一列），<code class="inline">rows = 4290</code> 和真实行数分毫不差。<code class="inline">Extra</code> 是 <code class="inline">NULL</code>，<b>这不是没信息，是「条件全在索引上解完了」（没有 <code class="inline">Using where</code>），同时 <code class="inline">SELECT *</code> 还得回表（没有 <code class="inline">Using index</code>）。</b></div>
+<div class="warn"><b>这条路能走，但代价不小，别当首选。</b><br>① <b>表达式必须逐字匹配</b>：改成 <code class="inline">EXTRACT(YEAR FROM borrow_date)</code>，或者只写 <code class="inline">MONTH(borrow_date) = 11</code> 不带年，索引立刻用不上，优化器比的是表达式文本，不是数学等价。<br>② <b>它救的是这一句，不是这一类</b>：换成 <code class="inline">borrow_date BETWEEN '2025-11-01' AND '2025-12-01'</code>（业务里更常见的形态）又回到全表扫。<br>③ 多一棵索引就多一份写入开销和磁盘占用。<br><br><b>所以顺序永远是：先改写法（范围条件），改不动了才建函数索引。</b></div>
+<div class="note"><code class="inline">key_len = 7</code> 说明两列都参与了定位（跟 <code class="inline">ref = const,const</code> 对得上）。<b>但 7 具体怎么拆给「年」和「月」，我没查证</b>，函数索引在 InnoDB 里是物化成隐藏生成列，各占几字节要看 <code class="inline">SHOW CREATE TABLE loan_big</code> 里那两列的真实类型。<b>这里不推，别顺手记成 4+3。</b></div>
+
 <h3>② 隐式类型转换</h3>
-<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- phone 是 CHAR(11)，一个字符串列
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- phone 是 VARCHAR(20)，一个带 UNIQUE 索引的字符串列
 SELECT * FROM reader WHERE phone = 13800001111;    -- 传了数字
-SELECT * FROM reader WHERE phone = '13800001111';  -- 传字符串</pre></div>
-<div class="danger"><b>第一种写法用不上索引，而且不报错。</b>MySQL 发现字符串列和数字比较，会把<b>列转成数字</b>再比——这等价于 <code class="inline">CAST(phone AS SIGNED) = 13800001111</code>，正好踩中第 ① 条。<b>而且 <code class="inline">'13800001111abc'</code> 这种值会被转成 13800001111，可能匹配到不该匹配的行。</b><br><br><b>反过来的情形也成立</b>：整数列和字符串比较，MySQL 会把字符串转成数字，这时<b>索引仍然可用</b>。所以「隐式转换一定失效」是错的——<b>要看是哪一边被转换：列被转换就失效，常量被转换就没事。</b></div>
+SELECT * FROM reader WHERE phone = '13800001111';  -- 传字符串
+
+-- 光看结果看不出差别，必须看计划
+EXPLAIN SELECT * FROM reader WHERE phone = 13800001111;
+SHOW WARNINGS;                       -- 关键：看有没有 1739
+EXPLAIN SELECT * FROM reader WHERE phone = '13800001111';
+
+-- 不服气就让优化器闭嘴，强制它用索引
+EXPLAIN SELECT * FROM reader FORCE INDEX (uk_reader_phone) WHERE phone = 13800001111;
+EXPLAIN SELECT * FROM reader FORCE INDEX (uk_reader_phone) WHERE phone = '13800001111';</pre></div>
+<pre class="out">-- 第一条：phone = 13800001111（数字）
++-----------+--------+-------------+------------+--------+
+| reader_id | name   | phone       | reg_date   | status |
++-----------+--------+-------------+------------+--------+
+|         1 | 张三   | 13800001111 | 2026-01-15 |      1 |
++-----------+--------+-------------+------------+--------+
+1 row in set (0.001 sec)
+
+-- 第二条：phone = '13800001111'（字符串）
+-- 输出与上面逐字相同，耗时同样是 0.001 sec</pre>
+<div class="warn"><b>看清楚了：两条的输出、行数、耗时一模一样。</b>因为 <code class="inline">reader</code> 只有 12 行，全表扫本来就这么快，<b>小表上这点差别根本浮不出来</b>。<br><br><b>所以验证索引失效只能靠 <code class="inline">EXPLAIN</code>，不能靠「跑一下看看快不快」。</b>这是本节最该带走的一句：<b>结果对 ≠ 计划好。</b></div>
+<pre class="out">-- A. 传数字
+mysql&gt; EXPLAIN SELECT * FROM reader WHERE phone = 13800001111;
++----+-------------+--------+------------+------+-----------------+------+---------+------+------+----------+-------------+
+| id | select_type | table  | partitions | type | possible_keys   | key  | key_len | ref  | rows | filtered | Extra       |
++----+-------------+--------+------------+------+-----------------+------+---------+------+------+----------+-------------+
+|  1 | SIMPLE      | reader | NULL       | ALL  | uk_reader_phone | NULL | NULL    | NULL |   12 |    10.00 | Using where |
++----+-------------+--------+------------+------+-----------------+------+---------+------+------+----------+-------------+
+1 row in set, 3 warnings (0.000 sec)
+
+mysql&gt; SHOW WARNINGS;
++---------+------+---------------------------------------------------------------------------------------------------------+
+| Level   | Code | Message                                                                                                 |
++---------+------+---------------------------------------------------------------------------------------------------------+
+| Warning | 1739 | Cannot use ref access on index 'uk_reader_phone' due to type or collation conversion on field 'phone'   |
+| Warning | 1739 | Cannot use range access on index 'uk_reader_phone' due to type or collation conversion on field 'phone' |
++---------+------+---------------------------------------------------------------------------------------------------------+
+3 rows in set (0.000 sec)
+
+-- B. 传数字 + FORCE INDEX：和 A 逐字相同，type、key、rows、Extra 一个字都没变
+mysql&gt; EXPLAIN SELECT * FROM reader FORCE INDEX (uk_reader_phone) WHERE phone = 13800001111;
+
+-- C. 传字符串 + FORCE INDEX
+mysql&gt; EXPLAIN SELECT * FROM reader FORCE INDEX (uk_reader_phone) WHERE phone = '13800001111';
++----+-------------+--------+------------+-------+-----------------+-----------------+---------+-------+------+----------+-------+
+| id | select_type | table  | partitions | type  | possible_keys   | key             | key_len | ref   | rows | filtered | Extra |
++----+-------------+--------+------------+-------+-----------------+-----------------+---------+-------+------+----------+-------+
+|  1 | SIMPLE      | reader | NULL       | const | uk_reader_phone | uk_reader_phone | 82      | const |    1 |   100.00 | NULL  |
++----+-------------+--------+------------+-------+-----------------+-----------------+---------+-------+------+----------+-------+
+1 row in set, 1 warning (0.000 sec)</pre>
+<div class="ok"><b>三条计划并排看，差别一眼到底：</b><br><br><b>传数字</b> → <code class="inline">type = ALL</code>、<code class="inline">key = NULL</code>、<code class="inline">rows = 12</code>（整张表全读）。<b>加 <code class="inline">FORCE INDEX</code> 也救不回来，一个字都没变——不是「不想用」，是「用不了」。</b><br><b>传字符串</b> → <code class="inline">type = const</code>、<code class="inline">key_len = 82</code>、<code class="inline">rows = 1</code>。<b><code class="inline">key_len = 82</code> 正好印证 20 × 4 + 2，一个字不差。</b></div>
+<div class="note"><b><code class="inline">type = const</code> 比 <code class="inline">ref</code> 还高一级，这是 <code class="inline">type</code> 阶梯的最顶端。</b>唯一索引 + 常量等值查询，优化器在执行前就知道<b>结果最多一行</b>，于是直接当常量处理，连「定位到某一段再逐行读」都省了。<code class="inline">ref = const</code>、<code class="inline">rows = 1</code>、<code class="inline">filtered = 100.00</code> 三处说的都是这件事。<br><br><b>顺便把 <code class="inline">key_len</code> 坐实了：</b><code class="inline">VARCHAR(20)</code> 在 <code class="inline">utf8mb4</code> 下 = 20 × 4 + 2 = <b>82</b>，和第 3 节那个 82 是同一套算法（<code class="inline">title</code> 也是 <code class="inline">VARCHAR(20)</code>）。<b>这次不是推算，是量出来的。</b></div>
+<div class="danger"><b>MySQL 自己把原因说出来了——<code class="inline">Warning 1739</code>。</b>两条一模一样的警告，一条说不能用 <code class="inline">ref</code>，一条说不能用 <code class="inline">range</code>，理由完全相同：<b>due to type or collation conversion on field 'phone'</b>（字段 <code class="inline">phone</code> 上发生了类型或排序规则转换）。<b>这不是推测，是优化器点名讲的。</b><br><br><b>顺带一个线索：<code class="inline">3 warnings</code> 这个数字本身就是信号。</b>两条 1739 + 一条 1003；而传字符串那条只有 <code class="inline">1 warning</code>（就一条 1003）。<b>看到警告不止一条，先 <code class="inline">SHOW WARNINGS</code>，别急着盯 <code class="inline">type</code>。</b></div>
+<div class="warn"><b>这里有个坑：别指望 <code class="inline">Note 1003</code> 看得出转换。</b>1003 里显示的是原样的 <code class="inline">where (`bookloop`.`reader`.`phone` = 13800001111)</code>，<b>一个 <code class="inline">cast</code> 都没有</b>——因为转换不是在改写 SQL 时插进去的，是执行期比较时才做的。<b>所以判据只有一条：<code class="inline">SHOW WARNINGS</code> 里有没有 1739。</b></div>
+<div class="danger"><b>为什么会转换？</b>字符串列和数字比较时，MySQL 只能把<b>列</b>转成数字——<b>方向由「哪边能转」决定</b>：整数能无损转成字符串，反过来 <code class="inline">'abc'</code> 转不成数字，所以它统一把字符串侧转过去。<b>列一转，B+ 树里的顺序就失效了，索引自然用不上；而且这句 SQL 不报错，只在 <code class="inline">SHOW WARNINGS</code> 里留一行。</b><br><br><b>还有更阴的：</b>若 <code class="inline">phone</code> 里存着 <code class="inline">'13800001111abc'</code> 这种脏值，转数字后等于 13800001111，<b>会匹配到不该匹配的行</b>。所以这类条件不但慢，还可能给出错结果。<br><br><b>反过来的情形仍然成立</b>：整数列和字符串比较，MySQL 把常量字符串转成数字，<b>列本身没动，索引照用</b>。所以「隐式转换一定失效」是错的——<b>要看是哪一边被转换：列被转换就失效，常量被转换就没事。</b></div>
+<div class="note"><b>建这套实验前值得先确认的两件事（本节实测的表结构）</b><br>① <code class="inline">phone</code> 是 <code class="inline">VARCHAR(20) NOT NULL</code>，<b>不是 <code class="inline">CHAR(11)</code></b>；<br>② <code class="inline">phone</code> 上确实有索引，是 <code class="inline">UNIQUE KEY uk_reader_phone (phone)</code>，<code class="inline">Cardinality = 12</code>。<b>若你的表上 <code class="inline">phone</code> 没索引，两条都是 <code class="inline">ALL</code>，这个实验无从谈起。</b></div>
 <h3>③ LIKE 以 % 开头</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT * FROM book WHERE title LIKE '三体%';    -- 能用
 SELECT * FROM book WHERE title LIKE '%简史%';   -- 用不上</pre></div>
+<div class="note"><b>跑之前先 <code class="inline">SHOW INDEX FROM book;</code> 看一眼 <code class="inline">title</code> 上有没有索引。</b><code class="inline">book</code> 上原本只有 <code class="inline">idx_book_category</code>，<b>没有 <code class="inline">title</code> 索引的话两条 LIKE 都是全表扫，差别看不出来</b>。先补一句 <code class="inline">ALTER TABLE book ADD INDEX idx_book_title (title);</code>，再 <code class="inline">EXPLAIN</code> 对比两条的 <code class="inline">type</code>。</div>
 <div class="note"><code class="inline">'三体%'</code> 是「前缀固定」，<b>可以在索引里定位到起点往后扫</b>；<code class="inline">'%简史%'</code> 是「中间任意」，<b>没法定位起点</b>，只能全扫。<br><br><b>解法有三种：</b>① 需求允许就改成前缀查；② 数据量不大（几万行）就别管它；③ 真的要做全文检索，<b>用 MySQL 的 FULLTEXT 索引，或者上 Elasticsearch</b>——<b>不要试图给 <code class="inline">'%x%'</code> 建个普通索引然后期待它生效。</b></div>
 <h3>④ OR 连接的条件有一边没索引</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 假设 author 没有索引：整句退化成全表扫描
@@ -369,17 +650,36 @@ SELECT * FROM book WHERE category = '科幻' OR author = '刘慈欣';</pre></div
 <p>第 4 节已经讲过。<b>再强调一次：不是「建了索引就有用」，是「按索引的列顺序用才有用」。</b></p>
 <h3>⑥ 命中率太高，优化器主动放弃</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 先给 book_id 建索引，否则表上本来就没这个索引，「优化器放弃索引」无从谈起
+-- 重跑实验前要先删，否则报 ERROR 1061 (42000): Duplicate key name 'idx_loan_book'
+ALTER TABLE loan_big DROP INDEX idx_loan_book;
 ALTER TABLE loan_big ADD INDEX idx_loan_book (book_id);
 ANALYZE TABLE loan_big;   -- 让统计信息跟上，不然优化器只能瞎猜
 
 -- book_id 全部 &gt; 0，等于要读整张表
 EXPLAIN SELECT * FROM loan_big WHERE book_id &gt; 0;</pre></div>
-<pre class="out">+----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
-| id | select_type | table    | type | possible_keys | key  | key_len | ref  |   rows | Extra       |
-+----+-------------+----------+------+---------------+------+---------+------+--------+-------------+
-|  1 | SIMPLE      | loan_big | ALL  | idx_loan_book | NULL | NULL    | NULL | 100000 | Using where |
-+----+-------------+----------+------+---------------+------+---------+------+--------+-------------+</pre>
-<div class="ok"><b><code class="inline">possible_keys</code> 有值但 <code class="inline">key</code> 是 NULL——这就是「优化器算过了，走索引更慢，所以不用」。</b>因为要读的行占全表的绝大部分，<b>「走索引 + 逐行回表」的总 IO 比「顺序扫一遍」更多</b>（顺序扫磁盘时有预读，走索引是随机读）。§3 末尾用 <code class="inline">EXPLAIN ANALYZE</code> 跑过同款场景（<code class="inline">reader_id &lt;= 5</code> 命中 62.5% 再套 <code class="inline">SELECT *</code>）：表扫 10 万行花 <b>28.8 毫秒</b>，筛选出 62500 行再多花 <b>6.6 毫秒</b>——成本模型认为这比「走索引 + 逐行回表 62500 次」更便宜，所以它选了表扫。<br><br><b>这不是 bug，是正确决策。看到这种情况不用优化，你要做的是检查「业务上真的需要捞这么多行吗」。</b></div>
+<pre class="out">+----+-------------+----------+------------+------+---------------+------+---------+------+-------+----------+-------------+
+| id | select_type | table    | partitions | type | possible_keys | key  | key_len | ref  | rows  | filtered | Extra       |
++----+-------------+----------+------------+------+---------------+------+---------+------+-------+----------+-------------+
+|  1 | SIMPLE      | loan_big | NULL       | ALL  | idx_loan_book | NULL | NULL    | NULL | 99960 |    50.00 | Using where |
++----+-------------+----------+------------+------+---------------+------+---------+------+-------+----------+-------------+
+1 row in set, 1 warning (0.001 sec)</pre>
+<div class="ok"><b><code class="inline">possible_keys</code> 有值但 <code class="inline">key</code> 是 NULL</b>——<b>只要 <code class="inline">SHOW WARNINGS</code> 里没有 1739</b>，这就是「优化器算过了，走索引更慢，所以不用」。因为要读的行占全表的绝大部分，<b>「走索引 + 逐行回表」的总 IO 比「顺序扫一遍」更多</b>（顺序扫磁盘时有预读，走索引是随机读）。§3 末尾用 <code class="inline">EXPLAIN ANALYZE</code> 跑过同款场景（<code class="inline">reader_id &lt;= 5</code> 命中 62.5% 再套 <code class="inline">SELECT *</code>）：表扫 10 万行花 <b>28.8 毫秒</b>，筛选出 62500 行再多花 <b>6.6 毫秒</b>——成本模型认为这比「走索引 + 逐行回表 62500 次」更便宜，所以它选了表扫。<br><br><b>这不是 bug，是正确决策。看到这种情况不用优化，你要做的是检查「业务上真的需要捞这么多行吗」。</b></div>
+<div class="note"><b>这一屏有两个数字最容易被误读，单独拆开说：</b><br><br><b>① <code class="inline">filtered = 50.00</code> 不是真实命中率。</b><code class="inline">book_id &gt; 0</code> 事实上 <b>100%</b> 命中（每本书的 <code class="inline">book_id</code> 都大于 0），可优化器给的是 50%。<b>这是它对「范围条件」套的默认常数</b>——只看统计信息，它并不知道 <code class="inline">book_id</code> 的下界在哪。<b>所以别拿 <code class="inline">filtered</code> 判断条件筛得狠不狠</b>，没有直方图时这个数基本是固定值。<br><br><b>② <code class="inline">rows = 99960</code> 也不是真实行数。</b>真实是 100000，差 40。这个 99960 来自 InnoDB 的统计表，<b>是采样估出来的 <code class="inline">n_rows</code></b>——第 3 节函数版那条是 99960，<code class="inline">EXPLAIN ANALYZE</code> 树里还是 99960，<b>三次同一个数，说明同一个来源</b>。查一下坐实：<br><code class="inline">SELECT n_rows FROM mysql.innodb_table_stats WHERE table_name = 'loan_big';</code></div>
+<pre class="out">+--------+
+| n_rows |
++--------+
+|  99960 |
++--------+
+1 row in set (0.002 sec)</pre>
+<div class="note"><b>和 <code class="inline">rows</code> 一模一样，来源就坐实了。</b>全表扫时优化器直接抄统计表里的 <code class="inline">n_rows</code>，<b>并不会真去数一遍 <code class="inline">COUNT(*)</code></b>——<code class="inline">EXPLAIN</code> 从不执行查询，只读统计。<br><br>这也顺带解释了 <code class="inline">ANALYZE TABLE</code> 为什么有用：<b>它刷新的就是这张 <code class="inline">mysql.innodb_table_stats</code></b>。统计表是采样出来的，<b>和数据真实行数永远可能差一截</b>（这里差 40 行），所以 <code class="inline">rows</code> 只能当「量级」看，不能当「准确条数」用——<b>要准确就自己 <code class="inline">COUNT(*)</code></b>。</div>
+<div class="warn"><b>说到 <code class="inline">key = NULL</code>，一共有三种，光看 <code class="inline">EXPLAIN</code> 分不出来。</b><br>三种 <code class="inline">type = ALL</code>、<code class="inline">key = NULL</code> 长得一模一样，药方却完全不同：</div>
+<table>
+<tr><th>你看到的</th><th><code class="inline">possible_keys</code></th><th><code class="inline">key</code></th><th>成因</th><th>怎么确认</th><th>药方</th></tr>
+<tr><td>函数套在索引列上</td><td><b>NULL</b></td><td>NULL</td><td>表达式在索引里根本不存在</td><td>看 <code class="inline">possible_keys</code> 是否为空</td><td>改成范围条件；改不动再建函数索引</td></tr>
+<tr><td>条件命中全表</td><td><b>有值</b></td><td>NULL</td><td>进了候选，成本算下来太贵</td><td><code class="inline">SHOW WARNINGS</code> 里<b>没有</b> 1739</td><td>改条件的选择性；改不了就认表扫</td></tr>
+<tr><td>隐式类型转换</td><td><b>有值</b></td><td>NULL</td><td>索引进了候选，但引擎<b>明确拒绝使用</b></td><td><code class="inline">SHOW WARNINGS</code> 里有 <b>1739</b></td><td>给常量加引号</td></tr>
+</table>
+<div class="warn"><b>所以 <code class="inline">possible_keys</code> 只能回答第一个问题——「有没有得选」。</b>有值 = 有得选，<code class="inline">NULL</code> = 没得选。<b>但「有值却没选」这一支还得再劈一刀，靠 <code class="inline">SHOW WARNINGS</code>：出现 1739 是「用不了」，没有 1739 才是「太贵，不想用」。</b>前者该改写法，后者该改条件，<b>方向完全不同。</b></div>
 <div class="note"><b>把六条压缩成一句：索引只在「能快速缩小候选集」时才被用。</b>任何让「缩小」这个动作失效的写法——函数、类型转换、前置通配符、OR、跳过最左列、命中率过高——都会让优化器放弃它。<b>排查顺序：先看 <code class="inline">EXPLAIN</code> 的 <code class="inline">type</code> 和 <code class="inline">key</code>，再回去看 SQL 的 WHERE 长什么样。</b></div>
 </section>
 
