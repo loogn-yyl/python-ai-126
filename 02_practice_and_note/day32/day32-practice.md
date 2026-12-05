@@ -159,6 +159,8 @@ Records: 0  Duplicates: 0  Warnings: 0
 | ⑤ | category IN ('科幻','历史') AND price = 23.00 | idx_b_category_price | 2 |
 
 3. 把 WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11 改成范围写法 borrow_date >= '2025-11-01' AND borrow_date < '2025-12-01'，用 EXPLAIN 前后对比，记录 type 的变化。（改成整年 2025 也行，但那一整年占了一半数据，优化器可能干脆不用索引——对比就不干净了。）
+- 注：loan_big 上已经有函数索引 idx_borrow_ym，所以函数版走的是它、不是全表扫。想复现「函数套列 → 索引失效」，得先执行 DROP INDEX idx_borrow_ym ON loan_big; 再 EXPLAIN（教材 §6① 的 type=ALL 就是那个状态）。
+
 - 改前：
 ```
 EXPLAIN SELECT * FROM loan_big
