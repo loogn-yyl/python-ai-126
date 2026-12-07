@@ -164,21 +164,21 @@ INCR visits          -- 计数器：原子自增，并发安全
 INCRBY visits 5
 GET visits</pre></div>
 <pre class="out">OK
-"{\"title\":\"三体\",\"price\":\"23.00\"}"
+"{\"title\":\"\xe4\xb8\x89\xe4\xbd\x93\",\"price\":\"23.00\"}"  # = 三体
 OK
 (integer) 1
 (integer) 6
 "6"</pre>
-<div class="ok"><b>注意 <code class="inline">GET</code> 的输出外面多了一层双引号、里面还带了反斜杠</b>——这是 <code class="inline">redis-cli</code> 的显示格式：<b>只要字符串里有特殊字符，它就用双引号包起来并转义</b>，数据本身没变。<b>用 Python 的 <code class="inline">r.get()</code> 取回来就是干净的 JSON 字符串。</b><br><br><b>String 能存任意二进制，所以「缓存一个 JSON」是最常见的用法。</b>注意 <code class="inline">INCR</code> 是<b>原子</b>的——一千个并发请求同时 <code class="inline">INCR</code>，结果一定准确。<b>这就是为什么「阅读数」「点赞数」都放 Redis：用 MySQL 的 <code class="inline">UPDATE ... SET n = n + 1</code> 也能保证原子，但每次都要写磁盘、还要加行锁。</b></div>
+<div class="ok"><b>注意 <code class="inline">GET</code> 的输出外面多了一层双引号、里面还带了反斜杠</b>——这是 <code class="inline">redis-cli</code> 的显示格式：<b>只要字符串里有特殊字符，它就用双引号包起来并转义</b>，数据本身没变。<br><br><b>中文为什么会变成 <code class="inline">\xe4\xb8\x89\xe4\xbd\x93</code>？</b>那 6 组 <code class="inline">\x</code> 就是「三体」两个字的 UTF-8 字节（三 = <code class="inline">e4 b8 89</code>，体 = <code class="inline">e4 bd 93</code>）。<code class="inline">redis-cli</code> 打印字符串时<b>逐字节</b>判 <code class="inline">isprint()</code>，<b>0x80 以上全部判为不可打印</b>，于是按 <code class="inline">\xNN</code> 输出——<b>汉字必然被拆成三字节，一个都跑不掉</b>。<b>本教程所有含中文的输出块都是这个形态，行尾 <code class="inline"># =</code> 注释标出原字。</b><br><br><b>想看汉字，只能在启动时加 <code class="inline">--raw</code></b>——它是<b>启动参数，在 <code class="inline">127.0.0.1:6379&gt;</code> 提示符里敲是无效的</b>，得先 <code class="inline">exit</code> 回 shell 再跑：<code class="inline">redis-cli --raw GET book:2</code> → <code class="inline">{"title":"三体","price":"23.00"}</code>。<b>代价是 <code class="inline">--raw</code> 下 <code class="inline">(integer) 1</code> 变成 <code class="inline">1</code>、双引号和 <code class="inline">1)</code> <code class="inline">2)</code> 编号全没了</b>——类型标注丢光。<b>所以先用默认模式把类型认清楚，再用 <code class="inline">--raw</code> 只看数据，顺序别倒。</b><b>Python 侧同理：<code class="inline">r.get()</code> 取回来就是干净的 JSON 字符串，和 <code class="inline">--raw</code> 看到的一致。</b><br><br><b>String 能存任意二进制，所以「缓存一个 JSON」是最常见的用法。</b>注意 <code class="inline">INCR</code> 是<b>原子</b>的——一千个并发请求同时 <code class="inline">INCR</code>，结果一定准确。<b>这就是为什么「阅读数」「点赞数」都放 Redis：用 MySQL 的 <code class="inline">UPDATE ... SET n = n + 1</code> 也能保证原子，但每次都要写磁盘、还要加行锁。</b></div>
 <h3>② Hash：对象的「字段级」读写</h3>
 <div class="codebox run off" data-run="redis-cli"><button class="copy">复制</button><pre>HSET user:5 name 张三 phone 13800001111 level 3
 HGET user:5 name
 HGETALL user:5
 HINCRBY user:5 level 1</pre></div>
 <pre class="out">(integer) 3
-"张三"
+"\xe5\xbc\xa0\xe4\xb8\x89"     # = 张三
 1) "name"
-2) "张三"
+2) "\xe5\xbc\xa0\xe4\xb8\x89"  # = 张三
 3) "phone"
 4) "13800001111"
 5) "level"
@@ -193,8 +193,8 @@ LLEN news:latest
 LTRIM news:latest 0 99      -- 只保留最新 100 条</pre></div>
 <pre class="out">(integer) 1
 (integer) 2
-1) "文章B"
-2) "文章A"
+1) "\xe6\x96\x87\xe7\xab\xa0B"  # = 文章B
+2) "\xe6\x96\x87\xe7\xab\xa0A"  # = 文章A
 (integer) 2
 OK</pre>
 <div class="note"><b><code class="inline">LPUSH</code> 是从左边推入，所以后进的排前面</b>——这正好是「最新消息列表」要的顺序。<code class="inline">LTRIM</code> 是 List 的关键用法：<b>只保留前 N 条，老的自动丢</b>，非常适合「最近 100 条动态」这种需求。<br><br><b>List 还能当队列</b>：<code class="inline">LPUSH</code> 进、<code class="inline">RPOP</code> 出，就是先进先出（FIFO）。<b>但简单的消息队列现在更推荐用 Redis 5.0 的 Stream，或者直接上专业的 MQ</b>——List 当队列没有「消费确认」，进程挂了消息就丢了。</div>
@@ -207,14 +207,14 @@ SADD book:3:tags 科幻 中国 长篇
 SINTER book:2:tags book:3:tags      -- 交集：共同标签
 SDIFF  book:2:tags book:3:tags      -- 差集：2 有 3 没有</pre></div>
 <pre class="out">(integer) 3
-1) "科幻"
-2) "中国"
-3) "长篇"
+1) "\xe7\xa7\x91\xe5\xb9\xbb"  # = 科幻
+2) "\xe4\xb8\xad\xe5\x9b\xbd"  # = 中国
+3) "\xe9\x95\xbf\xe7\xaf\x87"  # = 长篇
 (integer) 3
 (integer) 3
-1) "科幻"
-2) "中国"
-3) "长篇"
+1) "\xe7\xa7\x91\xe5\xb9\xbb"  # = 科幻
+2) "\xe4\xb8\xad\xe5\x9b\xbd"  # = 中国
+3) "\xe9\x95\xbf\xe7\xaf\x87"  # = 长篇
 (empty array)</pre>
 <div class="ok"><b>先记住一点：<code class="inline">SMEMBERS</code> 的顺序不保证。</b>Set 底层是哈希表，不是数组——<b>这里正好按插入顺序显示，换个版本或换个数据量就可能变。</b>所以<b>别写「取第一个元素」这种依赖顺序的代码</b>；要顺序，用 List 或 ZSet。<br><br><b><code class="inline">SADD</code> 加了两次「科幻」，但只存了一份</b>——这就是 Set 的价值：<b>去重是它天生的能力，不需要你写任何判断。</b><br><br><b>集合运算很适合「推荐」场景：</b>「同时喜欢 A 和 B 的人也喜欢 C」= <code class="inline">SINTER</code>；「看过 A 但没看过 B」= <code class="inline">SDIFF</code>。<b>这些用 MySQL 要写 JOIN 加子查询，Redis 一条命令。</b></div>
 <h3>⑤ ZSet：带分数的有序集合，排行榜专用</h3>
@@ -290,11 +290,36 @@ redis-cli CONFIG GET maxmemory-policy</pre></div>
 <tr><td><code class="inline">volatile-ttl</code></td><td><b>最快过期的</b>先淘汰</td><td>很少用</td></tr>
 <tr><td><code class="inline">allkeys-random</code></td><td>随机淘汰</td><td>几乎不用</td></tr>
 </table>
-<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 改配置文件（brew 装的在这里）
-$(brew --prefix)/etc/redis.conf
+<p>策略定下来之后，落到操作上就三步：<b>打开配置文件改两行 → 重启 → 验证</b>。</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 1. 先确认 brew 的安装位置（Apple Silicon 是 /opt/homebrew，Intel 老机器是 /usr/local）
+brew --prefix
 
-maxmemory 512mb
+# 2. 打开配置文件（vi 是 Mac 自带，不用装）
+vi $(brew --prefix)/etc/redis.conf</pre></div>
+<div class="codebox run off" data-run="redis.conf 片段"><button class="copy">复制</button><pre>maxmemory 512mb
 maxmemory-policy allkeys-lru</pre></div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 3. 配置文件不是热生效的，必须重启服务
+brew services restart redis
+
+# 4. 验证：应该是 536870912（字节数），不再是 0
+redis-cli CONFIG GET maxmemory
+redis-cli CONFIG GET maxmemory-policy</pre></div>
+<pre class="out">1) "maxmemory"
+2) "536870912"
+1) "maxmemory-policy"
+2) "allkeys-lru"</pre>
+<div class="warn"><b>为什么不能直接敲 <code class="inline">$(brew --prefix)/etc/redis.conf</code>？</b>那是<b>一个文件的路径</b>，不是命令。直接敲会报 <code class="inline">zsh: permission denied</code>（或 <code class="inline">is a directory</code>）——<b>路径只能交给编辑器去打开</b>，所以前面必须有 <code class="inline">vi</code>。
+<br><br><b>进去之后：</b>先按 <code class="inline">/maxmemory</code> 回车搜索——<b>brew 的 redis.conf 里这两项默认就存在，只是被注释掉了</b>（长得像 <code class="inline"># maxmemory &lt;bytes&gt;</code>、<code class="inline"># maxmemory-policy noeviction</code>），<b>删掉行首的 <code class="inline">#</code> 再改数值就行</b>，不用重新写一行。改完按 <code class="inline">Esc</code> → 输入 <code class="inline">:wq</code> 回车保存退出。（<code class="inline">vi</code> 其实是 <code class="inline">vim</code> 的软链，两个都行；更推荐新手用 <code class="inline">nano</code>，系统没带就 <code class="inline">brew install nano</code>，退出是 <code class="inline">Ctrl+O</code> 回车再 <code class="inline">Ctrl+X</code>。）
+<br><br><b>上面回的是 <code class="inline">536870912</code> 而不是 <code class="inline">512mb</code>，不是改错了。</b><code class="inline">CONFIG GET</code> <b>只回原始字节数</b>——<code class="inline">512 &times; 1024 &times; 1024 = 536870912</code>。<code class="inline">512mb</code> 只是配置文件和 <code class="inline">SET</code> 命令里的<b>简写语法</b>，<b>读出来永远是纯数字</b>（<code class="inline">1gb</code> = 1073741824、<code class="inline">100kb</code> = 102400）。<b>想换回 mb，自己在脑子里除两次 1024。</b><br><br><b>两条路的区别，这是本节最容易混的地方：</b><code class="inline">CONFIG SET</code> 是<b>改运行中的内存，重启就丢</b>；改配置文件是<b>改磁盘，重启才生效、但永久生效</b>。所以<b>验证方式正好相反</b>：<code class="inline">CONFIG SET</code> 改完立即 <code class="inline">CONFIG GET</code> 就能看到，但 <code class="inline">brew services restart redis</code> 一次就变回原值；改文件则必须重启后 <code class="inline">CONFIG GET</code> 才变，重启多少次都不会变。<b>重启完还是 <code class="inline">0</code>，说明改错了文件或没保存。</b>
+<br><br><b>⚠️ 收尾：</b>这一步比 <code class="inline">CONFIG SET</code> 更麻烦——<b>它重启不会自动恢复</b>。练完必须把这两行删掉或改回 <code class="inline">maxmemory 0</code> + <code class="inline">noeviction</code> 再重启一次，否则<b>后面几天的练习数据会被静默淘汰</b>，你会以为是代码写错了。改回来有比 vi 更省事的办法：<code class="inline">CONFIG SET</code> 改成原值后接 <code class="inline">CONFIG REWRITE</code>——Redis 会把当前配置写回文件，<b>注释和原有顺序都保留</b>（官方文档说的是 conservative way），<b>不用开编辑器</b>。</div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 练完改回来：先改运行时，再写回文件，就不用再开 vi
+redis-cli CONFIG SET maxmemory 0
+redis-cli CONFIG SET maxmemory-policy noeviction
+redis-cli CONFIG REWRITE
+
+# 验证：回 0 和 noeviction 就对了（重启也不变）
+redis-cli CONFIG GET maxmemory
+redis-cli CONFIG GET maxmemory-policy</pre></div>
 <div class="note"><b>LRU 和 LFU 的区别，一句话：</b><b>LRU 看「多久没访问」</b>——昨天爆火、今天没人看的，会被淘汰；<b>LFU 看「总共访问多少次」</b>——昨天爆火的会留下来。<br><b>「偶尔有个别 key 突然爆火」的场景，LFU 更合适</b>，因为它不会让真正长期热的数据被挤掉。<br><br><b>另外 Redis 的 LRU 是「近似 LRU」</b>——它不维护完整的访问链表（太费内存），而是<b>随机采样几个 key 挑最久没用的</b>。<b>够用，但不是精确的。</b></div>
 </section>
 
@@ -325,6 +350,7 @@ for i in range(1, 1000001):
 # 而 MySQL 上这条 SQL 一次要 50ms
 # 5000 个并发查询 → 连接池打满 → 数据库响应变慢 → 更多请求堆积</pre></div>
 <div class="danger"><b>击穿和穿透的区别：数据是存在的，只是缓存刚好没了，而访问量太大。</b>所以它只在「热点 key」上致命——冷门 key 过期了没人访问，也就无所谓。<br><br><b>解法一：互斥锁（只让一个请求去重建）</b></div>
+<div class="note"><b>下面开始写 Python 了，先装客户端：</b><code class="inline">python -m pip install redis</code>。<b>包名就叫 <code class="inline">redis</code></b>（redis-py），不在标准库里，<b>D033 装的 pymysql 代替不了它</b>。<b>报 <code class="inline">ModuleNotFoundError: No module named 'redis'</code> 就是这一步没做</b>——<b>别去查虚拟环境</b>，验证方式：<code class="inline">python -c "import redis; print(redis.__version__)"</code>。</div>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import json, redis, time
 
 r = redis.Redis(decode_responses=True)
@@ -378,11 +404,34 @@ for book_id in all_books:
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day34/cache.py
 import json
 import random
-from decimal import Decimal
+import sys
+from pathlib import Path
 
 import redis
+from sqlalchemy.orm import Session
+
+# day33 与 day34 是兄弟目录，把 day33 塞进 sys.path 才能 import models
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "day33"))
+from models import Book, engine
 
 r = redis.Redis(host="127.0.0.1", port=6379, db=0, decode_responses=True)
+
+
+def query_book_from_db(book_id: int):
+    """复用 D033 的 ORM 查询。注意返回值是 dict，不是 ORM 对象。"""
+    with Session(engine) as sess:
+        book = sess.get(Book, book_id)
+        if book is None:
+            return None
+        return {
+            "book_id": book.book_id,
+            "isbn": book.isbn,
+            "title": book.title,
+            "author": book.author,
+            "category": book.category,
+            "price": book.price,              # Decimal，交给 _dumps 的 default=str
+            "total_copies": book.total_copies,
+        }
 
 
 def _dumps(obj) -&gt; str:
@@ -411,10 +460,16 @@ def get_book(book_id: int):
     ttl = 300 + random.randint(-60, 60)
     r.set(key, _dumps(book), ex=ttl)
     return book</pre></div>
-<div class="danger"><b>三个坑，每个都真的会踩：</b><br><b>① <code class="inline">Decimal</code> 不能 JSON 序列化。</b><code class="inline">json.dumps({"price": Decimal("23.00")})</code> 抛 <code class="inline">TypeError: Object of type Decimal is not JSON serializable</code>。<b>解法是 <code class="inline">default=str</code></b>——但要注意这样一来取出来是字符串 <code class="inline">"23.00"</code>，<b>后面做算术得先转回 Decimal</b>。<b>另一种解法是直接转 float，但那会丢精度（D029 讲过），存钱不要这么做。</b><br><b>② <code class="inline">cached is not None</code> 不能写成 </b><code class="inline">if cached:</code>——因为空字符串、<code class="inline">"0"</code> 都是 falsy，<b>会误判成「没有缓存」，然后每次都去查库。这个 bug 极其隐蔽。</b><br><b>③ <code class="inline">decode_responses=True</code> 必须加。</b>不加的话 <code class="inline">r.get()</code> 返回 <code class="inline">bytes</code>，<code class="inline">json.loads(b'{"a":1}')</code> 在 Python 3 里能跑，但 <code class="inline">b"__NULL__" == "__NULL__"</code> 是 <b>False</b>，<b>空值缓存判断直接失效。</b></div>
+<div class="danger"><b>四个坑，每个都真的会踩：</b><br><b>① <code class="inline">Decimal</code> 不能 JSON 序列化。</b><code class="inline">json.dumps({"price": Decimal("23.00")})</code> 抛 <code class="inline">TypeError: Object of type Decimal is not JSON serializable</code>。<b>解法是 <code class="inline">default=str</code></b>——但要注意这样一来取出来是字符串 <code class="inline">"23.00"</code>，<b>后面做算术得先转回 Decimal</b>。<b>另一种解法是直接转 float，但那会丢精度（D029 讲过），存钱不要这么做。</b><br><b>② <code class="inline">cached is not None</code> 不能写成 </b><code class="inline">if cached:</code>——因为空字符串、<code class="inline">"0"</code> 都是 falsy，<b>会误判成「没有缓存」，然后每次都去查库。这个 bug 极其隐蔽。</b><br><b>③ <code class="inline">decode_responses=True</code> 必须加。</b>不加的话 <code class="inline">r.get()</code> 返回 <code class="inline">bytes</code>，<code class="inline">json.loads(b'{"a":1}')</code> 在 Python 3 里能跑，但 <code class="inline">b"__NULL__" == "__NULL__"</code> 是 <b>False</b>，<b>空值缓存判断直接失效。</b><br><b>④ ORM 对象不能直接 <code class="inline">json.dumps</code>。</b>查库拿回来的是 <code class="inline">Book</code> 对象，<code class="inline">json.dumps(book, default=str)</code> <b>不报错</b>——<code class="inline">default=str</code> 会把整个对象变成 <code class="inline">"&lt;models.Book object at 0x10f2a3c50&gt;"</code> 这串字符串，<b>写进缓存的是垃圾</b>，且下次读出来也只能拿到这串字符。<b>「能序列化」不等于「序列化对了」</b>——<b>所以上面的 <code class="inline">query_book_from_db</code> 必须先转 dict。</b><b>自查手段：<code class="inline">redis-cli GET book:2</code> 看到 <code class="inline">object at 0x</code> 就是中了这个。</b></div>
 <h3>验证缓存真的生效了</h3>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import time
+
+import redis
+
 from cache import get_book
+
+# 先删掉旧缓存：否则第一次也是命中，两次都很快，测不出「查库 vs 命中」
+redis.Redis(decode_responses=True).delete("book:2")
 
 t0 = time.perf_counter()
 get_book(2)                       # 第一次：查库
@@ -424,54 +479,208 @@ t2 = time.perf_counter()
 
 print(f"第一次 {(t1-t0)*1000:.2f} ms")
 print(f"第二次 {(t2-t1)*1000:.2f} ms")</pre></div>
-<pre class="out">第一次 3.14 ms
-第二次 0.42 ms</pre>
-<div class="ok"><b>数量级差 5~10 倍是正常的。</b>本地 Redis 的往返只要 0.1~0.3ms，而 MySQL 一次带 JOIN 的查询 1~5ms。<b>差的是「网络往返次数」和「磁盘/缓冲池访问」。</b><br><br><b>如果第二次没变快，按顺序查：</b>① <code class="inline">redis-cli TTL book:2</code> 看 key 到底写没写进去（-2 就是没写）；② 看 <code class="inline">cached is not None</code> 是不是写成了 <code class="inline">if cached</code>；③ 看 <code class="inline">decode_responses</code> 加没加。</div>
+<pre class="out">第一次 14.75 ms
+第二次 0.12 ms</pre>
+<div class="ok"><b>差 100 倍左右是正常的，但那 15ms 里大头不是查询。</b><b>同一脚本连着跑几次，第一次会在 14~16ms、第二次在 0.08~0.15ms 之间浮动，属正常抖动</b>，别拿单次数字抠小数点。<b>第一次调用包含 MySQL 首次建连</b>（TCP 握手 + 认证 + 连接池初始化），<b>这部分轻松占到 10ms 以上</b>；真正的 SQL 执行只有 <b>0.7ms</b> 左右（本节末尾实测），Redis 往返 <b>0.08ms</b>。<b>所以真正该对比的是这两个稳态数字：0.7ms vs 0.08ms，差约 9 倍</b>——<b>为什么只有 9 倍而不是几十倍，看完本节末尾那段就明白了。</b><br><br><b>想量出「纯查询」的成本，必须写在同一个 Python 进程里。</b><b>连接池是进程级的</b>——新起一次 <code class="inline">python -c</code>，池就是空的，第一次照样把建连开销再付一遍。<b>所以「<code class="inline">DEL</code> 换个 id 再单独查一次」测不出稳态</b>，永远只会看到 14~16ms。正确脚本见本节末尾。<br><br><b>如果两次都很快</b>，那说明 <code class="inline">book:2</code> <b>在 MySQL 里不存在</b>，第一次就写了 <code class="inline">__NULL__</code>、第二次命中空值缓存，两次都是纯 Redis 往返。<b>先确认库里有这条</b>：<code class="inline">mysql -u root bookloop -e "SELECT book_id,title FROM book WHERE book_id=2"</code>。<br><b>如果第二次没变快，按顺序查：</b>① <code class="inline">redis-cli TTL book:2</code> 看 key 到底写没写进去（-2 就是没写）；② 看 <code class="inline">cached is not None</code> 是不是写成了 <code class="inline">if cached</code>；③ 看 <code class="inline">decode_responses</code> 加没加。</div>
+<h3>怎么量出「纯查库」的真实成本</h3>
+<div class="warn"><b>核心只有一句：先白白跑一次把连接池热起来，这一次的耗时不算。</b>连接池是<b>进程级</b>的，跨进程不共享；<code class="inline">create_engine()</code> 本身也不连库（还记得 D033 那条「惰性建连」吗），<b>真正的 TCP 握手发生在第一条 SQL 执行时</b>。<b>所以任何「新进程 + 单次计时」都必然混进建连开销，测不出纯查询。</b></div>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day34/bench_query.py
+import time
+
+import redis
+
+from cache import get_book
+
+r = redis.Redis(decode_responses=True)
+
+# 第 0 次：专门用来热连接池。这一步的耗时几乎全是首次建连，直接丢掉
+r.delete("book:2")
+get_book(2)
+
+# 池已热，下面每一次才是「查库 + 回填缓存」的真实成本
+for bid in (2, 3):
+    r.delete(f"book:{bid}")
+    t = time.perf_counter()
+    get_book(bid)
+    print(f"book:{bid}  查库 {(time.perf_counter() - t) * 1000:.2f} ms")
+
+    t = time.perf_counter()
+    get_book(bid)
+    print(f"book:{bid}  命中 {(time.perf_counter() - t) * 1000:.2f} ms")</pre></div>
+<pre class="out">book:2  查库 0.74 ms
+book:2  命中 0.08 ms
+book:3  查库 0.67 ms
+book:3  命中 0.08 ms</pre>
+<div class="ok"><b>查库 0.7ms 上下，命中 0.08ms，差约 9 倍。</b><b>三个数字各有讲究，别只看倍数。</b><br><br><b>① 为什么不是几十倍？</b>这台机器上 <b>MySQL 就在 127.0.0.1</b>（不是网络另一头）、<code class="inline">book</code> 表<b>只有 12 行</b>、走的是<b>主键查询</b>、数据页<b>全在 InnoDB 缓冲池</b>里，<code class="inline">sess.get()</code> 又正好命中 identity map 的最快路径，<b>0.7ms 已经接近这个环境的物理下限</b>。换成<b>网络上的 MySQL</b>（一次往返 0.3~1ms 起步），表大一点、索引深一层、页要现从磁盘读，<b>1~5ms 很常见</b>——那时差距才是十几倍。<b>同样一句「缓存快 10 倍」，在不同环境下可以差出三四倍误差，</b>所以凡性能结论都要带上环境。<br><br><b>② 0.08ms 已经到底了。</b>本地回环 + 一次哈希查找，<b>再快也快不到哪去</b>；而且这 0.08ms 里<b>大头同样是「网络往返」</b>，不是「查数据结构」——Redis 单条命令在服务端的执行是<b>微秒级</b>，你测到的基本都是收发成本。<br><br><b>③ 所以缓存的收益不能只用「延迟倍数」衡量。</b>单看延迟，本地小表只有 9 倍；<b>真正的价值在高并发下省掉的数据库连接、CPU 和 IO</b>——1000 QPS、命中率 90% 时，MySQL 每秒只承受 100 次查询而不是 1000 次，<b>这才是缓存撑住流量的方式</b>。延迟对比只是入门时的直观演示。<br><br><b>另外：<code class="inline">book:3</code> 也花了 0.67ms，说明它确实查了库。</b>即使库里没有这条，走的<b>同样是</b> <code class="inline">sess.get()</code>（查不到返回 <code class="inline">None</code>），耗时基本一样，只是最后写进去的是 <code class="inline">__NULL__</code> 而不是 JSON。</div>
 </section>
 
 <section>
   <h2><span class="n">7</span>热门图书榜：ZSET 的教科书用法</h2>
+<p>「借阅次数」天生是个<b>累加量</b>：每借一次加 1，只增不减，还要能<b>随时取出前 N 名</b>。这正是 ZSet 的设计场景——<b>成员唯一（重复借不会算成两条）、分数可累加、按分数自动排序</b>。所以热门榜几乎是 ZSet 唯一的「标准答案」用法。</p>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day34/hot_rank.py
-import redis
+import sys
+from pathlib import Path
 
-r = redis.Redis(decode_responses=True)
+import redis
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+r = redis.Redis(host="127.0.0.1", port=6379, db=0, decode_responses=True)
 KEY = "book:hot"
 
 
-def add_borrow(book_id: int, delta: int = 1):
-    """每次借阅，给这本书加分。ZINCRBY 是原子操作。"""
+def add_borrow(book_id: int, delta: int = 1) -&gt; float:
+    """借一次加 1。ZINCRBY 是原子操作，并发下不会丢分数。"""
     return r.zincrby(KEY, delta, str(book_id))
 
 
 def top_n(n: int = 10):
-    """取前 n 名，返回 [(book_id, 分数), ...]"""
-    return r.zrevrange(KEY, 0, n - 1, withscores=True)
+    """前 n 名，返回 [(book_id, 分数), ...]，分数高的在前。"""
+    return r.zrange(KEY, 0, n - 1, desc=True, withscores=True)
 
 
 def rank_of(book_id: int):
-    """某个 book 的排名（从 1 开始；不存在返回 None）"""
+    """排名从 1 开始；不在榜上返回 None。"""
     pos = r.zrevrank(KEY, str(book_id))
-    return None if pos is None else pos + 1</pre></div>
-<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>&gt;&gt;&gt; from hot_rank import add_borrow, top_n, rank_of
-&gt;&gt;&gt; for bid in [2, 2, 2, 5, 5, 3]:
-...     add_borrow(bid)
-&gt;&gt;&gt; top_n(3)
-[('2', 3.0), ('5', 2.0), ('3', 1.0)]
-&gt;&gt;&gt; rank_of(5)
-2</pre></div>
-<div class="note"><b>为什么用 <code class="inline">str(book_id)</code>？</b>Redis 的 key 和 member 都是二进制安全的字符串，<b>传 int 虽然也能存（pymysql 之外，redis-py 会自己转），但取回来时是字符串</b>——<b>主动转，能让类型行为可预测，省掉「为什么 id 变成了 '2'」这种问题。</b></div>
-<div class="ok"><b>排行榜还有一个常见需求：只统计「最近 7 天」。</b>做法是<b>按天或按周建 key</b>：<code class="inline">book:hot:2026-12-01</code>，然后查询时把 7 个 key 用 <code class="inline">ZUNIONSTORE</code> 合并——<b>一条命令得到「最近一周总榜」</b>，不需要遍历求和。<br><b>旧 key 设 8 天过期，自动清理。</b>这是 ZSet 排行榜的标准工程做法。</div>
-<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># 合并最近 7 天的榜单
+    return None if pos is None else pos + 1
+
+
+def name_of(book_ids):
+    """把 book_id 换成书名，复用 day33 的 models。"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "day33"))
+    from models import Book, engine
+
+    with Session(engine) as sess:
+        rows = sess.execute(
+            select(Book).where(Book.book_id.in_(book_ids))
+        ).scalars().all()
+        return {b.book_id: b.title for b in rows}</pre></div>
+<div class="note"><b>为什么坚持 <code class="inline">str(book_id)</code>？</b>Redis 的 key 和 member 都是二进制安全的字符串。传 int 进去 redis-py 会自己转，<b>但取回来时是字符串</b>——<code class="inline">top_n()</code> 拿到的就是 <code class="inline">('2', 3.0)</code> 而不是 <code class="inline">(2, 3.0)</code>。<b>主动转，能让类型行为前后一致</b>，省掉「为什么 id 突然带引号了」这种问题。</div>
+<div class="warn"><b>注意这里用的是 <code class="inline">zrange(..., desc=True)</code>，不是 <code class="inline">zrevrange</code>。</b><code class="inline">ZREVRANGE</code> 这个命令官方已标为 <b>deprecated</b>，<b>Redis 6.2 起统一改用 <code class="inline">ZRANGE ... REV</code></b>；redis-py 里对应 <code class="inline">zrange(desc=True)</code>。你的 8.2.0 里 <code class="inline">zrevrange</code> 仍然能用（向后兼容没删），<b>但新代码别写它</b>——哪天大版本真删了，改起来是一堆地方。</div>
+<h3>7.1 写进去、看回来</h3>
+<p>三个文件都放 <code class="inline">day34/</code>，和你之前的 <code class="inline">cache.py</code> 同级（<code class="inline">name_of</code> 要靠相对路径找到 <code class="inline">../day33/models.py</code>）。先模拟 6 次借阅，再把结果翻成书名：</p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day34/hot_demo.py
+import redis
+
+from hot_rank import KEY, add_borrow, name_of, rank_of, top_n
+
+# 先清空，保证每次跑结果一致（不清的话分数会一直累加）
+redis.Redis(decode_responses=True).delete(KEY)
+
+for bid in [2, 2, 2, 5, 5, 3]:        # 模拟 6 次借阅
+    add_borrow(bid)
+
+print("原始返回:", top_n(3))
+
+titles = name_of([2, 3, 5])
+for i, (bid, score) in enumerate(top_n(3), 1):
+    print(f"{i}. {titles.get(int(bid), '未知')}  {int(score)} 次")
+
+print("5 号排名:", rank_of(5))
+print("99 号排名:", rank_of(99))</pre></div>
+<pre class="out">原始返回: [('2', 3.0), ('5', 2.0), ('3', 1.0)]
+1. 三体  3 次
+2. Python编程 从入门到实践  2 次
+3. 三体Ⅱ·黑暗森林  1 次
+5 号排名: 2
+99 号排名: None</pre>
+<div class="ok"><b>三个函数各用一条独立命令，分工很干脆：</b>
+<table><tr><th>函数</th><th>底层命令</th><th>复杂度</th><th>干什么</th></tr>
+<tr><td><code class="inline">add_borrow</code></td><td><code class="inline">ZINCRBY</code></td><td>O(log N)</td><td>加分。<b>成员不存在就自动创建</b>，不用先 ZADD</td></tr>
+<tr><td><code class="inline">top_n</code></td><td><code class="inline">ZRANGE ... REV</code></td><td>O(log N + M)</td><td>取前 M 名，<b>M 是你要的条数，不是全表</b></td></tr>
+<tr><td><code class="inline">rank_of</code></td><td><code class="inline">ZREVRANK</code></td><td>O(log N)</td><td>查某成员的名次，<b>靠跳表的 span 算，不遍历</b></td></tr></table>
+<b>99 号返回 <code class="inline">None</code> 而不是报错</b>，这点和 Python 的字典 <code class="inline">get()</code> 一致——<b>查不到就说「没有」，别抛异常</b>。
+<br><br><b>同分会怎么排？</b>ZSet 的排序规则是 <b>(score, member) 字典序</b>：分数相同时<b>按 member 的字节序</b>排。所以 <code class="inline">'2'</code> 和 <code class="inline">'5'</code> 都是 2 分时，<code class="inline">'2'</code> 在前。<b>记住这条，否则你会以为「排名随机」</b>——实际上是稳定可复现的。</div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 不写 Python，直接用 redis-cli 看这个结构长什么样
+redis-cli ZCARD book:hot
+redis-cli ZREVRANGE book:hot 0 2 WITHSCORES
+redis-cli ZSCORE book:hot 2
+redis-cli ZREVRANK book:hot 2</pre></div>
+<pre class="out">(integer) 3
+1) "2"
+2) "3"
+3) "5"
+4) "2"
+5) "3"
+6) "1"
+"3"
+(integer) 0</pre>
+<div class="warn"><b>这 9 行是 4 条命令连着打印的，中间没有任何分隔。</b>拆开看是这样的：<br>
+<code class="inline">ZCARD</code> → <code class="inline">(integer) 3</code>（榜上有 3 本书）<br>
+<code class="inline">ZREVRANGE ... WITHSCORES</code> → 第 1~6 行（<b>3 对成员+分数：2号3分、5号2分、3号1分</b>，所以是 6 行）<br>
+<code class="inline">ZSCORE book:hot 2</code> → <code class="inline">"3"</code>（注意<b>带引号，是字符串</b>）<br>
+<code class="inline">ZREVRANK book:hot 2</code> → <code class="inline">(integer) 0</code>（<b>从 0 开始</b>，所以要 +1 才是「第几名」）<br><br>
+<b>一屏里 4 种回复类型混着，靠 <code class="inline">1) 2) 3)</code> 的编号根本分不清谁是谁。</b><b>这才是用 Python 客户端的真正理由</b>——不是「写起来短」，而是<b>它替你把回复解析成带类型的对象</b>：<code class="inline">top_n()</code> 直接给你 <code class="inline">[('2', 3.0), ...]</code>，不用自己数编号、不用判断「这是第几行」。<br><br><b>另外注意 <code class="inline">ZREVRANK</code> 返回 0 而 <code class="inline">rank_of()</code> 返回 1</b>——Redis 的排名从 0 开始，业务上「第几名」从 1 开始，<code class="inline">rank_of()</code> 里那个 <code class="inline">+ 1</code> 就是干这个的。</div>
+<h3>7.2 只算最近 7 天：按天分 key + ZUNIONSTORE</h3>
+<p>真实业务不会只有一个「总榜」。你要能查<b>今天榜</b>、<b>本周榜</b>，还不能让老数据永远堆着。<b>标准做法是按天建 key</b>：<code class="inline">book:hot:2026-12-07</code>，<b>每个日榜单独设过期</b>，查周榜时把 7 个 key 合起来。</p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day34/hot_week.py
 import datetime
 
-today = datetime.date(2026, 12, 1)
-keys = [(today - datetime.timedelta(days=i)).isoformat() for i in range(7)]
-keys = [f"book:hot:{d}" for d in keys]
+import redis
 
-r.zunionstore("book:hot:week", keys, aggregate="SUM")
-r.expire("book:hot:week", 3600)          # 结果缓存 1 小时
-print(r.zrevrange("book:hot:week", 0, 9, withscores=True))</pre></div>
-<div class="warn"><b><code class="inline">aggregate</code> 参数默认是 <code class="inline">SUM</code></b>，可选 <code class="inline">MIN</code> / <code class="inline">MAX</code>。<b>SUM 是「一周累计」，MAX 是「一周最高单日」——语义完全不同，别选错。</b><br><br><b>另外 <code class="inline">ZUNIONSTORE</code> 是「写操作」</b>，它会在 Redis 里建一个新 key。用完记得设过期，<b>否则每天生成一个、永远不删，几个月后内存就满了。</b></div>
+r = redis.Redis(decode_responses=True)
+
+# 模拟过去 7 天每天的借阅次数：{book_id: 次数}
+# 下标 0 = 今天，6 = 六天前
+DAILY = [
+    {2: 3, 3: 1, 5: 2},
+    {2: 5, 3: 2, 5: 1, 6: 1},
+    {2: 2, 3: 4, 6: 2},
+    {2: 1, 5: 3},
+    {2: 4, 3: 1, 5: 1, 6: 1},
+    {3: 2, 5: 2},
+    {2: 2, 3: 1, 6: 6},
+]
+
+today = datetime.date.today()
+keys = []
+for days_ago, counts in enumerate(DAILY):
+    day = (today - datetime.timedelta(days=days_ago)).isoformat()
+    key = f"book:hot:{day}"
+    r.delete(key)                       # 重跑时先清掉，避免分数叠加
+    for bid, times in counts.items():
+        r.zincrby(key, times, str(bid))
+    r.expire(key, 8 * 86400)            # 8 天后自动消失
+    keys.append(key)
+
+print("7 个日榜:", [k.replace("book:hot:", "") for k in keys])
+
+# 合并成周榜
+r.delete("book:hot:week")
+n = r.zunionstore("book:hot:week", keys, aggregate="SUM")
+r.expire("book:hot:week", 3600)          # 周榜只缓存 1 小时
+print("ZUNIONSTORE 返回:", n)
+print("周榜 SUM:", r.zrange("book:hot:week", 0, 3, desc=True, withscores=True))
+
+# 换成 MAX 看差别
+r.delete("book:hot:week:max")
+r.zunionstore("book:hot:week:max", keys, aggregate="MAX")
+r.expire("book:hot:week:max", 3600)
+print("周榜 MAX:", r.zrange("book:hot:week:max", 0, 3, desc=True, withscores=True))</pre></div>
+<pre class="out">7 个日榜: ['2026-12-07', '2026-12-06', '2026-12-05', '2026-12-04', '2026-12-03', '2026-12-02', '2026-12-01']
+ZUNIONSTORE 返回: 4
+周榜 SUM: [('2', 17.0), ('3', 11.0), ('6', 10.0), ('5', 9.0)]
+周榜 MAX: [('6', 6.0), ('2', 5.0), ('3', 4.0), ('5', 3.0)]</pre>
+<div class="warn"><b>第一行的日期是「从今天往前数 7 天」</b>，你哪天跑就显示哪天，别对着 2026-12-07 硬对数。这是本教程里唯一一处输出会随运行日期变的地方。</div>
+<div class="ok"><b>SUM 和 MAX 的差别在这组数据里看得最清楚：</b>
+<table><tr><th>书</th><th>7 天分数</th><th>SUM 累计</th><th>MAX 最高单日</th></tr>
+<tr><td>2 三体</td><td>3 5 2 1 4 0 2</td><td><b>17（第 1）</b></td><td>5（第 2）</td></tr>
+<tr><td>3 黑暗森林</td><td>1 2 4 0 1 2 1</td><td>11（第 2）</td><td>4（第 3）</td></tr>
+<tr><td>6 深入理解计算机系统</td><td>0 1 2 0 1 0 <b>6</b></td><td>10（第 3）</td><td><b>6（第 1）</b></td></tr>
+<tr><td>5 Python编程</td><td>2 1 0 3 1 2 0</td><td>9（第 4）</td><td>3（第 4）</td></tr></table>
+<b>6 号在 SUM 榜只排第 3，在 MAX 榜却冲到第 1</b>——因为它有<b>一天爆了 6 次</b>，其他天几乎为零。<b>「累计热度」和「最高单日爆发」是完全不同的业务含义</b>：前者适合推荐位（长期受欢迎），后者适合「今日爆款」标签。<b>选错 aggregate，榜单就是错的。</b></div>
+<div class="warn"><b>关于 <code class="inline">ZUNIONSTORE</code> 的三件事：</b><br>
+① <b>它是写操作</b>，会在 Redis 里<b>真的建一个新 key</b>。<b>不设过期的话，每天合并一次就多一个 key 永久堆积</b>，几个月后内存爆掉。所以上面每处合并后都紧跟 <code class="inline">EXPIRE</code>。<br>
+② <b>返回值是「目标 key 的成员数」，不是参与合并的 key 个数。</b>上面 7 个 key 合起来返回 4（只有 4 本书有记录）。<b>如果你以为是 7 就会以为出错了。</b><br>
+③ <b>某个日榜里没有的成员，按 0 参与计算</b>，不报错。所以缺天不会导致合并失败。</div>
+<h3>7.3 这一步最容易踩的两个坑</h3>
+<div class="note"><b>① 别用 <code class="inline">ZADD</code> 做累加。</b><code class="inline">ZADD</code> 是<b>覆盖</b>分数：<code class="inline">ZADD book:hot 1 2</code> 表示「把 2 号的分<b>设成</b> 1」，不管原来是多少。<b>想加就必须用 <code class="inline">ZINCRBY</code></b>——这是排行榜最经典的事故来源：上线后发现「热度不涨」，查了半天是写成了 ZADD。<br><br>
+<b>② <code class="inline">book:hot</code> 和 <code class="inline">book:hot:2026-12-07</code> 是两个独立的 key。</b>你在 7.1 往 <code class="inline">book:hot</code> 写的数据，<b>不会出现在任何一个日榜里</b>，因为它们是不同的 key，没有任何父子关系。<b>「按天分 key」的代价就是：想查总榜必须自己合并，Redis 不会帮你连起来。</b>上面 <code class="inline">KEYS book:hot:*</code> 能列出它们，但那是<b>遍历命令，生产环境禁用</b>（O(N) 且阻塞）。要维护 key 列表，应该自己记在代码或数据库里。</div>
+<div class="ok"><b>第 7 节做完应该能回答三个问题：</b><br>
+① 为什么加分数必须用 <code class="inline">ZINCRBY</code> 而不能 <code class="inline">ZADD</code>？<br>
+② 周榜为什么要 <code class="inline">ZUNIONSTORE</code> 而不能把所有借阅都写进同一个 key？<br>
+③ <code class="inline">aggregate</code> 选 SUM 和 MAX，同一个 6 号书为什么排名从第 3 变第 1？<br>
+<b>答不上来就回去重读 7.2 的对照表</b>——那三个数字（17 / 11 / 10 / 9 与 6 / 5 / 4 / 3）就是全部答案。</div>
 </section>
 
 <section>
@@ -555,9 +764,9 @@ ZREVRANGE book:hot 0 2 WITHSCORES</pre></div>
 
 # ②
 (integer) 3
-"张三"
+"\xe5\xbc\xa0\xe4\xb8\x89"                 # = 张三
 1) "name"
-2) "张三"
+2) "\xe5\xbc\xa0\xe4\xb8\x89"              # = 张三
 3) "phone"
 4) "13800001111"
 5) "status"
@@ -575,12 +784,12 @@ OK
 # ④
 (integer) 3
 (integer) 3
-1) "科幻"
-2) "刘慈欣"
-1) "科幻"
-2) "刘慈欣"
-3) "中国"
-4) "三部曲"
+1) "\xe7\xa7\x91\xe5\xb9\xbb"              # = 科幻
+2) "\xe5\x88\x98\xe6\x85\x88\xe6\xac\xa3"  # = 刘慈欣
+1) "\xe7\xa7\x91\xe5\xb9\xbb"              # = 科幻
+2) "\xe5\x88\x98\xe6\x85\x88\xe6\xac\xa3"  # = 刘慈欣
+3) "\xe4\xb8\xad\xe5\x9b\xbd"              # = 中国
+4) "\xe4\xb8\x89\xe9\x83\xa8\xe6\x9b\xb2"  # = 三部曲
 
 # ⑤
 (integer) 3

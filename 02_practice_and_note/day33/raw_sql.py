@@ -129,7 +129,7 @@ def stock_of(book_id):
         conn.close()
 
 
-if __name__ == "__&#8203;main__":
+if __name__ == "__main__":
     print("=" * 10, "第 1 题 普通游标", "=" * 10)
     q1_list_books()
 
