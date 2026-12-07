@@ -46,7 +46,7 @@ class Loan(Base):
     reader_id: Mapped[int] = mapped_column(ForeignKey("reader.reader_id"))
     borrow_date: Mapped[date] = mapped_column(Date)
     due_date: Mapped[date] = mapped_column(Date)
-    return_date: Mapped[date | None]= mapped_column(Date, nullable=True)
+    return_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 engine = create_engine(
     "mysql+pymysql://root@127.0.0.1:3306/bookloop?charset=utf8mb4",
