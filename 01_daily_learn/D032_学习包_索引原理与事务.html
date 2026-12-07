@@ -1225,6 +1225,165 @@ SHOW WARNINGS;</pre></div>
 <details><summary>第 6 题的答案（先自己做完再看）</summary><p><b>B 会被阻塞。</b>因为 A 那条不带索引的 <code class="inline">UPDATE</code> 触发了全表扫描，扫过的每一行都被加了锁——<b>包括 B 想更新的那一行</b>。虽然两行主键不同、逻辑上互不相关，但 A 根本不知道哪些行相关，只能全锁。</p>
 <p><b>这说明的结论：</b>锁的范围由「怎么找行」决定，不由「找到了哪些行」决定。<b>给 WHERE 的列建索引，不只是让查询快，还能让锁的范围从「全表」缩到「几行」</b>——后者在高并发系统里比前者更要命。</p>
 <div class="note"><b>验证方法：</b>B 那边会一直卡着，直到 <code class="inline">innodb_lock_wait_timeout</code>（默认 50 秒）超时报 <code class="inline">ERROR 1205 (HY000): Lock wait timeout exceeded</code>。如果 A 中途 <code class="inline">ROLLBACK</code>，B 会立刻继续。<b>两个方向都试一次。</b></div></details>
+<details><summary>参考答案（先自己做，再点开）</summary>
+<div class="note"><b>下面表格里的 <code class="inline">type</code> / <code class="inline">key</code> / <code class="inline">rows</code> / <code class="inline">cost</code> 抄的是教材第 1、4、6 节的实测值，</b><b>但「耗时」这一列故意留空——那个数字每台机器、每次跑都不一样，抄别人的毫秒数毫无意义。</b>你抄你自己终端的 <code class="inline">actual time</code>。</div>
+<p><b>第 1 题 · 造 10 万行，做一张对比表</b></p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- ① 建一张只有主键、没有任何二级索引的表（「无索引」的对照组）
+DROP TABLE IF EXISTS loan_big;
+CREATE TABLE loan_big (
+  loan_id     BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  book_id     INT UNSIGNED NOT NULL,
+  reader_id   INT UNSIGNED NOT NULL,
+  borrow_date DATE NOT NULL,
+  due_date    DATE NOT NULL,
+  return_date DATE NULL DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ② 造 10 万行：交叉连接 information_schema.columns 当计数器
+SET @n := 0;
+INSERT INTO loan_big (book_id, reader_id, borrow_date, due_date, return_date)
+SELECT 1 + (n % 12), 1 + (n % 8),
+       DATE '2026-01-01' + INTERVAL (n % 330) DAY,
+       DATE '2026-01-15' + INTERVAL (n % 330) DAY,
+       IF(n % 5 = 0, DATE '2026-06-01', NULL)
+FROM (SELECT @n := @n + 1 AS n
+      FROM information_schema.columns a, information_schema.columns b
+      LIMIT 100000) t;</pre></div>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- ③ 无索引：注意 type=ALL、key=NULL
+EXPLAIN SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;
+EXPLAIN ANALYZE SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;
+
+-- ④ 加索引，然后立刻更新统计信息（不 ANALYZE，rows 还是旧估算）
+ALTER TABLE loan_big ADD INDEX idx_loan_reader (reader_id);
+ANALYZE TABLE loan_big;
+
+EXPLAIN SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;
+EXPLAIN ANALYZE SELECT COUNT(*) FROM loan_big WHERE reader_id = 5;</pre></div>
+<p>把两次的四个字段填进这张表（<b>耗时自己抄</b>）：</p>
+<table>
+<tr><th>场景</th><th>type</th><th>key</th><th>rows</th><th>Extra</th><th>cost</th><th>耗时</th></tr>
+<tr><td>无索引</td><td><b>ALL</b></td><td>NULL</td><td>100000</td><td>Using where</td><td>10068</td><td>你抄</td></tr>
+<tr><td>有 idx_loan_reader</td><td><b>ref</b></td><td>idx_loan_reader</td><td>22846</td><td>Using index</td><td>2312</td><td>你抄</td></tr>
+</table>
+<div class="ok"><b>看懂这张表要抓三个点：</b><br>① <code class="inline">type</code> 从 <code class="inline">ALL</code> 变 <code class="inline">ref</code>——从「扫全表」变成「按索引定位」。<br>② <code class="inline">Extra</code> 出现 <code class="inline">Using index</code>，意思是只读了索引没回表，因为 <code class="inline">COUNT(*)</code> 要的 <code class="inline">reader_id</code> 正好在索引里。<br>③ <code class="inline">rows = 22846</code> 但真实命中 <code class="inline">12500</code>——<b>rows 是估算，不是结果行数</b>。8 个读者均分 10 万行，理论就是 12500；估算偏大是采样算密度不准。<b>所以 rows 只能用来比大小，不能当答案。</b></div>
+<p><b>第 2 题 · 复合索引 (category, price) 的五种 WHERE</b></p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE book ADD INDEX idx_cat_price (category, price);
+ANALYZE TABLE book;
+
+-- A 等值 + 范围：两列都用上
+EXPLAIN SELECT * FROM book WHERE category = '科幻' AND price &gt; 30;
+
+-- B 只有最左列：只用上 category
+EXPLAIN SELECT * FROM book WHERE category = '科幻';
+
+-- C 跳过最左列：一列都用不上
+EXPLAIN SELECT * FROM book WHERE price &gt; 30;
+
+-- D 把顺序倒过来写：和 A 完全一样（AND 的顺序不影响，优化器会重排）
+EXPLAIN SELECT * FROM book WHERE price &gt; 30 AND category = '科幻';
+
+-- E 前置 %：用不上
+EXPLAIN SELECT * FROM book WHERE category LIKE '%幻';</pre></div>
+<table>
+<tr><th>写法</th><th>能否用上</th><th>原因</th></tr>
+<tr><td>A 等值 + 范围</td><td><b>能</b>（range）</td><td>最左是等值，第二列做范围，正好顺着索引走</td></tr>
+<tr><td>B 只有 category</td><td><b>能</b>（ref）</td><td>只用到第一列，「最左前缀」允许只用一部分</td></tr>
+<tr><td>C 只有 price</td><td><b>不能</b></td><td><b>跳过最左列，后面全废</b>——索引按 (category, price) 排，没有 category 就没有入口</td></tr>
+<tr><td>D 顺序倒过来</td><td><b>能</b>，同 A</td><td>优化器会把等值条件排前面，跟你怎么写无关</td></tr>
+<tr><td>E 前置 %</td><td><b>不能</b></td><td>索引按第一个字排序，<code>%幻</code> 只能从头逐行比</td></tr>
+</table>
+<div class="warn"><b>但你在 <code class="inline">book</code> 上八成看不到索引被用——这张表只有 12 行。</b>走索引要先读索引页、再回表读数据页，来回两次 I/O；直接扫 12 行一次读完。<b>优化器算完账选了全表扫描，这是对的，不是你写错了。</b><br><br><b>想看清「索引用起来长什么样」，用 FORCE INDEX 把它的手按住：</b></div>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>EXPLAIN SELECT * FROM book FORCE INDEX (idx_cat_price)
+WHERE category = '科幻' AND price &gt; 30;          -- 这时 type 一定是 range
+
+-- 再对比一下：不强制的时候优化器怎么选
+EXPLAIN SELECT * FROM book WHERE category = '科幻' AND price &gt; 30;</pre></div>
+<div class="note"><b>这道题真正要学的是「小表上的 EXPLAIN 不能当结论」。</b>想看索引真实效果，把同样的语句搬到 <code class="inline">loan_big</code>（10 万行）上跑一遍，<code class="inline">key</code> 立刻就出现了。<b>判据：先看 <code class="inline">rows</code> 有多大，再判断「优化器不用索引」是它错还是它聪明。</b></div>
+<p><b>第 3 题 · 函数包住索引列 → 改成范围写法</b></p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- ① 先确认自己没有函数索引（第 6 节建过 idx_borrow_ym 的先删掉，不然对比不成立）
+SHOW INDEX FROM loan_big;
+-- DROP INDEX idx_borrow_ym ON loan_big;
+
+-- ② 函数写法：索引列被套住，只能全表扫
+EXPLAIN ANALYZE SELECT COUNT(*) FROM loan_big
+WHERE YEAR(borrow_date) = 2025 AND MONTH(borrow_date) = 11;
+
+-- ③ 范围写法：索引列裸露，能走 range
+EXPLAIN ANALYZE SELECT COUNT(*) FROM loan_big
+WHERE borrow_date &gt;= '2025-11-01' AND borrow_date &lt; '2025-12-01';</pre></div>
+<pre class="out">-- ② 函数写法
+-&gt; Table scan on loan_big  (cost=10068 rows=99960) (actual time=1.16..29.3 rows=100000 loops=1)
+   Filter: ((year(borrow_date) = 2025) and (month(borrow_date) = 11))
+
+-- ③ 范围写法
+-&gt; Index range scan on loan_big using idx_loan_borrow
+   over ('2025-11-01' &lt;= borrow_date &lt; '2025-12-01')</pre>
+<div class="danger"><b>这里有个必须知道的例外：如果第 6 节你已经建了函数索引 <code class="inline">idx_borrow_ym</code>，函数写法会 <code class="inline">type=ref</code> 走它、cost 极小——「函数一定失效」这句话就不成立了。</b>今天实测过这一条，正好推翻了这个说法。<b>所以「索引失效」不是绝对规律，是「默认没人为这个函数建索引」。</b><br><br>做对比实验前先 <code class="inline">SHOW INDEX</code> 看一眼，这是今天最该养成的习惯。</div>
+<p><b>第 4 题 · 隐式类型转换</b></p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- phone 列是 CHAR(11)，写数字就是让 MySQL 把列转成数字再比
+EXPLAIN SELECT * FROM reader WHERE phone = 13800001111;
+EXPLAIN SELECT * FROM reader WHERE phone = '13800001111';</pre></div>
+<pre class="out">-- 传数字：possible_keys 有 uk_reader_phone，但 key 是 NULL
+| type | possible_keys   | key  | rows | Extra       |
+| ALL  | uk_reader_phone | NULL |    8 | Using where |
+
+-- 传字符串：直接按唯一索引定位
+| type  | possible_keys   | key             | rows | Extra |
+| const | uk_reader_phone | uk_reader_phone |    1 | NULL  |</pre>
+<div class="warn"><b>两条语句查出来的行完全一样，耗时也几乎看不出差别（表只有 8 行）。差别只在执行计划。</b>这就是今天最阴的一类问题：<b>数据量小的时候你不 care，10 万行的时候就慢十倍。</b><br><br>原因说清：<code class="inline">phone</code> 是字符串、右边是数字，MySQL 比不了两种类型会挑一个统一——<b>它把字符串转成 double</b>，等于给列套了 <code class="inline">CAST(phone AS DOUBLE)</code>，索引自然废掉。<b>反方向（列是数字、常量是字符串）则没事</b>，因为常量会被转成数字、列还裸着。<b>判据：只看「索引列有没有被包起来」，别记「字符串比数字慢」这种结论。</b></div>
+<p><b>第 5 题 · MVCC 三幕实验（开两个终端）</b></p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>-- 终端 B（先开事务，建立快照）
+START TRANSACTION;
+SELECT price FROM book WHERE book_id = 2;        -- 第 1 次：23.00
+
+-- 终端 A（改价、不提交）
+START TRANSACTION;
+UPDATE book SET price = 999.00 WHERE book_id = 2;
+SELECT price FROM book WHERE book_id = 2;        -- A 自己看得到 999.00
+                                                 -- ★ 先别 COMMIT，回终端 B
+
+-- 终端 B（关键一幕）
+SELECT price FROM book WHERE book_id = 2;        -- 还是 23.00：快照读，看不见未提交的改动
+
+-- 终端 A 再提交
+COMMIT;
+
+-- 终端 B 再查
+SELECT price FROM book WHERE book_id = 2;        -- 仍然是 23.00！
+COMMIT;                                          -- B 自己提交后，新事务才看新值
+SELECT price FROM book WHERE book_id = 2;        -- 这次是 999.00</pre></div>
+<div class="ok"><b>三个结论，一个比一个反直觉：</b><br>① <b>看不到别人未提交的改动</b>——隔离性，靠 undo log 拼出旧版本。<br>② <b>别人提交了，你在同一个事务里还是看不到</b>——REPEATABLE READ 的快照在「第一次 SELECT」那一刻就定了，之后一直用它。<b>这一步最容易记错。</b><br>③ <b>你自己改了、自己能看到</b>——那是当前读，不走快照。<br><br><b>换成 READ COMMITTED 再跑一遍：每条 SELECT 都开新快照，A 一提交 B 立刻看到 999.00。</b><code class="inline">SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;</code> 一改，同样的脚本结论就变了——<b>隔离级别不是什么抽象名词，它就是这个差别。</b></div>
+<p><b>第 7 题 · SHOW INDEX 里的 Cardinality</b></p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SHOW INDEX FROM loan_big;
+SHOW VARIABLES LIKE 'innodb_stats%';</pre></div>
+<div class="note"><b>Cardinality = 这一列「去重之后有多少个不同值」的估计。</b><code class="inline">reader_id</code> 在 10 万行里只有 8 个不同值 → Cardinality 大概 8，说明区分度极低，用它做索引效果有限（这次能赢是因为 <code class="inline">COUNT(*)</code> 只读索引不回表，不是因为索引有多准）。<b>反过来，主键 <code class="inline">loan_id</code> 的 Cardinality 应该接近 100000，那才是好索引。</b><br><br><b>为什么是估算：</b>InnoDB 不逐行数。它按 <code class="inline">innodb_stats_persistent_sample_pages</code>（默认 20，用上面那条 <code class="inline">SHOW VARIABLES</code> 看你这台的真实值）随机抽若干索引页，算这些页里的不同值再外推整表。<b>抽样必然有误差，所以你看到 22846 而实际是 12500。</b><br><br><b>什么时候刷新：</b>表改动超过约 10% 会自动重算，<code class="inline">ANALYZE TABLE</code> 强制立刻重算；<code class="inline">SHOW INDEX</code> 显示的永远是「上次算完的值」，不是实时值。<b>正因为会过期，第 1 题加完索引我让你立刻 ANALYZE。</b></div>
+<p><b>第 8 题 · index-experiment.md 的骨架</b></p>
+<div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre># D032 索引实验记录
+
+## 环境
+- MySQL 26.10.0 / macOS / InnoDB
+- 数据：loan_big 10 万行（造数 SQL 见附录）
+
+## 对比 1：reader_id 无索引 vs 有索引
+| 场景 | type | key | rows | Extra | 耗时 |
+（贴两张 EXPLAIN，一句结论：ALL→ref，Using where→Using index）
+
+## 对比 2：YEAR()=2025 AND MONTH()=11 vs 范围写法
+（贴两张 EXPLAIN ANALYZE，一句结论：Table scan→Index range scan；
+  先确认没建函数索引，否则对比不成立）
+
+## 对比 3：LIKE '三体%' vs LIKE '%简史%'
+（贴两张，一句结论：Index range scan→Table scan；前置 % 无法定位起点）
+
+## 锁的观察
+- 不带索引的 UPDATE：data_locks 里 PRIMARY 13 条 X 锁
+- 走主键的 UPDATE：只有 1 条
+- 结论：锁的范围由「怎么找行」决定，不由「找到哪些行」决定
+
+## 我今天推翻的一个说法
+（写清楚：函数一定失效？—— 建了函数索引就不失效，附 SHOW INDEX 截图）</pre></div>
+<div class="ok"><b>这份记录的价值不在「抄了几张图」，在最后一节。</b>三组对比别人也能跑，「我今天以为 X，实测是 Y」才是只有你有的东西——<b>D035 复盘和以后面试都用得上这一节。</b></div>
+</details>
 <p>新建 <code class="inline">day32/day32-note.md</code>：</p>
 <div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre>## D032 索引与事务
 - B+ 树：非叶子只存键+指针（扇出大），叶子存数据且用链表相连（范围快）

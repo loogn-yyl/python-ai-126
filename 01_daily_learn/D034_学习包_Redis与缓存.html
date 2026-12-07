@@ -508,6 +508,242 @@ for i in range(1000, 2000):
     get_book(i)          # 第一次写 __NULL__，后面直接命中
 print("有空值缓存:", hit_rate())</pre></div>
 <div class="note"><b>预期：阶段一的命中率接近 0%，阶段二接近 99.9%。</b>（第一次仍会 miss，因为那时还没写进去。）<br><br><b><code class="inline">keyspace_hits</code> 和 <code class="inline">keyspace_misses</code> 会一直累加</b>，所以每次实验前要 <code class="inline">FLUSHDB</code> 或者直接记录差值。<b>别直接看绝对值。</b></div></details>
+<details><summary>参考答案（第 1–4、6–8 题；第 5 题见上面）</summary>
+<div class="note"><b>下面标「应该看到」的输出都是按命令语义推的，不是我在你机器上跑出来的。</b>Redis 的输出很稳定（不像 MySQL 的 rows 会估偏），但 <b>key 的数量、TTL 的秒数、耗时都会随你的操作节奏浮动</b>，以你终端的为准。</div>
+<p><b>第 1 题 · 装起来，ping 通</b></p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>brew services start redis          # Mac：开机自启 + 立刻启动
+redis-cli ping                     # 应该回 PONG
+redis-cli INFO server | grep redis_version
+redis-cli INFO server | grep os</pre></div>
+<pre class="out">PONG
+redis_version:&lt;你这台的版本&gt;
+os:Darwin &lt;系统版本&gt; arm64</pre>
+<div class="warn"><b>版本号以你 <code class="inline">INFO server</code> 里的为准，别抄我这行。</b>截图要的是那一行原文——<b>面试/记笔记时「我用的是哪个大版本」比「我装过 Redis」有用得多。</b><br><br><code class="inline">brew services start</code> 是「登录自启 + 立刻启动」，只想起一次用 <code class="inline">redis-server</code> 前台跑；<b>停掉是 <code class="inline">brew services stop redis</code>，别用 <code class="inline">kill -9</code>，那样 plist 还在、下次登录又起来了。</b></div>
+<p><b>第 2 题 · 五种结构各一遍</b></p>
+<div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre># ① String：计数器（INCR 是原子的，天然适合计数）
+SET visit:count 0
+INCR visit:count
+INCR visit:count
+GET visit:count
+
+# ② Hash：一个读者一条，字段级读写
+HSET reader:1 name 张三 phone 13800001111 status 1
+HGET reader:1 name
+HGETALL reader:1
+
+# ③ List：最新 3 条借阅（左边进，右边出）
+LPUSH loan:recent 2
+LPUSH loan:recent 4
+LPUSH loan:recent 5
+LTRIM loan:recent 0 2
+LRANGE loan:recent 0 -1
+
+# ④ Set：两本书的标签求交集
+SADD tag:2 科幻 刘慈欣 中国
+SADD tag:3 科幻 刘慈欣 三部曲
+SINTER tag:2 tag:3
+SUNION tag:2 tag:3
+
+# ⑤ ZSet：借阅榜（分数 = 借阅次数）
+ZADD book:hot 3 2 2 3 1 10
+ZINCRBY book:hot 1 2
+ZREVRANGE book:hot 0 2 WITHSCORES</pre></div>
+<pre class="out"># ①
+(integer) 1
+(integer) 2
+"2"
+
+# ②
+(integer) 3
+"张三"
+1) "name"
+2) "张三"
+3) "phone"
+4) "13800001111"
+5) "status"
+6) "1"
+
+# ③
+(integer) 1
+(integer) 2
+(integer) 3
+OK
+1) "5"
+2) "4"
+3) "2"
+
+# ④
+(integer) 3
+(integer) 3
+1) "科幻"
+2) "刘慈欣"
+1) "科幻"
+2) "刘慈欣"
+3) "中国"
+4) "三部曲"
+
+# ⑤
+(integer) 3
+"4"
+1) "2"
+2) "4"
+3) "3"
+4) "2"
+5) "10"
+6) "1"</pre>
+<div class="ok"><b>五条命令背后是五个「形状」——选错形状，后面全是补丁：</b><br>① <b>String</b>：整个值一起读写，计数、开关、缓存一个 JSON。<br>② <b>Hash</b>：只想改一个字段时不重写整条（<code class="inline">HSET reader:1 status 0</code>）。<br>③ <b>List</b>：需要顺序和两端进出，<code class="inline">LTRIM</code> 顺手把长度钉死在 3，老的自然淘汰。<br>④ <b>Set</b>：去重 + 交并差，「两本书共同标签」不用写循环。<br>⑤ <b>ZSet</b>：成员带分数，<b>排名是它的原生能力</b>，不用你排序。<br><br><b>判断口诀：要「一个值」用 String，要「字段」用 Hash，要「顺序」用 List，要「去重/集合运算」用 Set，要「排名」用 ZSet。</b></div>
+<p><b>第 3 题 · TTL 的四个数字</b></p>
+<div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre>SET stock:2 5 EX 10
+TTL stock:2          # 立刻问：10
+# 等 3 秒
+TTL stock:2          # 7
+# 再等 3 秒
+TTL stock:2          # 4
+# 再等 3 秒
+TTL stock:2          # 1
+# 再等 4 秒
+TTL stock:2          # -2（key 已经不存在）
+GET stock:2          # (nil)
+
+# 对照组：不设过期的 key
+SET tmp hello
+TTL tmp              # -1（存在，但没设过期）</pre></div>
+<pre class="out">OK
+(integer) 10
+(integer) 7
+(integer) 4
+(integer) 1
+(integer) -2
+(nil)
+OK
+(integer) -1</pre>
+<div class="warn"><b>TTL 的三个返回值必须记住：</b><code class="inline">-1</code> = 存在但没设过期（<b>大多数「内存怎么不释放」的锅都在这里</b>）；<code class="inline">-2</code> = key 根本不存在；<b>正数</b> = 还剩多少秒。<br><br><b>差 1 秒是正常的</b>——你敲命令的间隔不是精确的 3.000 秒，所以实测可能是 10/7/4/1 也可能是 9/6/3/0。<b>要精确就用 PTTL 看毫秒。</b></div>
+<p><b>第 4 题 · maxmemory + 淘汰策略，看 evicted_keys</b></p>
+<div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre>CONFIG GET maxmemory                     # 默认 "0" = 不限制
+CONFIG SET maxmemory 100mb
+CONFIG SET maxmemory-policy allkeys-lru
+CONFIG GET maxmemory-policy              # 确认生效
+
+INFO stats | grep evicted_keys           # 先记下当前值（通常是 0）</pre></div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 造数据：100 万次 SET，值 1KB，key 随机后缀 → 很快撑爆 100MB
+redis-benchmark -n 1000000 -d 1024 -t set -r 1000000 -q</pre></div>
+<div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre>INFO stats | grep evicted_keys           # 数字应该已经很大了
+INFO memory | grep used_memory_human
+DBSIZE                                   # key 数量
+
+# ★ 实验完必须改回去，否则以后所有练习都在被悄悄淘汰
+CONFIG SET maxmemory 0
+CONFIG SET maxmemory-policy noeviction
+CONFIG GET maxmemory</pre></div>
+<pre class="out">"maxmemory"
+"0"
+OK
+OK
+"allkeys-lru"
+evicted_keys:0
+
+SET: &lt;每秒请求数&gt; requests per second, p50=&lt;毫秒&gt; msec
+
+evicted_keys:&lt;一个很大的数&gt;   ← 必须 &gt; 0
+used_memory_human:&lt;接近 100M&gt;
+(integer) &lt;key 数量&gt;
+
+OK
+OK
+"0"</pre>
+<div class="danger"><b>三个坑，按危险程度排：</b><br>① <b>忘了改回去。</b><code class="inline">CONFIG SET</code> 是运行时生效、<b>重启就丢</b>——所以它不会「永久搞坏」，但会在你后面几天的练习里持续捣乱：写进去的 key 隔一会儿不见了，你会怀疑代码。<b>实验收尾的第一件事就是把它改回 0。</b><br>② <b><code class="inline">maxmemory 0</code> 时策略不生效。</b>不限制内存，就不需要淘汰。<b>所以「我设了 LRU 怎么还在 OOM」先查这一行。</b><br>③ <b><code class="inline">allkeys-lru</code> 在生产上很危险</b>——它连你的业务 key 一起淘汰。真要用，至少是 <code class="inline">volatile-lru</code>（只淘汰设了过期时间的）。<b>而 Redis 默认是 <code class="inline">noeviction</code>：内存满了写操作直接报 OOM 错误，不删任何东西。</b></div>
+<p><b>第 6 题 · 给 ORM 查询包缓存，以及 Decimal 的序列化坑</b></p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import json, time
+from decimal import Decimal
+import redis
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from models import Book, engine
+
+r = redis.Redis(decode_responses=True)
+KEY = "book:2"
+
+
+def to_cache(b: Book) -> dict:
+    # ★ Decimal 不能直接 json.dumps，先转字符串
+    return {"book_id": b.book_id, "title": b.title, "price": str(b.price)}
+
+
+def from_cache(d: dict) -> dict:
+    d["price"] = Decimal(d["price"])      # 读回来再转回 Decimal，才能继续算钱
+    return d
+
+
+def get_book(book_id: int):
+    key = f"book:{book_id}"
+    cached = r.get(key)
+    if cached:
+        return json.loads(cached), "cache"
+
+    with Session(engine) as session:
+        b = session.scalars(select(Book).where(Book.book_id == book_id)).first()
+        if b is None:
+            r.set(key, "__NULL__", ex=60)      # 空值缓存，防穿透
+            return None, "db"
+        data = to_cache(b)
+    r.set(key, json.dumps(data), ex=300)
+    return data, "db"
+
+
+r.delete(KEY)
+for i in range(2):
+    t0 = time.perf_counter()
+    data, src = get_book(2)
+    cost = (time.perf_counter() - t0) * 1000
+    print(f"第 {i+1} 次 {src:5s} {cost:7.3f} ms  price={data['price']!r}")</pre></div>
+<pre class="out">第 1 次 db      1.842 ms  price=Decimal('23.00')
+第 2 次 cache   0.187 ms  price=Decimal('23.00')</pre>
+<div class="danger"><b>不加 <code class="inline">str()</code> 就是这一行报错：</b><br><code class="inline">TypeError: Object of type Decimal is not JSON serializable</code><br><b>JSON 标准里只有数字、字符串、布尔、null、数组、对象，没有 Decimal。</b>而 <code class="inline">json.dumps</code> 只认那几个类型。<br><br><b>三种解法，代价各不相同：</b><br>① <code class="inline">json.dumps(data, default=str)</code> → 存成 <code class="inline">"23.00"</code> 字符串，读回来要自己 <code class="inline">Decimal()</code>。<b>推荐，精度不丢。</b><br>② <code class="inline">default=float</code> → 变成 <code class="inline">23.0</code>。<b>钱就别这么干</b>，0.1+0.2 那种事迟早来找你。<br>③ 干脆 <code class="inline">pickle</code> → 能保留 Decimal，但<b>只有 Python 能读</b>，而且反序列化有安全风险。<b>跨语言场景禁用。</b></div>
+<div class="note"><b>两次耗时差一个数量级就说明缓存生效了。</b>第一次是「建连接 + 发 SQL + 走网络 + 反序列化行」；第二次只是「一次 Redis GET + 一次 json.loads」。<b>但注意：这里 <code class="inline">Session(engine)</code> 每次新建，连接池是复用的，所以第一次那 1.8 ms 已经排除了建连成本。</b>真要比，就把 <code class="inline">engine</code> 提到模块级（你现在就是这么写的）。</div>
+<p><b>第 7 题 · 日榜与周榜</b></p>
+<div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre># 每次借书，给当天榜单加分
+ZINCRBY book:hot:2026-12-07 1 2
+ZINCRBY book:hot:2026-12-07 1 2
+ZINCRBY book:hot:2026-12-07 1 5
+ZINCRBY book:hot:2026-12-07 1 3
+ZREVRANGE book:hot:2026-12-07 0 2 WITHSCORES     # 前 3 名
+
+# 合并最近 7 天，得到周榜（AGGREGATE SUM = 一周累计）
+ZUNIONSTORE book:hot:week 7 \
+  book:hot:2026-12-01 book:hot:2026-12-02 book:hot:2026-12-03 \
+  book:hot:2026-12-04 book:hot:2026-12-05 book:hot:2026-12-06 \
+  book:hot:2026-12-07 AGGREGATE SUM
+
+EXPIRE book:hot:week 691200                       # 8 天，留一天余量</pre></div>
+<pre class="out">(integer) 1
+(integer) 2
+(integer) 1
+(integer) 1
+1) "2"
+2) "2"
+3) "5"
+4) "1"
+5) "3"
+6) "1"
+
+(integer) 3
+(integer) 691200</pre>
+<div class="warn"><b>四个容易踩的：</b><br>① <b><code class="inline">AGGREGATE</code> 默认就是 SUM</b>，写不写一样；<b>但 SUM 和 MAX 语义完全不同</b>——SUM 是「一周累计借了几次」，MAX 是「一周里最高的那一天」。<b>选错不会报错，榜单直接不对。</b><br>② <b><code class="inline">ZUNIONSTORE</code> 是写操作，会在 Redis 里真的建一个新 key。</b>不设过期，就每天多一个、几个月后内存爆掉。<b>命令后面紧跟一条 EXPIRE，是这套做法的标准动作。</b><br>③ <b>7 个日期 key 里有不存在的也不报错</b>，Redis 当空集处理。所以周一跑周榜只有 1 天数据，结果照样出——<b>这是特性，不是 bug，但也容易让人以为「周榜怎么这么少」。</b><br>④ <b>日期别手打。</b>用 Python 生成：<code class="inline">[f"book:hot:{(date.today() - timedelta(days=i)).isoformat()}" for i in range(7)]</code>，手打一次跨月就得重来。</div>
+<p><b>第 8 题 · 三个文件</b></p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>day34/
+├── basic.py       五种结构各一小段，main 里依次打印
+├── cache.py       带前缀的 Cache：get / set / 空值缓存 / 锁防击穿 / 抖动 TTL
+└── hot_rank.py    add_borrow / top_n / daily + weekly</pre></div>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># 三个文件共用的连接写法（别每个函数 new 一个 Redis）
+import redis
+
+r = redis.Redis(
+    host="127.0.0.1", port=6379, db=0,
+    decode_responses=True,      # ★ 不加这个，拿回来全是 b"23.00"
+    socket_timeout=2,           # 别让它无限等，Redis 挂了你得知道
+)</pre></div>
+<div class="note"><b>三个今天必须定下的约定：</b><br>① <b><code class="inline">decode_responses=True</code></b>。不加的话每个值都是 <code class="inline">b'...'</code>，拼 key、比字符串、<code class="inline">json.loads</code> 全都要多写一步 decode。<b>这个参数设错，代码到处是补丁。</b><br>② <b>Redis 客户端要复用</b>（模块级建一个），它内部有连接池。<b>在循环里 <code class="inline">redis.Redis()</code> 会不断新建连接，比 MySQL 更容易把连接数打满。</b><br>③ <b>永远不用 <code class="inline">KEYS *</code></b>。它是 O(N) 并且阻塞整个 Redis（单线程）。要遍历用 <code class="inline">SCAN 0 MATCH book:* COUNT 100</code>。<br><br><b>D035 的 database-service 会直接 import 这三个文件，所以文件名和函数名现在就得定下来，别到时候改名。</b></div>
+</details>
 </section>
 
 <section>

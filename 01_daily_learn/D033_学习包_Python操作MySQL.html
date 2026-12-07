@@ -136,11 +136,13 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 pip install pymysql sqlalchemy cryptography</pre></div>
-<pre class="out">Successfully installed cryptography-46.0.3 pymysql-1.1.2 sqlalchemy-2.0.44</pre>
+<pre class="out act">Successfully installed cffi-2.1.1 cryptography-51.0.1 pycparser-3.12 pymysql-1.2.4 sqlalchemy-2.1.10 typing-extensions-4.16.0</pre>
+<div class="note" style="font-size:13px">上面是 <b>2026-12-07</b> 的实际输出，版本号会随发布前进。你要确认的只有一件事：<b>pymysql、sqlalchemy、cryptography 三个包名都在</b>。cffi / pycparser / typing-extensions 是它们各自的依赖，会自动跟着装。</div>
 <div class="danger"><b>第三个包 <code class="inline">cryptography</code> 是大多数人会漏掉的，而且报错信息非常难懂。</b><br>MySQL 8 默认用 <code class="inline">caching_sha2_password</code> 认证插件，<code class="inline">pymysql</code> 要实现这个算法<b>必须依赖 <code class="inline">cryptography</code></b>。不装的话连接时抛：<br><code class="inline">RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods</code><br><b>这个报错发生在 connect() 阶段，看起来像「连不上数据库」，实际是「缺一个 Python 包」。</b></div>
 <div class="warn"><b>为什么一定要虚拟环境？</b>这三个包版本耦合很紧：SQLAlchemy 2.x 不兼容 1.x 的写法，pymysql 1.x 改了默认编码处理。<b>装在系统 Python 里，将来另一个项目要旧版本，你就会被卡住。</b><br><br><b>验证装对了：</b></div>
-<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python3 -c "import pymysql, sqlalchemy, cryptography; print(pymysql.__version__, sqlalchemy.__version__)"</pre></div>
-<pre class="out">1.1.2 2.0.44</pre>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python3 -c "import pymysql, sqlalchemy; print(pymysql.VERSION_STRING, sqlalchemy.__version__)"</pre></div>
+<pre class="out act">1.2.4 2.1.10</pre>
+<div class="warn"><b>别用 <code class="inline">pymysql.__version__</code> 验证版本，它会骗你。</b>实测：<code class="inline">pip</code> 装的是 <b>1.2.4</b>，<code class="inline">__version__</code> 却打印 <b>2.2.8</b>——源码里 <code class="inline">__version__ = "2.2.8"</code> 上面写着 <code class="inline">### for mysqlclient compatibility ###</code>，是为了让 Django 那种「检查 mysqlclient ≥ 2.2.8」的代码放行。真版本看 <code class="inline">VERSION_STRING</code> 或 <code class="inline">pip show pymysql</code>。</div>
 </section>
 
 <section>
@@ -151,7 +153,7 @@ conn = pymysql.connect(
     host="127.0.0.1",
     port=3306,
     user="root",
-    password="",          # brew 装的 MySQL 默认 root 无密码
+    read_default_file="~/.my.cnf",   # 账号密码从配置文件读，不写进代码
     database="bookloop",
     charset="utf8mb4",
 )
@@ -171,20 +173,22 @@ finally:
 (3, '三体Ⅱ·黑暗森林', Decimal('32.00'))
 (10, '三体Ⅲ·死神永生', Decimal('38.00'))</pre>
 <div class="note"><b>三个细节：</b><br>① <code class="inline">("科幻",)</code> 这个<b>逗号不能少</b>。写成 <code class="inline">("科幻")</code> 它只是一个字符串，pymysql 会按字符逐个拆分去绑定参数，报 <code class="inline">TypeError: not all arguments converted</code>。<b>单元素元组的逗号，是 Python 里最经典的坑之一。</b><br>② <code class="inline">price</code> 返回的是 <code class="inline">Decimal</code> 不是 float——<b>这是对的</b>，DECIMAL 列就该用 Decimal 接，转成 float 就丢了精度（D029 讲过）。<br>③ <code class="inline">with conn.cursor()</code> 只关游标，<b>不关连接</b>。<code class="inline">with conn</code> 也只管提交/回滚，同样不关连接。<b>连接必须显式 <code class="inline">conn.close()</code>，或者交给连接池。</b></div>
+<div class="warn"><b>密码不写进代码，交给 <code class="inline">~/.my.cnf</code>。</b><code class="inline">read_default_file</code> 是 PyMySQL 的原生参数：内部用 <code class="inline">os.path.expanduser</code> 展开 <code class="inline">~</code>，默认只读 <code class="inline">[client]</code> 段——<b>不是 <code class="inline">[mysql]</code> 段</b>（D030 让加的 <code class="inline">safe-updates</code> 在 <code class="inline">[mysql]</code> 段，那是给命令行客户端的，PyMySQL 不读那段，<b>账号密码写进 <code class="inline">[mysql]</code> 段等于没写</b>）。<b>显式传的参数优先于配置文件</b>（源码里 <code class="inline">if arg: return arg</code>，按真值判断）：代码里只要还留着 <code class="inline">user="root"</code>，<code class="inline">~/.my.cnf</code> 里的 <code class="inline">user</code> 就被忽略；<b>想让文件当唯一来源，得把代码里那行删掉</b>。<br><br><b>为什么现在就改：</b>这个写法在「root 无密码」和「root 有密码」两种状态下都能跑——没密码时读到的就是空串。<b>将来设了密码，只改 <code class="inline">~/.my.cnf</code> 一行，代码一个字不用动</b>；而写死的 <code class="inline">password=""</code> 到那天就报 <code class="inline">1045 ... using password: NO</code>（服务端明确告诉你「压根没带密码」，不同于 <code class="inline">YES</code> 那种「带了但错了」）。仓库是公开的，写死的密码等于公开。<br><br>格式怎么填、<code class="inline">chmod 600</code>、密码含 <code class="inline">#</code> 要加引号——<b>D029 §1 已讲过，照那份做</b>。两处容易踩的：<code class="inline">chmod 600</code> 是给 <code class="inline">mysql</code> 命令行客户端的要求（它会<b>静默忽略</b> world-writable 的文件），PyMySQL 用 <code class="inline">configparser</code> 读同一个文件、<b>不检查权限</b>；另外<b>配置键名和参数名不完全一样</b>，<code class="inline">charset</code> 在文件里叫 <code class="inline">default-character-set</code>。</div>
 <h3>返回字典而不是元组</h3>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from pymysql.cursors import DictCursor
 
 conn = pymysql.connect(
-    host="127.0.0.1", user="root", password="",
+    host="127.0.0.1", user="root", read_default_file="~/.my.cnf",
     database="bookloop", charset="utf8mb4",
     cursorclass=DictCursor,          # 只多这一行
 )
 with conn.cursor() as cur:
-    cur.execute("SELECT book_id, title FROM book LIMIT 2")
+    cur.execute("SELECT book_id, title FROM book ORDER BY book_id LIMIT 2")
     for row in cur.fetchall():
         print(row["book_id"], row["title"])</pre></div>
 <pre class="out">1 红楼梦
 2 三体</pre>
+<div class="warn"><b><code class="inline">LIMIT</code> 只限行数，不规定是哪几行、按什么顺序。</b>把上面那条的 <code class="inline">ORDER BY book_id</code> 去掉，同一张表返回的是 <b><code class="inline">5 Python编程 从入门到实践</code></b> 和 <b><code class="inline">2 三体</code></b>——不是 1、2。<code class="inline">EXPLAIN</code> 一看就明白：<code class="inline">Covering index scan on book using idx_book_title</code>，它没走主键，走的是书名索引；<b>二级索引叶子带主键，<code class="inline">book_id + title</code> 两列全覆盖</b>，于是按 title 排序返回，<code class="inline">P</code> 在排序规则里排在汉字之前，英文书名最先。<br><br><b>只要顺序重要，就必须写 <code class="inline">ORDER BY</code>。</b>翻页最容易踩：不带排序的 <code class="inline">LIMIT 10 OFFSET 10</code>，同一条记录可能这页出现、下页又出现，也可能一次都不出现。</div>
 <div class="ok"><b>真实项目里几乎都用 DictCursor。</b>原因不是好看，是<b>「按列名取值」比「按位置取值」抗变化</b>——<code class="inline">SELECT *</code> 时列的增减不会让代码错位，而元组下标 <code class="inline">row[3]</code> 在加了一个字段之后就全错了，<b>而且不报错。</b></div>
 </section>
 
@@ -196,9 +200,10 @@ sql = "SELECT book_id, title FROM book WHERE title LIKE '%" + name + "%'"
 cur.execute(sql)
 print(cur.fetchall())</pre></div>
 <p>正常输入 <code class="inline">三体</code>，返回 3 条，一切正常。<b>现在输入这一串：</b></p>
-<div class="codebox run off" data-run="输入内容"><button class="copy">复制</button><pre>x%' OR '1'='1' -- </pre></div>
-<pre class="out">((1, '红楼梦'), (2, '三体'), (3, '三体Ⅱ·黑暗森林'), (4, '算法导论'), ...共 12 条)</pre>
-<div class="danger"><b>整张表被拉出来了。</b>拼接后的 SQL 变成了：<br><code class="inline">SELECT ... WHERE title LIKE '%x%' OR '1'='1' -- %'</code><br><b><code class="inline">OR '1'='1'</code> 让条件永远成立</b>，<b><code class="inline">--</code> 把后面那个多余的引号注释掉了</b>（不然语法不闭合会报错）。<b>这是教科书级的注入，两秒钟就能构造出来。</b><br><br><b>如果这句是 <code class="inline">DELETE</code> 或 <code class="inline">UPDATE</code>，整张表的数据就没了。</b>这就是为什么「千万别用字符串拼 SQL」是一条没有例外的规矩。</div>
+<div class="codebox run off" data-run="输入内容"><button class="copy">复制</button><pre>x%' OR '1'='1' #</pre></div>
+<pre class="out act">[{'book_id': 5, 'title': 'Python编程 从入门到实践'}, {'book_id': 2, 'title': '三体'}, {'book_id': 3, 'title': '三体Ⅱ·黑暗森林'}, {'book_id': 10, 'title': '三体Ⅲ·死神永生'}, ...共 12 条]</pre>
+<div class="danger"><b>整张表被拉出来了。</b>拼接后的 SQL 变成了：<br><code class="inline">SELECT ... WHERE title LIKE '%x%' OR '1'='1' #%'</code><br><b><code class="inline">OR '1'='1'</code> 让条件永远成立</b>，<b><code class="inline">#</code> 把后面那个多余的引号注释掉了</b>（不然语法不闭合会报错）。<b>这是教科书级的注入，两秒钟就能构造出来。</b><br><br><b>如果这句是 <code class="inline">DELETE</code> 或 <code class="inline">UPDATE</code>，整张表的数据就没了。</b>这就是为什么「千万别用字符串拼 SQL」是一条没有例外的规矩。<br><br><b>还有一处容易忽略：这 12 行不是从 1 排到 12，而是从 5 开始。</b><code class="inline">OR '1'='1'</code> 恒真之后，优化器干脆扫最窄的 <code class="inline">idx_book_title</code>，输出就按书名排序——和前面 <code class="inline">LIMIT 2</code> 那次是同一个现象。</div>
+<div class="warn"><b>为什么这里不用教科书里常见的 <code class="inline">-- </code>：</b>MySQL 要求 <code class="inline">--</code> 后面<b>必须跟一个空格或制表符</b>才算注释（SQL 标准没这条，MySQL 和 PostgreSQL 都加了）。<b>末尾那个空格在 <code class="inline">input()</code> 里极容易丢</b>——实测同一串 payload：在 <code class="inline">mysql</code> 客户端里 <code class="inline">-- %'</code> 能注释掉、返回 12 行；从 Python 的 <code class="inline">input()</code> 输进去就报 <code class="inline">1064 ... near '%'</code>，因为空格没了，<code class="inline">--</code> 被读成两个减号，最后那个引号变成没闭合的字符串。<b><code class="inline">#</code> 是行注释，到行尾为止，不需要空格，粘多少次都稳。</b></div>
 <h3>正确写法：让驱动去拼，你只传值</h3>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>name = input("书名关键字：")
 cur.execute(
@@ -206,11 +211,12 @@ cur.execute(
     (f"%{name}%",),                  # 通配符放在值里，不要放进 SQL 字符串
 )
 print(cur.fetchall())</pre></div>
-<pre class="out">((2, '三体'), (3, '三体Ⅱ·黑暗森林'), (10, '三体Ⅲ·死神永生'))</pre>
+<pre class="out act">[{'book_id': 2, 'title': '三体'}, {'book_id': 3, 'title': '三体Ⅱ·黑暗森林'}, {'book_id': 10, 'title': '三体Ⅲ·死神永生'}]</pre>
 <p>同样输入那串攻击字符，这次：</p>
-<div class="codebox run off" data-run="输入内容"><button class="copy">复制</button><pre>x%' OR '1'='1' -- </pre></div>
-<pre class="out">()</pre>
-<div class="ok"><b>参数化查询的原理：SQL 语句先被「编译」成一个模板，参数后到，永远只当值处理，不当语法。</b>所以注入字符串会原样变成一个「书名里包含 <code class="inline">x%' OR '1'='1' -- </code> 的书」——当然找不到，返回空。<b>不是「被过滤了」，是「根本不可能变成语法」。</b><br><br><b>这就是为什么参数化比「自己写转义函数」可靠：</b>转义是黑名单，总有漏的编码、漏的字符集；参数化是<b>结构上不可能</b>。</div>
+<div class="codebox run off" data-run="输入内容"><button class="copy">复制</button><pre>x%' OR '1'='1' #</pre></div>
+<pre class="out act">()</pre>
+<div class="note"><b>为什么这次打印 <code class="inline">()</code>，前面却是 <code class="inline">[...]</code>：<code class="inline">DictCursor</code> 的返回类型不统一。</b>看源码：<code class="inline">DictCursorMixin._do_get_result</code> 里有一句 <code class="inline">if fields and self._rows: self._rows = [self._conv_row(r) for r in self._rows]</code>——<b>只有查到行时才把结果重建成 list</b>；一行都没有时它保持原样，而 MySQL 结果对象的空结果是<b>空 tuple</b>，<code class="inline">fetchall()</code> 就原样把它返回。所以同一个方法，<b>有数据给 list、没数据给 tuple</b>。<br><br><b>判据：只用 <code class="inline">if not rows:</code> 判断空，不要写 <code class="inline">isinstance(rows, list)</code>。</b>那行代码在「查询没结果」的那天才暴露，平时测不出来。</div>
+<div class="ok"><b>参数化查询的原理：SQL 语句先被「编译」成一个模板，参数后到，永远只当值处理，不当语法。</b>所以注入字符串会原样变成一个「书名里包含 <code class="inline">x%' OR '1'='1' #</code> 的书」——当然找不到，返回空。<b>不是「被过滤了」，是「根本不可能变成语法」。</b><br><br><b>这就是为什么参数化比「自己写转义函数」可靠：</b>转义是黑名单，总有漏的编码、漏的字符集；参数化是<b>结构上不可能</b>。</div>
 <div class="warn"><b>pymysql 的占位符是 <code class="inline">%s</code>，不是 <code class="inline">?</code>。</b>这个 <code class="inline">%s</code> 和 Python 的字符串格式化<b>没有关系</b>，它只是 MySQLdb 沿袭下来的一种方言。<b>写成 <code class="inline">?</code> 会报语法错</b>；而写成 <code class="inline">%d</code> 或 <code class="inline">%(name)s</code> 则要看驱动版本，<b>新项目一律用 <code class="inline">%s</code> + 元组</b>。<br><br><b>还有一条：表名、列名不能参数化。</b><code class="inline">SELECT * FROM %s</code> 是无效的——因为参数化只作用于「值」，不作用于「标识符」。<b>要动态表名，只能用白名单校验后再拼接。</b></div>
 </section>
 
@@ -219,9 +225,9 @@ print(cur.fetchall())</pre></div>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import pymysql
 
 conn = pymysql.connect(
-    host="127.0.0.1", user="root", password="",
+    host="127.0.0.1", user="root", read_default_file="~/.my.cnf",
     database="bookloop", charset="utf8mb4",
-    autocommit=False,         # 关掉自动提交，自己控制
+    autocommit=False,         # 本来就是默认值，写出来是提醒自己
 )
 
 try:
@@ -245,23 +251,60 @@ except Exception as e:
 finally:
     conn.close()</pre></div>
 <pre class="out">提交成功</pre>
-<div class="danger"><b><code class="inline">autocommit=False</code> 之后，你不 commit 就等于什么都没做。</b>更危险的是：<b>程序里 <code class="inline">print</code> 了一切正常，退出后去数据库一查——没有。</b>因为连接 <code class="inline">close()</code> 时未提交的事务会被<b>回滚</b>。<br><br><b>这个错误在开发环境几乎不会暴露</b>（因为你马上就在同一个连接里查了，自己能看到），<b>一上生产就变成「用户说提交了，后台没有数据」。</b><br><br><b>三条防线：</b>① 用 <code class="inline">with</code> 包住（下面讲）；② 日志里打印 commit 结果；③ 测试用例里查完要用<b>新连接</b>再验一次。</div>
-<h3>用 with 少写一半代码</h3>
+<div class="danger"><b><code class="inline">autocommit=False</code> 之后，你不 commit 就等于什么都没做。</b>更危险的是：<b>程序里 <code class="inline">print</code> 了一切正常，退出后去数据库一查——没有。</b>因为连接 <code class="inline">close()</code> 时未提交的事务会被<b>回滚</b>。<br><br><b>这个错误在开发环境几乎不会暴露</b>（因为你马上就在同一个连接里查了，自己能看到），<b>一上生产就变成「用户说提交了，后台没有数据」。</b><br><br><b>三条防线：</b>① 把 <code class="inline">conn.commit()</code> 放在 <code class="inline">try</code> 的正常分支末尾，<code class="inline">except</code> 里 <code class="inline">rollback()</code>——<b>别指望 <code class="inline">with conn</code> 替你提交，下面会讲它为什么不顶用</b>；② 日志里打印 commit 结果；③ 测试用例里查完要用<b>新连接</b>再验一次。</div>
+<h3>with conn 只关连接，不提交事务</h3>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import pymysql
 
 conn = pymysql.connect(
-    host="127.0.0.1", user="root", password="",
+    host="127.0.0.1", user="root", read_default_file="~/.my.cnf",
     database="bookloop", charset="utf8mb4",
 )
 
-with conn:                       # 正常结束就 commit，抛异常就 rollback
+with conn:                       # 只保证退出时 close()，跟事务无关
     with conn.cursor() as cur:
         cur.execute("INSERT INTO loan (book_id, reader_id, borrow_date, due_date) "
                     "VALUES (%s, %s, %s, %s)", (2, 4, "2026-12-02", "2026-12-16"))
-    # 出了 with 就是一次提交
 
-conn.close()                     # with 不管关闭，还是要自己关</pre></div>
-<div class="note"><b><code class="inline">with conn</code> 只管「事务」，不管「连接」。</b>这是 pymysql 一个很容易记错的地方——很多人以为出了 with 连接就关了，<b>实际连接还活着，会一直占着数据库的一个连接名额</b>。MySQL 默认 <code class="inline">max_connections = 151</code>，漏几十次就报 <code class="inline">ERROR 1040 (HY000): Too many connections</code>。<br><br><b>所以真实项目里基本不用裸连接，都用连接池</b>——SQLAlchemy 的 <code class="inline">engine</code> 自带池，这也是它最值钱的功能之一。</div>
+conn.close()                     # Already closed：with 已经替你关过了</pre></div>
+<pre class="out act">Traceback (most recent call last):
+  File "no4b_with.py", line 17, in &lt;module&gt;
+    conn.close()
+pymysql.err.Error: Already closed</pre>
+<div class="warn"><b>这不是「多写了一行 close」，而是 <code class="inline">with conn</code> 已经把连接关了。</b><code class="inline">Connection.__exit__</code> 只有三行（<code class="inline">pymysql/connections.py</code>）：
+<pre>def __enter__(self):
+    return self
+
+def __exit__(self, *exc_info):
+    del exc_info
+    self.close()</pre>
+<b>只调 <code class="inline">close()</code>，没有 commit，也没有 rollback。</b>v1.0.3、v1.1.0、v1.1.2、v1.2.4 四个版本逐一核对，全是这三行。</div>
+<div class="danger"><b>比报错更麻烦的是：数据没了，还不报错。</b>块里的 <code class="inline">INSERT</code> 没有 commit 就退出 <code class="inline">with</code>，<code class="inline">close()</code> 发 QUIT 包断开连接，<b>服务端把未提交事务整条回滚</b>。程序打印一切正常，回数据库一查——那条借阅记录不存在。<br><br>这就是上面说的「忘了 commit」事故，只不过 <code class="inline">with conn</code> 不但没帮你防，还因为「出了 with 就是一次提交」这种说法让人深信已经提交了。<b>异常时看着像 rollback，其实是断连回滚，不是 <code class="inline">__exit__</code> 干的。</b></div>
+<table>
+<tr><th>驱动</th><th><code class="inline">with conn</code> 退出时做什么</th></tr>
+<tr><td>MySQLdb（mysqlclient）</td><td>commit / rollback</td></tr>
+<tr><td>psycopg2（2.9 起）</td><td>commit / rollback</td></tr>
+<tr><td><b>PyMySQL</b></td><td><b>只 close，不管事务</b></td></tr>
+</table>
+<div class="note">这个错多半是从教程抄来的：<b>MySQLdb 和 psycopg2 的 <code class="inline">__exit__</code> 确实是 commit / rollback，PyMySQL 不是。</b>同一个写法在三家驱动里语义不同，算「换驱动不是换三处」之外的第四处差异。</div>
+
+<h3>正确写法：with 只管游标，提交自己写</h3>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>conn = pymysql.connect(
+    host="127.0.0.1", user="root", read_default_file="~/.my.cnf",
+    database="bookloop", charset="utf8mb4",
+    autocommit=False,
+)
+try:
+    with conn.cursor() as cur:          # with 只负责 cur.close()
+        cur.execute("INSERT INTO loan (book_id, reader_id, borrow_date, due_date) "
+                    "VALUES (%s, %s, %s, %s)", (2, 4, "2026-12-02", "2026-12-16"))
+        cur.execute("UPDATE reader SET status = 1 WHERE reader_id = %s", (4,))
+    conn.commit()                       # 事务边界握在自己手里
+except Exception:
+    conn.rollback()
+    raise
+finally:
+    conn.close()</pre></div>
+<div class="note"><b>只做单条写入、不需要「要么全成」时，还有更短的一条路：连 <code class="inline">autocommit=True</code>。</b>每条语句自己就是一次事务，<code class="inline">with conn.cursor() as cur:</code> 照常用，<code class="inline">conn.close()</code> 照常写，不存在「忘了提交」。<b>判据：这条语句失败时，前面那句要不要跟着撤——要，就 autocommit=False 加显式 commit；不要，就 autocommit=True。</b><br><br>另外真实项目里基本不用裸连接，都用连接池（SQLAlchemy 的 <code class="inline">engine</code> 自带池），否则漏关几次就把 <code class="inline">max_connections = 151</code> 占满，报 <code class="inline">ERROR 1040 (HY000): Too many connections</code>。</div>
 <h3>一个必须知道的语义：MySQL 的 DDL 不能回滚</h3>
 <div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>START TRANSACTION;
 INSERT INTO book (isbn, title, author, pub_id) VALUES ('9999999999999','测试','某人',1);
@@ -277,13 +320,13 @@ ROLLBACK;                                  -- 只能回滚 ALTER 之后的部分
 <tr><th></th><th><code class="inline">sqlite3</code></th><th><code class="inline">pymysql</code></th></tr>
 <tr><td>占位符</td><td><code class="inline">?</code></td><td><b><code class="inline">%s</code></b></td></tr>
 <tr><td>连接参数</td><td>就一个文件路径</td><td><b>host / port / user / password / database / charset</b></td></tr>
-<tr><td>自动提交</td><td>历史上默认不提交，3.12 起 <code class="inline">isolation_level</code> 语义变过</td><td><b>默认 <code class="inline">autocommit=1</code>，每条都提交</b></td></tr>
+<tr><td>自动提交</td><td>默认不自动提交：DML 前隐式开事务，要 <code class="inline">commit()</code>；3.12 起多了 <code class="inline">autocommit</code> 属性，默认仍是旧行为</td><td><b>默认 <code class="inline">autocommit=False</code>，同样要自己 commit</b></td></tr>
 <tr><td>异常类型</td><td><code class="inline">sqlite3.IntegrityError</code></td><td><code class="inline">pymysql.err.IntegrityError</code></td></tr>
 <tr><td><code class="inline">cursor.execute</code></td><td>一样</td><td>一样</td></tr>
 <tr><td><code class="inline">fetchone/all/many</code></td><td>一样</td><td>一样</td></tr>
 </table>
-<div class="note"><b>这张表最值得记的是「自动提交」那一行，因为两边默认值相反。</b><br><code class="inline">sqlite3</code> 历史上默认<code class="inline">不自动提交</code>，要 <code class="inline">conn.commit()</code>；<br><code class="inline">pymysql</code> 默认<code class="inline">自动提交</code>，除非你显式关掉。<br><b>从 sqlite 迁到 MySQL，最可能出的事故就是「以为没提交所以没生效，其实已经提交了」——批量插入时性能也会差很多，因为每条都在写日志。</b></div>
-<div class="ok"><b>所以换数据库真正要记的只有一句：占位符 <code class="inline">?</code> 换 <code class="inline">%s</code>，其他照抄。</b>这也是为什么先学 <code class="inline">sqlite3</code> 很划算——<b>PEP 249 定的是同一套接口，PgSQL、Oracle 的 Python 驱动也基本长这样。</b></div>
+<div class="note"><b>这一行最容易记反：两边默认值其实一样，都不自动提交。</b><br><code class="inline">pymysql</code> 的构造参数默认就是 <code class="inline">autocommit=False</code>（<code class="inline">Connection.__init__</code> 的签名里写着），连上后会发一条 <code class="inline">SET AUTOCOMMIT = 0</code>；<code class="inline">sqlite3</code> 在 <code class="inline">isolation_level=''</code> 下也是 DML 前隐式开事务、要 <code class="inline">commit()</code>。<br><b>所以从 sqlite 迁过来，事故不是「以为没提交其实提交了」，而是反过来——照着旧习惯以为 <code class="inline">with conn</code> 会替你提交，结果数据静默丢失（第 4 节）。</b>真正要记的差异是开关的名字：一个叫 <code class="inline">isolation_level</code>（3.12 起另有 <code class="inline">autocommit</code>），一个叫 <code class="inline">autocommit</code>。</div>
+<div class="ok"><b>所以换数据库要记的是：占位符 <code class="inline">?</code> 换 <code class="inline">%s</code>，外加一条——上下文管理器的语义逐家核对，别默认「with 一定管事务」。</b>这也是为什么先学 <code class="inline">sqlite3</code> 很划算——<b>PEP 249 定的是同一套接口，PgSQL、Oracle 的 Python 驱动也基本长这样。</b></div>
 </section>
 
 <section>
@@ -291,7 +334,6 @@ ROLLBACK;                                  -- 只能回滚 ALTER 之后的部分
 <p>前面写的 SQL 是「面向结果集」的：你拿到一堆元组，自己按位置取值。<b>ORM 换了个视角——每张表对应一个类，每行对应一个对象。</b></p>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day33/models.py
 from decimal import Decimal
-from datetime import date
 from sqlalchemy import String, Numeric, SmallInteger, Date, ForeignKey, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -328,8 +370,10 @@ class Book(Base):
 engine = create_engine(
     "mysql+pymysql://root@127.0.0.1:3306/bookloop?charset=utf8mb4",
     echo=False,        # 改成 True 会把每条 SQL 打到屏幕上，调试神器
+    connect_args={"read_default_file": "~/.my.cnf"},   # 密码同样交给配置文件
 )</pre></div>
-<div class="note"><b>四件事值得解释：</b><br>① <code class="inline">Mapped[int]</code> 和 <code class="inline">mapped_column()</code> 是 <b>SQLAlchemy 2.0 的写法</b>。网上大量老教程还是 <code class="inline">Column(Integer)</code> 那一套，<b>能用但已经不是推荐写法</b>，而且类型检查器看不懂。<b>认准 2.0 风格。</b><br>② <code class="inline">Mapped[Decimal]</code> 配 <code class="inline">Numeric</code>——<b>标注用 Decimal 不是 float</b>，否则 IDE 会提示类型不符，而且真的会丢精度。<br>③ <code class="inline">relationship()</code> 是<b>ORM 自己的概念，数据库里没有这个字段</b>。它让你能写 <code class="inline">book.publisher.name</code>，<b>SQLAlchemy 自动帮你发第二条查询。</b><br>④ 连接串格式 <code class="inline">dialect+driver://user:password@host:port/db?参数</code>。<b>root 无密码时可以省略冒号</b>，写成 <code class="inline">root@127.0.0.1</code>。</div>
+<div class="note"><b>从这一段到第 7 节，所有片段都属于同一个文件 <code class="inline">day33/orm_crud.py</code>，</b>它们共用 <code class="inline">models.py</code> 里已经定义好的 <code class="inline">engine</code> / <code class="inline">Book</code> / <code class="inline">Publisher</code>，所以每个片段只 import 自己新用到的东西（<code class="inline">Session</code>、<code class="inline">Decimal</code>、<code class="inline">select</code>）。<br><br><b>照抄单个片段去跑，报 <code class="inline">NameError: name 'Book' is not defined</code> 是正常的</b>——文件顶部的 <code class="inline">from models import Book, engine</code> 不在片段里。<br><b>分工：<code class="inline">models.py</code> 只放定义（导入它不该有任何副作用），<code class="inline">orm_crud.py</code> 放所有操作。</b>第 8 题要求的三个文件、明天 D034 的缓存示例，都按这个分工来。</div>
+<div class="note"><b>四件事值得解释：</b><br>① <code class="inline">Mapped[int]</code> 和 <code class="inline">mapped_column()</code> 是 <b>SQLAlchemy 2.0 的写法</b>。网上大量老教程还是 <code class="inline">Column(Integer)</code> 那一套，<b>能用但已经不是推荐写法</b>，而且类型检查器看不懂。<b>认准 2.0 风格。</b><br>② <code class="inline">Mapped[Decimal]</code> 配 <code class="inline">Numeric</code>——<b>标注用 Decimal 不是 float</b>，否则 IDE 会提示类型不符，而且真的会丢精度。<br>③ <code class="inline">relationship()</code> 是<b>ORM 自己的概念，数据库里没有这个字段</b>。它让你能写 <code class="inline">book.publisher.name</code>，<b>SQLAlchemy 自动帮你发第二条查询。</b><br>④ 连接串格式 <code class="inline">dialect+driver://user:password@host:port/db?参数</code>。<b>这里故意不写密码</b>——<code class="inline">connect_args</code> 把它交给配置文件，和第 2 节同一个路子。<b>真要写进串里就是 <code class="inline">root:密码@</code>，但密码里有 <code class="inline">@ : / ?</code> 时必须 URL 编码</b>，否则串会被提前截断——这也是「密码别放进 URL」的一个实际理由。</div>
 <h3>增：add + commit</h3>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from decimal import Decimal
 from sqlalchemy.orm import Session
@@ -455,6 +499,211 @@ with Session(engine) as session:
 <details><summary>第 6 题的参考数字</summary><p><b>不加预加载：1 + N。</b>科幻有 3 本书，所以是 1（查书）+ 3（各查一次出版社）= <b>4 条</b>。如果查全部 12 本，就是 <b>13 条</b>（其中有重复的出版社，SQLAlchemy 在同一个 session 里做了缓存，实际可能少几条——<b>这也是为什么光看数字容易误判，要看日志里的 SQL 原文。</b>）</p>
 <p><b>加 <code class="inline">joinedload</code>：1 条。</b>LEFT JOIN 一次查完。</p>
 <div class="note"><b>这里有个反直觉的点：SQLAlchemy 的 identity map 会缓存「已经加载过的对象」。</b>所以同一个出版社被 3 本书引用时，<b>只会在第一次访问时发 SQL</b>，后两次直接命中缓存。<b>结果是「N+1」在 N 很大时才有明显伤害（因为不同出版社多）。</b><b>这提醒你：判断性能问题不能靠推理，要靠日志和 EXPLAIN。</b></div></details>
+<details><summary>参考答案（先自己做，再点开）</summary>
+<div class="note"><b>下面的输出是按 D030 的 <code class="inline">seed.sql</code>（12 本书、8 个读者、20 条借阅）算出来的。</b>你库里如果改过数据——跑过练习、插过书、删过行——数字就会不一样，<b>以自己跑出来的为准，不要反过来改数据去凑答案。</b></div>
+<p><b>第 1 题 · 装包、连库、查出 12 本</b></p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import pymysql
+
+conn = pymysql.connect(
+    host="127.0.0.1", port=3306, user="root",
+    database="bookloop", charset="utf8mb4",
+    read_default_file="~/.my.cnf",          # 密码从配置文件读，第 2 节讲过
+)
+try:
+    with conn.cursor() as cur:
+        cur.execute("SELECT title, price FROM book ORDER BY book_id")
+        rows = cur.fetchall()
+        print(len(rows), "本")
+        for title, price in rows:
+            print(title, price)
+finally:
+    conn.close()                             # with conn 只关连接，不会提交</pre></div>
+<pre class="out">12 本
+红楼梦 59.70
+三体 23.00
+三体Ⅱ·黑暗森林 32.00
+算法导论 128.00
+Python编程 从入门到实践 89.00
+深入理解计算机系统 139.00
+百年孤独 39.50
+人类简史 68.00
+西游记 49.00
+三体Ⅲ·死神永生 38.00
+重构 79.00
+未来简史 68.00</pre>
+<div class="note">两个观察点：① <b><code class="inline">price</code> 打印出来不带引号、也没有 <code class="inline">Decimal()</code> 外壳</b>，但它是 <code class="inline">Decimal</code> 对象（<code class="inline">print</code> 对 Decimal 调的就是 <code class="inline">str()</code>），想确认类型就 <code class="inline">print(type(price))</code>。② <b><code class="inline">ORDER BY book_id</code> 不是可省的</b>——去掉它，顺序由执行计划决定，第 2 节那个「<code class="inline">LIMIT 2</code> 返回 5、2」就是被索引顺序带偏的例子。</div>
+<p><b>第 2 题 · DictCursor，按列名取值</b></p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import pymysql
+from pymysql.cursors import DictCursor
+
+conn = pymysql.connect(
+    host="127.0.0.1", port=3306, user="root",
+    database="bookloop", charset="utf8mb4",
+    read_default_file="~/.my.cnf",
+)
+try:
+    with conn.cursor(DictCursor) as cur:          # 也可以 connect(..., cursorclass=DictCursor) 全局设
+        cur.execute(
+            "SELECT book_id, title, price FROM book WHERE category = %s",
+            ("科幻",),
+        )
+        for row in cur.fetchall():
+            print(row["book_id"], row["title"], row["price"])
+finally:
+    conn.close()</pre></div>
+<pre class="out">2 三体 23.00
+3 三体Ⅱ·黑暗森林 32.00
+10 三体Ⅲ·死神永生 38.00</pre>
+<div class="warn"><b>两种设法的差别：</b><code class="inline">cursorclass=DictCursor</code> 写在 <code class="inline">connect()</code> 里 → 这个连接上所有游标都是字典；<code class="inline">conn.cursor(DictCursor)</code> → 只影响这一个游标。<b>按需选，别全局改成字典后又在别处按下标取值。</b><br><br>还有一条容易踩的：<b>字典游标查空结果时返回的是 <code class="inline">()</code> 而不是 <code class="inline">[]</code></b>（第 4 节 note 讲了原因：<code class="inline">DictCursorMixin</code> 只在有行时才重建成 list）。<b>所以判空只写 <code class="inline">if not rows:</code>，别写 <code class="inline">isinstance(rows, list)</code>。</b></div>
+<p><b>第 3 题 · 注入两版对照（截图要留两张）</b></p>
+<p>拼接版——故意写错的这一版：</p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># 承接第 1 题的 conn；要单独跑就自己再 connect 一次
+kw = input("书名关键词：")
+sql = f"SELECT book_id, title FROM book WHERE title LIKE '%{kw}%'"
+print("实际执行的 SQL：", sql)          # ← 判据就在这一行
+
+with conn.cursor() as cur:
+    cur.execute(sql)
+    rows = cur.fetchall()
+print(len(rows), "行")</pre></div>
+<pre class="out">书名关键词：x%' OR '1'='1' #
+实际执行的 SQL： SELECT book_id, title FROM book WHERE title LIKE '%x%' OR '1'='1' #%'
+12 行</pre>
+<p>参数化版——只改执行那一句：</p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># 承接第 1 题的 conn；要单独跑就自己再 connect 一次
+kw = input("书名关键词：")
+sql = "SELECT book_id, title FROM book WHERE title LIKE %s"
+print("实际执行的 SQL：", sql)
+print("参数：", (f"%{kw}%",))
+
+with conn.cursor() as cur:
+    cur.execute(sql, (f"%{kw}%",))
+    rows = cur.fetchall()
+print(len(rows), "行")</pre></div>
+<pre class="out">书名关键词：x%' OR '1'='1' #
+实际执行的 SQL： SELECT book_id, title FROM book WHERE title LIKE %s
+参数： ("%x%' OR '1'='1' #%",)
+0 行</pre>
+<div class="ok"><b>判据不是「看结果对不对」，是「看 SQL 长什么样」。</b>拼接版里 payload 的引号把 <code class="inline">'%x%'</code> 提前闭合了，<code class="inline">OR '1'='1'</code> 变成了真正的条件；参数化版的 SQL 永远是 <code class="inline">LIKE %s</code>，<b>payload 只作为「值」被传进去，结构上不可能变成条件。</b>所以第二版 0 行不是运气好，是它根本没法改结构。<br><br><b>payload 结尾用 <code class="inline">#</code> 不用 <code class="inline">-- </code></b>：MySQL 的 <code class="inline">--</code> 后面必须跟空格或制表符，而 <code class="inline">input()</code> 里末尾的空格极易被吞掉，<code class="inline">--</code> 就退化成两个减号，报 <code class="inline">1064</code>。<code class="inline">#</code> 是行注释，不需要空格。</div>
+<p><b>第 4 题 · 借书函数，事务要么全成</b></p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import pymysql
+
+
+def borrow(book_id: int, reader_id: int) -&gt; None:
+    conn = pymysql.connect(
+        host="127.0.0.1", port=3306, user="root",
+        database="bookloop", charset="utf8mb4",
+        read_default_file="~/.my.cnf",
+        autocommit=False,                    # 本来就是默认值，写出来是让读代码的人看见
+    )
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE book SET total_copies = total_copies - 1 "
+                "WHERE book_id = %s AND total_copies &gt; 0", (book_id,))
+            if cur.rowcount == 0:            # 没减成就说明库存 0 或书不存在
+                raise RuntimeError("库存不足")
+            cur.execute(
+                "INSERT INTO loan (book_id, reader_id, borrow_date, due_date) "
+                "VALUES (%s, %s, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY))",
+                (book_id, reader_id))
+            cur.execute("UPDATE reader SET status = 1 WHERE reader_id = %s", (reader_id,))
+        conn.commit()                        # 事务边界握在自己手里
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+borrow(2, 999)      # 不存在的读者：第三条语句撞外键，前两条必须一起撤</pre></div>
+<pre class="out">Traceback (most recent call last):
+  ...
+pymysql.err.IntegrityError: (1452, 'Cannot add or update a child row: a foreign key constraint fails (`bookloop`.`loan`, CONSTRAINT `fk_loan_reader` FOREIGN KEY (`reader_id`) REFERENCES `reader` (`reader_id`)) ...')</pre>
+<p>然后去库里确认「第一步真的被撤了」——报错本身不算证据：</p>
+<div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>SELECT book_id, total_copies FROM book WHERE book_id = 2;      -- 应该还是 5
+SELECT COUNT(*) AS 孤儿记录 FROM loan WHERE reader_id = 999;   -- 应该 0</pre></div>
+<div class="danger"><b>关键在「异常发生在第几条」。</b>这里 <code class="inline">UPDATE book</code> 已经执行过了，是第三条 <code class="inline">INSERT</code> 撞外键才炸。<b>没有 <code class="inline">rollback()</code> 的话，库存会白白少一本，而且不报错。</b><code class="inline">with conn</code> 救不了这一步——它只调 <code class="inline">close()</code>（第 4 节实测）。</div>
+<p><b>第 5 题 · SQLAlchemy 按分类查书 + 打印出版社名</b></p>
+<p>答案就是 <code class="inline">orm_crud.py</code> 的「关系 + 聚合」那一段，模型在 <code class="inline">models.py</code>：</p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+from models import Book, engine
+
+with Session(engine) as session:
+    stmt = (
+        select(Book)
+        .options(joinedload(Book.publisher))        # 不写这行也能出结果，但会发 1+3 条
+        .where(Book.category == "科幻")
+    )
+    for b in session.scalars(stmt):
+        print(b.title, "→", b.publisher.name)</pre></div>
+<pre class="out">三体 → 重庆出版社
+三体Ⅱ·黑暗森林 → 重庆出版社
+三体Ⅲ·死神永生 → 重庆出版社</pre>
+<p><b>第 6 题 · 数 SQL 条数</b></p>
+<p>参考数字在上面那个折叠块里。<b>要自己数一遍才算做过：</b>把 <code class="inline">create_engine(..., echo=True)</code> 打开，日志里以 <code class="inline">SELECT</code> 开头的块数量就是答案；<b>别只记「4 条」这个数字，要看 SQL 原文</b>——identity map 会把同一个出版社的第二次访问变成缓存命中，所以「3 本书 4 条 SQL」只是这批数据的巧合。</p>
+<p><b>第 7 题 · 用 select + func 写 D031 的「查询 2」</b></p>
+<p>这题要先把两张表补进模型（原来的 <code class="inline">models.py</code> 只有 book 和 publisher）：</p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># 追加到 models.py 末尾（String / SmallInteger / ForeignKey 已在文件顶部导入）
+from datetime import date            # ★ 这次真要用它：标注日期字段的 Python 类型
+from sqlalchemy import Date
+
+
+class Reader(Base):
+    __tablename__ = "reader"
+
+    reader_id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(40))
+    phone: Mapped[str] = mapped_column(String(11))
+    reg_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[int] = mapped_column(SmallInteger, default=1)
+
+
+class Loan(Base):
+    __tablename__ = "loan"
+
+    loan_id: Mapped[int] = mapped_column(primary_key=True)
+    book_id: Mapped[int] = mapped_column(ForeignKey("book.book_id"))
+    reader_id: Mapped[int] = mapped_column(ForeignKey("reader.reader_id"))
+    borrow_date: Mapped[date] = mapped_column(Date)
+    due_date: Mapped[date] = mapped_column(Date)
+    return_date: Mapped[date | None] = mapped_column(Date, nullable=True)</pre></div>
+<div class="note"><b>顺带回答一个前面删过的问题：<code class="inline">from datetime import date</code> 什么时候真的需要？</b><b>只有模型要标注 Python 的日期类型（<code class="inline">Mapped[date]</code>）时才需要。</b><code class="inline">Book</code> 和 <code class="inline">Publisher</code> 一个日期字段都没有，所以不需要；这里补了 <code class="inline">Reader</code> / <code class="inline">Loan</code>，它就回来了。<b>「不用就不 import」比「先全写上」少一堆找不到来源的疑问。</b></div>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>from sqlalchemy import case, func, select
+from sqlalchemy.orm import Session
+from models import Loan, Reader, engine
+
+# 未还计数 = SUM(CASE WHEN return_date IS NULL THEN 1 ELSE 0 END)
+unpaid = func.sum(case((Loan.return_date.is_(None), 1), else_=0))
+
+with Session(engine) as session:
+    stmt = (
+        select(Reader.name, func.count(Loan.loan_id), unpaid)
+        .select_from(Reader)                                  # LEFT JOIN 的起点是 reader
+        .outerjoin(Loan, Reader.reader_id == Loan.reader_id)
+        .group_by(Reader.reader_id, Reader.name)
+        .order_by(unpaid.desc(), Reader.reader_id)            # 补 reader_id 让同分顺序固定
+    )
+    for name, total, n in session.execute(stmt):
+        print(name, total, n)</pre></div>
+<pre class="out">张三 5 3
+王五 3 3
+周八 2 2
+吴九 2 2
+郑十 2 2
+赵六 2 1
+孙七 1 1
+李四 3 0</pre>
+<div class="warn"><b>三个和 SQL 版逐条对应的点：</b><br>① <code class="inline">.select_from(Reader).outerjoin(...)</code> 就是 <code class="inline">FROM reader LEFT JOIN loan</code>——<b>不写 <code class="inline">select_from</code>，SQLAlchemy 从 <code class="inline">Reader.name</code> 猜起点，猜不到就报 no FROM clauses</b>。<br>② <code class="inline">case((条件, 值), else_=0)</code> 对应 <code class="inline">CASE WHEN ... THEN 1 ELSE 0 END</code>，外面套 <code class="inline">func.sum</code> 才是那个 SUM；<code class="inline">else_</code> 后面有下划线，别漏。<br>③ <b><code class="inline">func.count(Loan.loan_id)</code> 不能写成 <code class="inline">func.count()</code></b>——<code class="inline">COUNT(*)</code> 会把 LEFT JOIN 出来的 NULL 行也数成 1，一次没借过的读者就显示「1 本」。<b>这正是不报错、只错数字的典型。</b></div>
+<p><b>第 8 题 · 整理成三个文件</b></p>
+<div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>day33/
+├── raw_sql.py       第 1、2、3、4 题（pymysql 版，含 input 交互）
+├── models.py        只有 Base / Publisher / Book（第 7 题再加 Reader / Loan）
+├── orm_crud.py      第 5、6、7 题（SQLAlchemy 版：查 → 聚合 → 增 → 改 → 删）
+└── day33-note.md    第 10 节的笔记模板</pre></div>
+<div class="note"><b>两点今天已经踩过的：</b>① <code class="inline">orm_crud.py</code> 顶部写 <code class="inline">from models import Book, engine</code>，<b>不用动 <code class="inline">sys.path</code></b>——直接 <code class="inline">python3 orm_crud.py</code> 时脚本所在目录会自动进 <code class="inline">sys.path[0]</code>；但 <code class="inline">python3 -c "import models"</code> 不会，那种情况必须先 <code class="inline">cd day33</code>。<br><br>② <b>写操作放最后。</b>新插入的《数据库系统概念》99.00 会挤进 <code class="inline">price &gt; 60</code> 的前三名，也会让「计算机」从 4 本变 5 本、均价从 108.75 变 106.80——<b>而且不报错，只是数字变了。</b></div>
+</details>
 </section>
 
 <section>
@@ -464,8 +713,8 @@ with Session(engine) as session:
 - 环境：venv + pymysql + sqlalchemy + cryptography（第三个漏了会报 sha256 认证失败）
 - 占位符 %s，参数传元组；单参数要写 (x,) 那个逗号不能少
 - 参数化 = 结构上不可能注入；字符串拼接 = 两秒被攻破
-- 事务：autocommit=False 就必须 commit，否则 close 时回滚
-- 从 sqlite3 迁过来：占位符 ? → %s，自动提交默认值相反
+- 事务：autocommit=False 就必须 commit，否则 close 时回滚；PyMySQL 的 with conn 只调 close()，不 commit 也不 rollback（MySQLdb / psycopg2 才是 commit/rollback）
+- 从 sqlite3 迁过来：占位符 ? → %s；两边默认都不自动提交，差别在开关名字（isolation_level / autocommit）
 - ORM：Mapped/mapped_column（2.0 风格），Session，scalars vs execute
 - N+1 问题：循环里访问关系 → 用 joinedload / selectinload
 - 今天踩的坑：&lt;写真实的&gt;</pre></div>
