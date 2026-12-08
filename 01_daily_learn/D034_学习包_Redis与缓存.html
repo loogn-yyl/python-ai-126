@@ -479,9 +479,9 @@ t2 = time.perf_counter()
 
 print(f"第一次 {(t1-t0)*1000:.2f} ms")
 print(f"第二次 {(t2-t1)*1000:.2f} ms")</pre></div>
-<pre class="out">第一次 14.75 ms
-第二次 0.12 ms</pre>
-<div class="ok"><b>差 100 倍左右是正常的，但那 15ms 里大头不是查询。</b><b>同一脚本连着跑几次，第一次会在 14~16ms、第二次在 0.08~0.15ms 之间浮动，属正常抖动</b>，别拿单次数字抠小数点。<b>第一次调用包含 MySQL 首次建连</b>（TCP 握手 + 认证 + 连接池初始化），<b>这部分轻松占到 10ms 以上</b>；真正的 SQL 执行只有 <b>0.7ms</b> 左右（本节末尾实测），Redis 往返 <b>0.08ms</b>。<b>所以真正该对比的是这两个稳态数字：0.7ms vs 0.08ms，差约 9 倍</b>——<b>为什么只有 9 倍而不是几十倍，看完本节末尾那段就明白了。</b><br><br><b>想量出「纯查询」的成本，必须写在同一个 Python 进程里。</b><b>连接池是进程级的</b>——新起一次 <code class="inline">python -c</code>，池就是空的，第一次照样把建连开销再付一遍。<b>所以「<code class="inline">DEL</code> 换个 id 再单独查一次」测不出稳态</b>，永远只会看到 14~16ms。正确脚本见本节末尾。<br><br><b>如果两次都很快</b>，那说明 <code class="inline">book:2</code> <b>在 MySQL 里不存在</b>，第一次就写了 <code class="inline">__NULL__</code>、第二次命中空值缓存，两次都是纯 Redis 往返。<b>先确认库里有这条</b>：<code class="inline">mysql -u root bookloop -e "SELECT book_id,title FROM book WHERE book_id=2"</code>。<br><b>如果第二次没变快，按顺序查：</b>① <code class="inline">redis-cli TTL book:2</code> 看 key 到底写没写进去（-2 就是没写）；② 看 <code class="inline">cached is not None</code> 是不是写成了 <code class="inline">if cached</code>；③ 看 <code class="inline">decode_responses</code> 加没加。</div>
+<pre class="out">第一次 12.68 ms
+第二次 0.13 ms</pre>
+<div class="ok"><b>下面这两个数来自同一台机器上 <code class="inline">python cache.py</code> 的实测</b>——这段脚本测的是同一件事（第一条 SQL vs 命中），同机不同时刻浮动 1~2ms 属正常。<br><br><b>差 100 倍左右是正常的，但那 12ms 里大头不是查询。</b><b>同一脚本连着跑几次，第一次会在 12~16ms、第二次在 0.08~0.15ms 之间浮动，属正常抖动</b>，别拿单次数字抠小数点。<b>第一次调用包含 MySQL 首次建连</b>（TCP 握手 + 认证 + 连接池初始化），<b>这部分轻松占到 10ms 以上</b>；真正的 SQL 执行只有 <b>1ms 上下</b>（本节末尾实测），Redis 往返 <b>0.1ms</b> 上下。<b>所以真正该对比的是这两个稳态数字：1.19ms vs 0.12ms，差约 10 倍</b>——<b>为什么只有 10 倍而不是几十倍，看完本节末尾那段就明白了。</b><br><br><b>想量出「纯查询」的成本，必须写在同一个 Python 进程里。</b><b>连接池是进程级的</b>——新起一次 <code class="inline">python -c</code>，池就是空的，第一次照样把建连开销再付一遍。<b>所以「<code class="inline">DEL</code> 换个 id 再单独查一次」测不出稳态</b>，永远只会看到 12~16ms。正确脚本见本节末尾。<br><br><b>如果两次都很快</b>，那说明 <code class="inline">book:2</code> <b>在 MySQL 里不存在</b>，第一次就写了 <code class="inline">__NULL__</code>、第二次命中空值缓存，两次都是纯 Redis 往返。<b>先确认库里有这条</b>：<code class="inline">mysql -u root bookloop -e "SELECT book_id,title FROM book WHERE book_id=2"</code>。<br><b>如果第二次没变快，按顺序查：</b>① <code class="inline">redis-cli TTL book:2</code> 看 key 到底写没写进去（-2 就是没写）；② 看 <code class="inline">cached is not None</code> 是不是写成了 <code class="inline">if cached</code>；③ 看 <code class="inline">decode_responses</code> 加没加。</div>
 <h3>怎么量出「纯查库」的真实成本</h3>
 <div class="warn"><b>核心只有一句：先白白跑一次把连接池热起来，这一次的耗时不算。</b>连接池是<b>进程级</b>的，跨进程不共享；<code class="inline">create_engine()</code> 本身也不连库（还记得 D033 那条「惰性建连」吗），<b>真正的 TCP 握手发生在第一条 SQL 执行时</b>。<b>所以任何「新进程 + 单次计时」都必然混进建连开销，测不出纯查询。</b></div>
 <div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre># day34/bench_query.py
@@ -507,11 +507,11 @@ for bid in (2, 3):
     t = time.perf_counter()
     get_book(bid)
     print(f"book:{bid}  命中 {(time.perf_counter() - t) * 1000:.2f} ms")</pre></div>
-<pre class="out">book:2  查库 0.74 ms
-book:2  命中 0.08 ms
-book:3  查库 0.67 ms
+<pre class="out">book:2  查库 1.19 ms
+book:2  命中 0.12 ms
+book:3  查库 0.93 ms
 book:3  命中 0.08 ms</pre>
-<div class="ok"><b>查库 0.7ms 上下，命中 0.08ms，差约 9 倍。</b><b>三个数字各有讲究，别只看倍数。</b><br><br><b>① 为什么不是几十倍？</b>这台机器上 <b>MySQL 就在 127.0.0.1</b>（不是网络另一头）、<code class="inline">book</code> 表<b>只有 12 行</b>、走的是<b>主键查询</b>、数据页<b>全在 InnoDB 缓冲池</b>里，<code class="inline">sess.get()</code> 又正好命中 identity map 的最快路径，<b>0.7ms 已经接近这个环境的物理下限</b>。换成<b>网络上的 MySQL</b>（一次往返 0.3~1ms 起步），表大一点、索引深一层、页要现从磁盘读，<b>1~5ms 很常见</b>——那时差距才是十几倍。<b>同样一句「缓存快 10 倍」，在不同环境下可以差出三四倍误差，</b>所以凡性能结论都要带上环境。<br><br><b>② 0.08ms 已经到底了。</b>本地回环 + 一次哈希查找，<b>再快也快不到哪去</b>；而且这 0.08ms 里<b>大头同样是「网络往返」</b>，不是「查数据结构」——Redis 单条命令在服务端的执行是<b>微秒级</b>，你测到的基本都是收发成本。<br><br><b>③ 所以缓存的收益不能只用「延迟倍数」衡量。</b>单看延迟，本地小表只有 9 倍；<b>真正的价值在高并发下省掉的数据库连接、CPU 和 IO</b>——1000 QPS、命中率 90% 时，MySQL 每秒只承受 100 次查询而不是 1000 次，<b>这才是缓存撑住流量的方式</b>。延迟对比只是入门时的直观演示。<br><br><b>另外：<code class="inline">book:3</code> 也花了 0.67ms，说明它确实查了库。</b>即使库里没有这条，走的<b>同样是</b> <code class="inline">sess.get()</code>（查不到返回 <code class="inline">None</code>），耗时基本一样，只是最后写进去的是 <code class="inline">__NULL__</code> 而不是 JSON。</div>
+<div class="ok"><b>查库 1ms 上下，命中 0.1ms 上下，差 10~12 倍。</b><b>三个数字各有讲究，别只看倍数。</b><br><br><b>① 为什么不是几十倍？</b>这台机器上 <b>MySQL 就在 127.0.0.1</b>（不是网络另一头）、<code class="inline">book</code> 表<b>只有 12 行</b>、走的是<b>主键查询</b>、数据页<b>全在 InnoDB 缓冲池</b>里，<code class="inline">sess.get()</code> 又正好命中 identity map 的最快路径，<b>1ms 上下已经接近这个环境的物理下限</b>。换成<b>网络上的 MySQL</b>（一次往返 0.3~1ms 起步），表大一点、索引深一层、页要现从磁盘读，<b>1~5ms 很常见</b>——那时差距才是十几倍。<b>同样一句「缓存快 10 倍」，在不同环境下可以差出三四倍误差，</b>所以凡性能结论都要带上环境。<br><br><b>② 0.08~0.12ms 已经到底了。</b>本地回环 + 一次哈希查找，<b>再快也快不到哪去</b>；而且这 0.1ms 里<b>大头同样是「网络往返」</b>，不是「查数据结构」——Redis 单条命令在服务端的执行是<b>微秒级</b>，你测到的基本都是收发成本。<br><br><b>③ 所以缓存的收益不能只用「延迟倍数」衡量。</b>单看延迟，本地小表只有 10 倍左右；<b>真正的价值在高并发下省掉的数据库连接、CPU 和 IO</b>——1000 QPS、命中率 90% 时，MySQL 每秒只承受 100 次查询而不是 1000 次，<b>这才是缓存撑住流量的方式</b>。延迟对比只是入门时的直观演示。<br><br><b>另外：<code class="inline">book:3</code> 也花了 0.93ms，说明它确实查了库。</b>即使库里没有这条，走的<b>同样是</b> <code class="inline">sess.get()</code>（查不到返回 <code class="inline">None</code>），耗时基本一样，只是最后写进去的是 <code class="inline">__NULL__</code> 而不是 JSON。</div>
 </section>
 
 <section>
@@ -983,9 +983,9 @@ for i in range(2):
     data, src = get_book(2)
     cost = (time.perf_counter() - t0) * 1000
     print(f"第 {i+1} 次 {src:5s} {cost:7.3f} ms  price={data['price']!r}")</pre></div>
-<pre class="out">第 1 次 db      0.74 ms  price=Decimal('23.00')
-第 2 次 cache   0.08 ms  price=Decimal('23.00')</pre>
-<div class="note"><b>这两个耗时是你 12-08 用 <code class="inline">bench_query.py</code> 在这台机器上实测的</b>（<code class="inline">book:2</code> 查库 0.74 ms / 命中 0.08 ms）。<b>本段简版没加互斥锁，第一次会略快一点，量级一致。</b>换台机器、换个库大小都会变，<b>但「第一次明显大于第二次」不变</b>。<b><code class="inline">engine</code> 已经在模块级建好（<code class="inline">from models import engine</code>），连接池是复用的，所以那个 0.74 ms 里没有建连成本。</b><br><br><b>头上那三行 <code class="inline">sys.path</code> 不能省：</b><code class="inline">day33/</code> 和 <code class="inline">day34/</code> 是兄弟目录，Python 只把「脚本所在目录」放进 <code class="inline">sys.path</code>，<b>不认识的兄弟目录一律 <code class="inline">ModuleNotFoundError: No module named 'models'</code></b>——<b>在 day34 目录下跑就必须先把 day33 塞进去</b>。<br><br><b>两次的 <code class="inline">price</code> 都是 <code class="inline">Decimal</code>——这是本段要验证的重点。</b>如果你看到的是 <code class="inline">'23.00'</code> 带引号，说明 <code class="inline">from_cache</code> 没被调用（下一段第一个坑就是这个）。</div>
+<pre class="out">第 1 次 db     15.263 ms  price=Decimal('23.00')
+第 2 次 cache   0.084 ms  price=Decimal('23.00')</pre>
+<div class="note"><b>这两个耗时是你 12-08 在这台机器上跑这一段实测的</b>（15.263 ms / 0.084 ms）。<b>第一次比 <code class="inline">bench_query.py</code> 在同一个库上量到的 1.19 ms 慢了约 13 倍，不是哪里写错了</b>：这一段是<b>整个进程的第一条 SQL</b>——MySQL 建连（TCP + 认证）、SQLAlchemy 把这个方言第一次编译，<b>这些成本全摊在第一次上</b>；<code class="inline">bench_query.py</code> 在计时之前先跑了一次「第 0 次」专门热连接池，所以它的 1.19 ms 是<b>热态</b>。<b>想在这个脚本里看到 1ms 量级，就在 <code class="inline">r.delete(KEY)</code> 前面加一句 <code class="inline">get_book(2)</code> 预热再计时。</b>换台机器、换个库大小都会变，<b>但「第一次明显大于第二次」不变</b>。<code class="inline">engine</code> 虽然是模块级建好的（<code class="inline">from models import engine</code>），但 <code class="inline">create_engine()</code> <b>不建连接</b>，池子是惰性的——<b>真正发第一条 SQL 时才会 connect</b>。<br><br><b>头上那三行 <code class="inline">sys.path</code> 不能省：</b><code class="inline">day33/</code> 和 <code class="inline">day34/</code> 是兄弟目录，Python 只把「脚本所在目录」放进 <code class="inline">sys.path</code>，<b>不认识的兄弟目录一律 <code class="inline">ModuleNotFoundError: No module named 'models'</code></b>——<b>在 day34 目录下跑就必须先把 day33 塞进去</b>。<br><br><b>两次的 <code class="inline">price</code> 都是 <code class="inline">Decimal</code>——这是本段要验证的重点。</b>如果你看到的是 <code class="inline">'23.00'</code> 带引号，说明 <code class="inline">from_cache</code> 没被调用（下一段第一个坑就是这个）。</div>
 <div class="danger"><b>原版有两处会真出问题，都已修：</b><br>
 ① <b><code class="inline">if cached:</code> 挡不住空值哨兵。</b><code class="inline">"__NULL__"</code> 是<b>非空字符串、truthy</b>，所以「第一次查不到 → 写了哨兵 → 第二次再查同一个 id」会走进 <code class="inline">json.loads("__NULL__")</code>，报<br><code class="inline">JSONDecodeError: Expecting value: line 1 column 1 (char 0)</code><br><b>必须先判 <code class="inline">cached == NULL</code> 再 <code class="inline">json.loads</code>。</b>顺序反了就是线上事故——<b>正常 id 全好，只有查不存在的 id 才崩</b>，测的时候最容易漏。<br>
 ② <b><code class="inline">from_cache</code> 定义了却一次都没调用</b>（原版两个 return 直接给 <code class="inline">data</code> / <code class="inline">json.loads(cached)</code>），所以打印出来是 <code class="inline">price='23.00'</code> <b>字符串</b>，不是 <code class="inline">Decimal('23.00')</code>。<b>钱一旦变成字符串，后面 <code class="inline">price * 0.9</code> 要么 <code class="inline">TypeError</code>，要么被当字符串拼起来。</b><b>写「存/取」两个转换函数时，两边都要真的调用一次，只定义不调用等于没写。</b></div>
@@ -1043,7 +1043,7 @@ r = redis.Redis(
 <b>三个副作用先说清楚：</b><br>
 ① <code class="inline">basic.py</code> 的演示 key 全部加了 <code class="inline">demo:</code> 前缀——<b>它不会碰你真实的 <code class="inline">book:2</code> 缓存</b>。演示脚本删业务 key 是很脏的习惯。<br>
 ② <code class="inline">hot_rank.py</code> 的自测会 <code class="inline">delete</code> 总榜和今日榜，<b>你手敲的那几条 ZINCRBY 会被清掉</b>。想留着看，就别跑它的 <code class="inline">__main__</code>。<br>
-③ <code class="inline">get_book</code> 现在走互斥锁，一次回源多了 <code class="inline">SET NX</code> + <code class="inline">DEL</code> 两次往返，<b>纯查库会从 0.74ms 变成 0.9ms 左右</b>——这是加锁的正常代价，不是代码退化了。<br><br>
+③ <code class="inline">get_book</code> 现在走互斥锁，一次回源多了 <code class="inline">SET NX</code> + <code class="inline">DEL</code> 两次往返，<b>实测纯查库落在 1.19ms（book:2）/ 0.93ms（book:3）</b>——比不加锁时多出来的正是这两次往返，加了锁就要认这个代价。<br><br>
 <b>函数名一个都没改：</b><code class="inline">query_book_from_db</code>、<code class="inline">_dumps</code>、<code class="inline">get_book</code>、<code class="inline">KEY</code>、<code class="inline">add_borrow</code>、<code class="inline">top_n</code>、<code class="inline">rank_of</code>、<code class="inline">name_of</code> 全都还在，<b>之前的 <code class="inline">hot_demo.py</code>、<code class="inline">bench_query.py</code> 不用改一行</b>。</div>
 
 <div class="codebox run py" data-run="day34/basic.py"><button class="copy">复制</button><pre># day34/basic.py
@@ -1271,6 +1271,14 @@ if __name__ == "__main__":
     print("\nRedis 里实际存的是：")
     print(" ", shown)
     print("\n第二次应该是 cache，且快一个数量级；如果两次都是 db，说明写入失败了。")</pre></div>
+<pre class="out">第一次 db           12.68 ms  title=三体
+第二次 cache         0.13 ms  title=三体
+
+Redis 里实际存的是：
+  {"book_id": 2, "isbn": "9787536692930", "title": "三体", "auth...
+
+第二次应该是 cache，且快一个数量级；如果两次都是 db，说明写入失败了。</pre>
+<div class="ok"><b>这份输出要盯住三处：</b><br>① <b>第二行是 <code class="inline">cache</code>、<code class="inline">0.13 ms</code></b>——差将近 100 倍。那个 12.68 ms 里绝大部分是<b>进程的第一条 SQL</b>（建连 + 方言首次编译），真正查库的部分只有 1ms 上下；<b>所以别拿 12.68 / 0.13 当「缓存快 100 倍」，要看本节末尾那组热态数字。</b><br>② <b><code class="inline">title=三体</code> 两次都对</b>——说明缓存里读出来的不只是一串字节，<code class="inline">title</code> 这个 key 真取得到。<b>如果第二次打出 <code class="inline">title=&lt;库里没有这本书&gt;</code></b>，说明空值缓存被写进去了，先确认库里有没有 <code class="inline">book_id=2</code>。<br>③ <b><code class="inline">Redis 里实际存的是 {"book_id": 2, "isbn": ...}</code> 是一段正经 JSON，不是 <code class="inline">&lt;models.Book object at 0x...&gt;</code></b>——这是前面那个「ORM 对象不能直接 dumps」的反面证据，<b>能打出 JSON 就说明 <code class="inline">query_book_from_db</code> 先转了 dict</b>。只显示 60 个字符加 <code class="inline">...</code> 是代码里 <code class="inline">raw[:60]</code> 截的，不是存坏了。</div>
 <div class="codebox run py" data-run="day34/hot_rank.py"><button class="copy">复制</button><pre># day34/hot_rank.py
 """借阅排行榜：总榜 + 日榜 + 周榜。
 
