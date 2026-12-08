@@ -35,7 +35,7 @@ def get_book(book_id: int):
     with Session(engine) as session:
         b = session.scalars(select(Book).where(Book.book_id == book_id)).first()
         if b is None:
-            r.set(key, "__NULL__", ex=60)     # 空值缓存，防穿透
+            r.set(key, NULL, ex=60)     # 空值缓存，防穿透
             return None, "db-null"
         data = to_cache(b)
 
