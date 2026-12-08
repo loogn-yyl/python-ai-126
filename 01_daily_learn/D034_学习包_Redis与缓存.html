@@ -590,7 +590,7 @@ print("99 号排名:", rank_of(99))</pre></div>
 <tr><td><code class="inline">top_n</code></td><td><code class="inline">ZRANGE ... REV</code></td><td>O(log N + M)</td><td>取前 M 名，<b>M 是你要的条数，不是全表</b></td></tr>
 <tr><td><code class="inline">rank_of</code></td><td><code class="inline">ZREVRANK</code></td><td>O(log N)</td><td>查某成员的名次，<b>靠跳表的 span 算，不遍历</b></td></tr></table>
 <b>99 号返回 <code class="inline">None</code> 而不是报错</b>，这点和 Python 的字典 <code class="inline">get()</code> 一致——<b>查不到就说「没有」，别抛异常</b>。
-<br><br><b>同分会怎么排？</b>ZSet 的排序规则是 <b>(score, member) 字典序</b>：分数相同时<b>按 member 的字节序</b>排。所以 <code class="inline">'2'</code> 和 <code class="inline">'5'</code> 都是 2 分时，<code class="inline">'2'</code> 在前。<b>记住这条，否则你会以为「排名随机」</b>——实际上是稳定可复现的。</div>
+<br><br><b>同分会怎么排？</b>ZSet 底层按 <b>(score, member) 字典序升序</b>排列：分数相同时<b>按 member 的字节序</b>比。但 <code class="inline">ZREVRANGE</code> 是<b>整体倒序</b>——分数从高到低，<b>同分时 member 也跟着从大到小</b>。实测：5 号和 3 号都是 1 分，<code class="inline">ZREVRANGE</code> 给出的顺序是 <b>5 在前、3 在后</b>（因为 <code class="inline">'5'</code> &gt; <code class="inline">'3'</code>）。<b>记住这条，否则你会以为「排名随机」</b>——实际上完全可复现。<b>所以「同分谁在前」的答案取决于你用的是 ZRANGE 还是 ZREVRANGE，不能一概而论。</b></div>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 不写 Python，直接用 redis-cli 看这个结构长什么样
 redis-cli ZCARD book:hot
 redis-cli ZREVRANGE book:hot 0 2 WITHSCORES
@@ -897,12 +897,12 @@ r = redis.Redis(decode_responses=True)
 KEY = "book:2"
 
 
-def to_cache(b: Book) -> dict:
+def to_cache(b: Book) -&gt; dict:
     # ★ Decimal 不能直接 json.dumps，先转字符串
     return {"book_id": b.book_id, "title": b.title, "price": str(b.price)}
 
 
-def from_cache(d: dict) -> dict:
+def from_cache(d: dict) -&gt; dict:
     d["price"] = Decimal(d["price"])      # 读回来再转回 Decimal，才能继续算钱
     return d
 
@@ -934,7 +934,7 @@ for i in range(2):
 <div class="danger"><b>不加 <code class="inline">str()</code> 就是这一行报错：</b><br><code class="inline">TypeError: Object of type Decimal is not JSON serializable</code><br><b>JSON 标准里只有数字、字符串、布尔、null、数组、对象，没有 Decimal。</b>而 <code class="inline">json.dumps</code> 只认那几个类型。<br><br><b>三种解法，代价各不相同：</b><br>① <code class="inline">json.dumps(data, default=str)</code> → 存成 <code class="inline">"23.00"</code> 字符串，读回来要自己 <code class="inline">Decimal()</code>。<b>推荐，精度不丢。</b><br>② <code class="inline">default=float</code> → 变成 <code class="inline">23.0</code>。<b>钱就别这么干</b>，0.1+0.2 那种事迟早来找你。<br>③ 干脆 <code class="inline">pickle</code> → 能保留 Decimal，但<b>只有 Python 能读</b>，而且反序列化有安全风险。<b>跨语言场景禁用。</b></div>
 <div class="note"><b>两次耗时差一个数量级就说明缓存生效了。</b>第一次是「建连接 + 发 SQL + 走网络 + 反序列化行」；第二次只是「一次 Redis GET + 一次 json.loads」。<b>但注意：这里 <code class="inline">Session(engine)</code> 每次新建，连接池是复用的，所以第一次那 1.8 ms 已经排除了建连成本。</b>真要比，就把 <code class="inline">engine</code> 提到模块级（你现在就是这么写的）。</div>
 <p><b>第 7 题 · 日榜与周榜</b></p>
-<div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre># 每次借书，给当天榜单加分
+<div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre># 每次借书，给当天榜单加分（ZINCRBY 回的是「加分后的分数」，带引号的字符串）
 ZINCRBY book:hot:2026-12-07 1 2
 ZINCRBY book:hot:2026-12-07 1 2
 ZINCRBY book:hot:2026-12-07 1 5
@@ -942,16 +942,14 @@ ZINCRBY book:hot:2026-12-07 1 3
 ZREVRANGE book:hot:2026-12-07 0 2 WITHSCORES     # 前 3 名
 
 # 合并最近 7 天，得到周榜（AGGREGATE SUM = 一周累计）
-ZUNIONSTORE book:hot:week 7 \
-  book:hot:2026-12-01 book:hot:2026-12-02 book:hot:2026-12-03 \
-  book:hot:2026-12-04 book:hot:2026-12-05 book:hot:2026-12-06 \
-  book:hot:2026-12-07 AGGREGATE SUM
+# ★ 必须写成一行：交互模式里 \ 不是续行符，会被当成参数
+ZUNIONSTORE book:hot:week 7 book:hot:2026-12-01 book:hot:2026-12-02 book:hot:2026-12-03 book:hot:2026-12-04 book:hot:2026-12-05 book:hot:2026-12-06 book:hot:2026-12-07 AGGREGATE SUM
 
 EXPIRE book:hot:week 691200                       # 8 天，留一天余量</pre></div>
-<pre class="out">(integer) 1
-(integer) 2
-(integer) 1
-(integer) 1
+<pre class="out">"1"
+"2"
+"1"
+"1"
 1) "2"
 2) "2"
 3) "5"
@@ -960,8 +958,15 @@ EXPIRE book:hot:week 691200                       # 8 天，留一天余量</pre
 6) "1"
 
 (integer) 3
-(integer) 691200</pre>
-<div class="warn"><b>四个容易踩的：</b><br>① <b><code class="inline">AGGREGATE</code> 默认就是 SUM</b>，写不写一样；<b>但 SUM 和 MAX 语义完全不同</b>——SUM 是「一周累计借了几次」，MAX 是「一周里最高的那一天」。<b>选错不会报错，榜单直接不对。</b><br>② <b><code class="inline">ZUNIONSTORE</code> 是写操作，会在 Redis 里真的建一个新 key。</b>不设过期，就每天多一个、几个月后内存爆掉。<b>命令后面紧跟一条 EXPIRE，是这套做法的标准动作。</b><br>③ <b>7 个日期 key 里有不存在的也不报错</b>，Redis 当空集处理。所以周一跑周榜只有 1 天数据，结果照样出——<b>这是特性，不是 bug，但也容易让人以为「周榜怎么这么少」。</b><br>④ <b>日期别手打。</b>用 Python 生成：<code class="inline">[f"book:hot:{(date.today() - timedelta(days=i)).isoformat()}" for i in range(7)]</code>，手打一次跨月就得重来。</div>
+(integer) 1</pre>
+<div class="danger"><b>为什么那条 <code class="inline">ZUNIONSTORE</code> 必须写成一行？</b>因为 <b><code class="inline">\</code> 是 shell 的续行符，<code class="inline">redis-cli</code> 交互模式不认它</b>——它会把 <code class="inline">\</code> 当成一个普通参数原样发给 Redis，于是：<br>
+<code class="inline">ZUNIONSTORE book:hot:week 7 \</code> → 「你说要合并 7 个 key，却只给了 1 个」→ <code class="inline">ERR syntax error</code>；<br>
+下一行剩下的 <code class="inline">book:hot:2026-12-02 ...</code> 被当成<b>命令名</b> → <code class="inline">ERR unknown command 'book:hot:2026-12-02'</code>，<b>报错信息里还能看见那个孤零零的 <code class="inline">'\'</code> 挂在参数末尾</b>，这就是铁证。<br>
+<b>两条路都对：</b>① 在 <code class="inline">6379&gt;</code> 里<b>一行写完</b>（上面就是这么写的，长是长了点，但一定成）；② 先 <code class="inline">exit</code> 回 zsh，再 <code class="inline">redis-cli ZUNIONSTORE ... \</code> 折行——<b>shell 的续行只对 shell 有效，出了 shell 就是普通字符</b>。<br><br>
+<b>顺带记住 <code class="inline">ZINCRBY</code> 的返回类型：</b>它回的是<b>加分之后的分数，而且是 bulk string</b>，所以交互模式显示 <code class="inline">"1"</code> 带引号，<b>不是 <code class="inline">(integer) 1</code></b>。<b>想拿它当数字算，得先 <code class="inline">int()</code> 或 <code class="inline">float()</code></b>。作为对比：<code class="inline">ZUNIONSTORE</code> 回的才是整数（目标 key 的成员数），<code class="inline">EXPIRE</code> 回的也是整数（1 = 设成功了）。<b>同一条命令流里三种返回类型，别混。</b></div>
+<div class="warn"><b>四个容易踩的：</b><br>① <b><code class="inline">AGGREGATE</code> 默认就是 SUM</b>，写不写一样；<b>但 SUM 和 MAX 语义完全不同</b>——SUM 是「一周累计借了几次」，MAX 是「一周里最高的那一天」。<b>选错不会报错，榜单直接不对。</b><br>② <b><code class="inline">ZUNIONSTORE</code> 是写操作，会在 Redis 里真的建一个新 key。</b>不设过期，就每天多一个、几个月后内存爆掉。<b>命令后面紧跟一条 EXPIRE，是这套做法的标准动作。</b><br>③ <b>7 个日期 key 里有不存在的也不报错</b>，Redis 当空集处理。所以周一跑周榜只有 1 天数据，结果照样出——<b>这是特性，不是 bug，但也容易让人以为「周榜怎么这么少」。</b><b>上面返回 <code class="inline">(integer) 3</code> 正是这个原因</b>——你只往 12-07 写过数据，另外 6 天是空集，合并后只剩 3 本书；<b>如果你先跑过 7.2 的 <code class="inline">hot_week.py</code>（它把 7 天都造满了），这里会变成 4。</b><b>另外这 7 个日期必须换成你自己的</b>：上面写 12-01～12-07，你今天敲就得改成 12-02～12-08，<b>否则今天写的日榜根本进不了周榜</b>。<br>④ <b>日期别手打。</b>用 Python 生成：<code class="inline">[f"book:hot:{(date.today() - timedelta(days=i)).isoformat()}" for i in range(7)]</code>，手打一次跨月就得重来。</div>
+<div class="note"><b><code class="inline">EXPIRE</code> 返回的 <code class="inline">1</code> 是「设置成功」，<code class="inline">0</code> 是「这个 key 不存在」。</b><b>它不会告诉你 TTL 变成了多少</b>——<code class="inline">691200</code> 是你敲进去的参数，不是返回值。想看还剩多久，得单独敲一条 <code class="inline">TTL book:hot:week</code>（会回 691200 左右的秒数）。<b>「以为 EXPIRE 会回 TTL」是个很常见的错觉</b>，看到 <code class="inline">1</code> 别以为是「还剩 1 秒」。<br><br>
+<b>另外，连着敲两次 <code class="inline">EXPIRE</code> 会把倒计时重置。</b>第二次不是「在原来的基础上再续 691200 秒」，而是<b>「从现在重新数 691200 秒」</b>，过期时间整体往后推。<b>生产里如果在「每次访问这个 key」时都顺手 EXPIRE 一下，它就永远不过期了</b>——这是缓存内存泄漏最经典的成因之一。<b>滑动过期（每次访问都续命）是刻意设计的功能，不是随手能加的。</b></div>
 <p><b>第 8 题 · 三个文件</b></p>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>day34/
 ├── basic.py       五种结构各一小段，main 里依次打印
@@ -976,6 +981,349 @@ r = redis.Redis(
     socket_timeout=2,           # 别让它无限等，Redis 挂了你得知道
 )</pre></div>
 <div class="note"><b>三个今天必须定下的约定：</b><br>① <b><code class="inline">decode_responses=True</code></b>。不加的话每个值都是 <code class="inline">b'...'</code>，拼 key、比字符串、<code class="inline">json.loads</code> 全都要多写一步 decode。<b>这个参数设错，代码到处是补丁。</b><br>② <b>Redis 客户端要复用</b>（模块级建一个），它内部有连接池。<b>在循环里 <code class="inline">redis.Redis()</code> 会不断新建连接，比 MySQL 更容易把连接数打满。</b><br>③ <b>永远不用 <code class="inline">KEYS *</code></b>。它是 O(N) 并且阻塞整个 Redis（单线程）。要遍历用 <code class="inline">SCAN 0 MATCH book:* COUNT 100</code>。<br><br><b>D035 的 database-service 会直接 import 这三个文件，所以文件名和函数名现在就得定下来，别到时候改名。</b></div>
+<details><summary>三个文件的完整内容（直接覆盖同名文件即可）</summary>
+<div class="warn"><b>下面三段就是全文，复制到 <code class="inline">day34/</code> 下的同名文件里直接能用。</b>每段末尾都带 <code class="inline">if __name__ == "__main__":</code> 自测，<b>单独 <code class="inline">python basic.py</code> 也能跑</b>，不用等 D035。<br><br>
+<b>三个副作用先说清楚：</b><br>
+① <code class="inline">basic.py</code> 的演示 key 全部加了 <code class="inline">demo:</code> 前缀——<b>它不会碰你真实的 <code class="inline">book:2</code> 缓存</b>。演示脚本删业务 key 是很脏的习惯。<br>
+② <code class="inline">hot_rank.py</code> 的自测会 <code class="inline">delete</code> 总榜和今日榜，<b>你手敲的那几条 ZINCRBY 会被清掉</b>。想留着看，就别跑它的 <code class="inline">__main__</code>。<br>
+③ <code class="inline">get_book</code> 现在走互斥锁，一次回源多了 <code class="inline">SET NX</code> + <code class="inline">DEL</code> 两次往返，<b>纯查库会从 0.74ms 变成 0.9ms 左右</b>——这是加锁的正常代价，不是代码退化了。<br><br>
+<b>函数名一个都没改：</b><code class="inline">query_book_from_db</code>、<code class="inline">_dumps</code>、<code class="inline">get_book</code>、<code class="inline">KEY</code>、<code class="inline">add_borrow</code>、<code class="inline">top_n</code>、<code class="inline">rank_of</code>、<code class="inline">name_of</code> 全都还在，<b>之前的 <code class="inline">hot_demo.py</code>、<code class="inline">bench_query.py</code> 不用改一行</b>。</div>
+
+<div class="codebox run py" data-run="day34/basic.py"><button class="copy">复制</button><pre># day34/basic.py
+"""五种数据结构各一小段：跑一遍，建立「什么场景选哪个」的直觉。
+
+运行：python basic.py     需要本机 Redis 已启动（redis-cli ping 回 PONG）
+
+所有 key 都加了 demo: 前缀 —— 这个文件只做演示，不该碰 cache.py 里真实的 book:2。
+"""
+import redis
+
+r = redis.Redis(host="127.0.0.1", port=6379, db=0, decode_responses=True)
+
+
+def demo_string():
+    """String：一个 key 一个值。缓存 JSON、计数器、分布式锁都靠它。"""
+    print("=" * 50)
+    print("① String")
+    r.delete("demo:book:2", "demo:visits")
+
+    # 缓存一段 JSON：值就是普通字符串，Redis 不关心里面是什么
+    r.set("demo:book:2", '{"title":"三体","price":"23.00"}')
+    print("GET demo:book:2 -&gt;", r.get("demo:book:2"))
+    print("TTL demo:book:2 -&gt;", r.ttl("demo:book:2"), "（-1 = 没设过期，-2 = key 不存在）")
+
+    # 计数器：INCR 是原子操作，一千个并发同时加也不会算错
+    r.set("demo:visits", 0)
+    r.incr("demo:visits")
+    r.incrby("demo:visits", 5)
+    v = r.get("demo:visits")
+    print(f"INCR/INCRBY  -&gt; {v!r}  类型 {type(v).__name__}（是字符串，不是数字）")
+
+
+def demo_hash():
+    """Hash：一个 key 里放多个字段。适合「经常只改其中几个字段」的对象。"""
+    print("=" * 50)
+    print("② Hash")
+    r.delete("demo:user:5")
+    r.hset("demo:user:5", mapping={"name": "张三", "phone": "13800001111", "level": 3})
+    print("HGET name    -&gt;", r.hget("demo:user:5", "name"))
+    print("HGETALL      -&gt;", r.hgetall("demo:user:5"))
+    r.hincrby("demo:user:5", "level", 1)
+    print("HINCRBY 1    -&gt;", r.hget("demo:user:5", "level"), "（只改一个字段，一条命令）")
+
+
+def demo_list():
+    """List：有序、两端进出。最新列表、简单队列。"""
+    print("=" * 50)
+    print("③ List")
+    r.delete("demo:news")
+    r.lpush("demo:news", "文章A")
+    r.lpush("demo:news", "文章B")
+    print("LRANGE 0 -1  -&gt;", r.lrange("demo:news", 0, -1), "（后推的排前面）")
+    print("LLEN         -&gt;", r.llen("demo:news"))
+    r.ltrim("demo:news", 0, 99)
+    print("LTRIM 0 99   -&gt; OK，只留最新 100 条，更老的自动丢")
+
+
+def demo_set():
+    """Set：无序、自动去重。标签、共同好友、去重统计。"""
+    print("=" * 50)
+    print("④ Set")
+    r.delete("demo:tags:2", "demo:tags:3")
+    r.sadd("demo:tags:2", "科幻", "中国", "长篇", "科幻")   # 故意加两次「科幻」
+    r.sadd("demo:tags:3", "科幻", "中国", "长篇")
+    print("SCARD        -&gt;", r.scard("demo:tags:2"), "（给了 4 个，只存了 3 个）")
+    # Set 的顺序不保证，打印前先 sorted 才是可复现的
+    print("SINTER       -&gt;", sorted(r.sinter("demo:tags:2", "demo:tags:3")))
+    print("SDIFF        -&gt;", sorted(r.sdiff("demo:tags:2", "demo:tags:3")), "（空 = 两边完全一样）")
+
+
+def demo_zset():
+    """ZSet：带分数的有序集合。排行榜、延时队列。"""
+    print("=" * 50)
+    print("⑤ ZSet")
+    r.delete("demo:rank")
+    r.zadd("demo:rank", {"2": 3, "3": 2, "10": 1})
+    r.zincrby("demo:rank", 1, "2")
+    print("ZREVRANGE 0 2 -&gt;", r.zrange("demo:rank", 0, 2, desc=True, withscores=True))
+    print("ZSCORE 2      -&gt;", r.zscore("demo:rank", "2"), "（float，不是字符串）")
+    print("ZRANK 2       -&gt;", r.zrank("demo:rank", "2"), "（升序，从 0 起算）")
+
+
+if __name__ == "__main__":
+    demo_string()
+    demo_hash()
+    demo_list()
+    demo_set()
+    demo_zset()
+    print("=" * 50)
+    print("五种结构过完。下一个文件 cache.py 用 String 做真正的缓存。")</pre></div>
+<div class="codebox run py" data-run="day34/cache.py"><button class="copy">复制</button><pre># day34/cache.py
+"""图书查询缓存：空值防穿透 + 互斥锁防击穿 + 抖动 TTL 防雪崩。
+
+运行：python cache.py
+前提：MySQL 里有 bookloop 库、隔壁 day33/ 下有 models.py
+"""
+import json
+import random
+import sys
+import time
+from pathlib import Path
+
+import redis
+from sqlalchemy.orm import Session
+
+# day33 与 day34 是兄弟目录，塞进 sys.path 才能 import models
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "day33"))
+from models import Book, engine          # noqa: E402
+
+r = redis.Redis(host="127.0.0.1", port=6379, db=0, decode_responses=True)
+
+NULL = "__NULL__"                        # 空值哨兵，防穿透
+
+
+def query_book_from_db(book_id):
+    """查库。返回值必须是 dict —— ORM 对象 json.dumps 出来是垃圾字符串。
+
+    字段白名单就是这里的 7 个，多一个少一个都要和 models.py 对齐。
+    """
+    with Session(engine) as sess:
+        book = sess.get(Book, book_id)
+        if book is None:
+            return None
+        return {
+            "book_id": book.book_id,
+            "isbn": book.isbn,
+            "title": book.title,
+            "author": book.author,
+            "category": book.category,
+            "price": book.price,              # Decimal，交给 default=str 转字符串
+            "total_copies": book.total_copies,
+        }
+
+
+def _dumps(obj):
+    """Decimal 不能直接 JSON 序列化，default=str 转成字符串保精度。"""
+    return json.dumps(obj, ensure_ascii=False, default=str)
+
+
+class Cache:
+    """带前缀的通用缓存。prefix 决定 key 长什么样：Cache("book") → book:2。"""
+
+    def __init__(self, prefix, ttl=300, jitter=60, lock_ex=10):
+        self.prefix = prefix
+        self.ttl = ttl
+        self.jitter = jitter
+        self.lock_ex = lock_ex
+
+    def key(self, ident):
+        return f"{self.prefix}:{ident}"
+
+    def get(self, ident):
+        """命中返回数据；没有、或者是空值哨兵，都返回 None。"""
+        raw = r.get(self.key(ident))
+        if raw is None or raw == NULL:
+            return None
+        return json.loads(raw)
+
+    def set(self, ident, obj):
+        """回填。TTL 加随机抖动，免得一大批 key 同一秒集体过期。"""
+        ttl = max(1, self.ttl + random.randint(-self.jitter, self.jitter))
+        r.set(self.key(ident), _dumps(obj), ex=ttl)
+        return ttl
+
+    def delete(self, ident):
+        return r.delete(self.key(ident))
+
+    def get_or_load(self, ident, loader):
+        """缓存优先 → 抢锁回源 → 放锁。返回 (数据, 来源)。"""
+        raw = r.get(self.key(ident))
+        if raw is not None:
+            if raw == NULL:
+                return None, "null"
+            return json.loads(raw), "cache"
+
+        # SET NX：key 不存在才设置成功，是原子的，一千个并发只有一个抢到
+        lock_key = f"lock:{self.key(ident)}"
+        got_lock = r.set(lock_key, "1", nx=True, ex=self.lock_ex)
+
+        if not got_lock:
+            # 没抢到锁：别人正在回源，等一下再读缓存
+            time.sleep(0.05)
+            raw = r.get(self.key(ident))
+            if raw is not None:
+                if raw == NULL:
+                    return None, "null"
+                return json.loads(raw), "cache"
+            return loader(ident), "db-noLock"      # 兜底：锁超时了就直接查
+
+        try:
+            data = loader(ident)
+            if data is None:
+                r.set(self.key(ident), NULL, ex=60)     # 空值缓存 60 秒
+                return None, "db-null"
+            self.set(ident, data)
+            return data, "db"
+        finally:
+            r.delete(lock_key)                        # 无论成败都要放锁
+
+
+book_cache = Cache("book", ttl=300, jitter=60)
+
+
+def get_book(book_id):
+    """便利函数：返回 dict 或 None，和 D033 的 orm_crud 行为一致。"""
+    data, _src = book_cache.get_or_load(book_id, query_book_from_db)
+    return data
+
+
+if __name__ == "__main__":
+    book_cache.delete(2)
+    t0 = time.perf_counter()
+    data, src = book_cache.get_or_load(2, query_book_from_db)
+    t1 = time.perf_counter()
+    data2, src2 = book_cache.get_or_load(2, query_book_from_db)
+    t2 = time.perf_counter()
+
+    title = data["title"] if data else "&lt;库里没有这本书&gt;"
+    print(f"第一次 {src:9s} {(t1 - t0) * 1000:8.2f} ms  title={title}")
+    print(f"第二次 {src2:9s} {(t2 - t1) * 1000:8.2f} ms  title={title}")
+
+    raw = r.get("book:2")
+    shown = (raw[:60] + "...") if raw and len(raw) &gt; 60 else raw
+    print("\nRedis 里实际存的是：")
+    print(" ", shown)
+    print("\n第二次应该是 cache，且快一个数量级；如果两次都是 db，说明写入失败了。")</pre></div>
+<div class="codebox run py" data-run="day34/hot_rank.py"><button class="copy">复制</button><pre># day34/hot_rank.py
+"""借阅排行榜：总榜 + 日榜 + 周榜。
+
+运行：python hot_rank.py
+前提：MySQL 里有 bookloop 库、隔壁 day33/ 下有 models.py（name_of 要用）
+"""
+import datetime
+import sys
+from pathlib import Path
+
+import redis
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+r = redis.Redis(host="127.0.0.1", port=6379, db=0, decode_responses=True)
+
+KEY = "book:hot"                       # 总榜（hot_demo.py 一直读它）
+WEEK_KEY = "book:hot:week"             # 周榜合并结果的落地 key
+
+
+def today():
+    return datetime.date.today().isoformat()
+
+
+def daily_key(day=None):
+    """某一天的日榜 key。不传就是今天。"""
+    return f"book:hot:{day or today()}"
+
+
+def add_borrow(book_id, delta=1):
+    """借一次：总榜和今日榜各加 delta 分。
+
+    ZINCRBY 是原子的，并发下不会丢分；成员不存在会自动创建，不用先 ZADD。
+    """
+    member = str(book_id)
+    r.zincrby(KEY, delta, member)
+    dk = daily_key()
+    score = r.zincrby(dk, delta, member)
+    r.expire(dk, 8 * 86400)            # 日榜留 8 天，够合并一周还有余量
+    return score
+
+
+def top_n(n=10, key=None):
+    """前 n 名，返回 [(book_id, 分数), ...]。不传 key 就读总榜。"""
+    return r.zrange(key or KEY, 0, n - 1, desc=True, withscores=True)
+
+
+def rank_of(book_id, key=None):
+    """第几名，从 1 开始；不在榜上返回 None。"""
+    pos = r.zrevrank(key or KEY, str(book_id))
+    return None if pos is None else pos + 1
+
+
+def daily(n=10, day=None):
+    """某一天的日榜前 n。"""
+    return top_n(n, key=daily_key(day))
+
+
+def weekly(days=7, aggregate="SUM"):
+    """把最近 days 天的日榜合并成周榜，返回合并后的成员数。
+
+    aggregate="SUM" = 一周累计借阅次数；"MAX" = 一周里最高的那一天。
+    """
+    keys = [
+        daily_key((datetime.date.today() - datetime.timedelta(days=i)).isoformat())
+        for i in range(days)
+    ]
+    r.delete(WEEK_KEY)                 # 重跑时先清掉，避免旧结果残留
+    n = r.zunionstore(WEEK_KEY, keys, aggregate=aggregate)
+    r.expire(WEEK_KEY, 3600)           # 周榜只缓存 1 小时
+    return n
+
+
+def name_of(book_ids):
+    """book_id -&gt; 书名。复用 day33 的 models。"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "day33"))
+    from models import Book, engine
+
+    with Session(engine) as sess:
+        rows = sess.execute(
+            select(Book).where(Book.book_id.in_(book_ids))
+        ).scalars().all()
+        return {b.book_id: b.title for b in rows}
+
+
+if __name__ == "__main__":
+    # 清场，保证每次跑结果一致（不清的话分数会一直累加）
+    # ★ 这会清掉今天的日榜：你要是刚手敲过 ZINCRBY，那几条分会没
+    r.delete(KEY, daily_key(), WEEK_KEY)
+
+    for bid in [2, 2, 2, 5, 5, 3]:      # 模拟 6 次借阅
+        add_borrow(bid)
+
+    titles = name_of([2, 3, 5, 6])
+
+    print("总榜前 3：")
+    for i, (bid, score) in enumerate(top_n(3), 1):
+        print(f"  {i}. {titles.get(int(bid), '未知')}  {int(score)} 次")
+
+    print("\n今日榜前 3：")
+    for i, (bid, score) in enumerate(daily(3), 1):
+        print(f"  {i}. {titles.get(int(bid), '未知')}  {int(score)} 次")
+
+    print("\n5 号排名：", rank_of(5))
+    print("99 号排名：", rank_of(99), "（不在榜上就是 None，不报错）")
+
+    n = weekly()
+    print(f"\n周榜合并了 {n} 个成员（只有今天有数据，所以等于日榜的成员数）")
+    print("周榜前 4：", top_n(4, key=WEEK_KEY))</pre></div>
+</details>
 </details>
 </section>
 

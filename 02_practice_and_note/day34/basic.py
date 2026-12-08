@@ -79,7 +79,7 @@ def demo_zset():
     print("ZRANK 2       ->", r.zrank("demo:rank", "2"), "（升序，从 0 起算）")
 
 
-if __name__ == "__&#8203;main__":
+if __name__ == "__main__":
     demo_string()
     demo_hash()
     demo_list()

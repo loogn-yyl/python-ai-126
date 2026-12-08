@@ -41,14 +41,14 @@ def _dumps(obj) -> str:
 
 class Cache:
     """带前缀的通用缓存。prefix 决定 key 长什么样：Cache("book") → book:2。"""
-    def __init__(self, perfix, ttl=300, jitter=60, lock_ex=10):
-        self.perfix = perfix
+    def __init__(self, prefix, ttl=300, jitter=60, lock_ex=10):
+        self.prefix = prefix
         self.ttl = ttl
         self.jitter = jitter
         self.lock_ex = lock_ex
 
     def key(self, ident):
-        return f"{self.perfix}:{ident}"
+        return f"{self.prefix}:{ident}"
 
     def get(self, ident):
         """命中返回数据；没有、或者是空值哨兵，都返回 None。"""
@@ -122,4 +122,3 @@ if __name__ == "__main__":
     print("\nRedis 里实际存的是：")
     print(" ", shown)
     print("\n第二次应该是 cache，且快一个数量级；如果两次都是 db，说明写入失败了。")
-    
