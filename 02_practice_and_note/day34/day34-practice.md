@@ -109,6 +109,62 @@ OK
 ```
 
 5. 用 Python 复现穿透：循环查 1000 个不存在的 book_id，用 r.info("stats")["keyspace_hits"] 和 keyspace_misses 统计命中率。然后加上空值缓存，再跑一次，对比命中率。
+   `python3 p5_penetration.py`
+   ```
+   无空值缓存： 命中 39 / 未命中 2009 / 命中率 1.9%
+   有空值缓存： 命中 39 / 未命中 3009 / 命中率 1.3%
+   ```
+
 6. 把 D033 的 ORM 查询包上缓存（第 6 节的代码），打印两次查询的耗时。注意 price 是 Decimal，看看序列化有没有报错。
+   `python3 p6_orm_cache.py`
+   ```
+   第 1 次 db     11.961 ms  price='23.00'
+   第 2 次 cache   0.130 ms  price='23.00'
+   ```
+
 7. 用 ZSET 做「本日借阅榜」：每次借书 ZINCRBY，然后 ZREVRANGE 取前 3。再实现「本周榜」——用 ZUNIONSTORE 合并 7 天。
+```
+# 每次借书，给当天榜单加分
+ZINCRBY book:hot:2026-12-08 1 2
+ZINCRBY book:hot:2026-12-08 1 2
+ZINCRBY book:hot:2026-12-08 1 5
+ZINCRBY book:hot:2026-12-08 1 3
+ZREVRANGE book:hot:2026-12-08 0 2 WITHSCORES
+
+# 合并最近 7 天，得到周榜（AGGREGATE SUM = 一周累计）
+ZUNIONSTORE book:hot:week 7 book:hot:2026-12-02 book:hot:2026-12-03 book:hot:2026-12-04 book:hot:2026-12-05 book:hot:2026-12-06 book:hot:2026-12-07 book:hot:2026-12-08 AGGREGATE SUM
+
+# 8 天，留一天余量
+EXPIRE book:hot:week 691200
+TTL book:hot:week
+ZREVRANGE book:hot:week 0 -1 WITHSCORES
+```
+```
+"1"
+"2"
+"1"
+"1"
+1) "2"
+2) "2"
+3) "5"
+4) "1"
+5) "3"
+6) "1"
+(integer) 3
+(integer) 1
+(integer) 691069
+1) "2"
+2) "2"
+3) "5"
+4) "1"
+5) "3"
+6) "1"
+```
+
 8. 把今天所有代码整理成 day34/ 下三个文件：basic.py（五种结构）、cache.py（图书缓存）、hot_rank.py（排行榜）。D035 的小项目会把这三个合起来。
+```
+cd /Users/loogn/python-learn/02_practice_and_note/day34
+/Users/loogn/python-learn/.venv/bin/python basic.py
+/Users/loogn/python-learn/.venv/bin/python cache.py
+/Users/loogn/python-learn/.venv/bin/python hot_rank.py
+```
