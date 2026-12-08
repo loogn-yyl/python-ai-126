@@ -51,7 +51,7 @@ def weekly(days=7, aggregate="SUM"):
     aggregate="SUM" = 一周累计借阅次数；"MAX" = 一周里最高的那一天。
     """
     keys = [
-        daily_key(datetime.date.today() - datetime.timedelta(days=i)).isoformat() for i in range(days)
+        daily_key((datetime.date.today() - datetime.timedelta(days=i)).isoformat()) for i in range(days)
     ]
     r.delete(WEEK_KEY)                 # 重跑时先清掉，避免旧结果残留
     n = r.zunionstore(WEEK_KEY, keys, aggregate=aggregate)

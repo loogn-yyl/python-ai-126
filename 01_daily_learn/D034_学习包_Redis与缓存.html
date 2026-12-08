@@ -704,8 +704,15 @@ ZUNIONSTORE 返回: 4
 <li><b>7</b> · 用 ZSET 做「本日借阅榜」：每次借书 <code class="inline">ZINCRBY</code>，然后 <code class="inline">ZREVRANGE</code> 取前 3。<b>再实现「本周榜」——用 ZUNIONSTORE 合并 7 天。</b></li>
 <li><b>8</b> · 把今天所有代码整理成 <code class="inline">day34/</code> 下三个文件：<code class="inline">basic.py</code>（五种结构）、<code class="inline">cache.py</code>（图书缓存）、<code class="inline">hot_rank.py</code>（排行榜）。<b>D035 的小项目会把这三个合起来。</b></li>
 </ul>
-<details><summary>第 5 题的参考做法</summary><div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import redis
-r = redis.Redis(decode_responses=True)
+<details><summary>第 5 题的参考做法</summary><div class="codebox run py" data-run="python3"><button class="copy">复制</button><pre>import random
+import redis
+
+r = redis.Redis(host="127.0.0.1", port=6379, db=0, decode_responses=True)
+NULL = "__NULL__"
+
+IDS = [1500, 1501, 1502]         # 3 个「库里确实没有」的 id
+REQUESTS = 1000
+
 
 def hit_rate():
     s = r.info("stats")
@@ -713,18 +720,53 @@ def hit_rate():
     total = hit + miss
     return f"命中 {hit} / 未命中 {miss} / 命中率 {hit/total:.1%}" if total else "无请求"
 
-# 阶段一：没有空值缓存，查 1000 个不存在的 id
-r.flushdb()
-for i in range(1000, 2000):
-    get_book(i)          # 每次都查库，什么都不写
-print("无空值缓存:", hit_rate())
 
-# 阶段二：加上空值缓存（第 6 节的代码已经写了）
-r.flushdb()
-for i in range(1000, 2000):
-    get_book(i)          # 第一次写 __NULL__，后面直接命中
-print("有空值缓存:", hit_rate())</pre></div>
-<div class="note"><b>预期：阶段一的命中率接近 0%，阶段二接近 99.9%。</b>（第一次仍会 miss，因为那时还没写进去。）<br><br><b><code class="inline">keyspace_hits</code> 和 <code class="inline">keyspace_misses</code> 会一直累加</b>，所以每次实验前要 <code class="inline">FLUSHDB</code> 或者直接记录差值。<b>别直接看绝对值。</b></div></details>
+def load_from_db(book_id):
+    """真实场景换成 SQL；这里直接返回 None，代表「库里没有这本书」。"""
+    return None
+
+
+def get_no_null(book_id):
+    """阶段一：查不到就什么都不写 —— 同一个 id 查几次就查几次库。"""
+    key = f"book:{book_id}"
+    cached = r.get(key)
+    if cached:
+        return cached
+    return load_from_db(book_id)
+
+
+def get_with_null(book_id):
+    """阶段二：查不到也把「没有」这个事实缓存起来。"""
+    key = f"book:{book_id}"
+    cached = r.get(key)
+    if cached == NULL:            # ★ 先判哨兵，它不能进 json.loads
+        return None
+    if cached:
+        return cached
+    data = load_from_db(book_id)
+    if data is None:
+        r.set(key, NULL, ex=60)
+    return data
+
+
+def run(fn, label):
+    random.seed(42)               # 固定种子，每次跑出来的数是同一个
+    r.delete(*[f"book:{i}" for i in IDS])
+    r.config_resetstat()          # ★ 只清计数，不删任何数据
+    for _ in range(REQUESTS):
+        fn(random.choice(IDS))    # 1000 个请求全打在这 3 个不存在的 id 上
+    print(f"{label}: {hit_rate()}")
+
+
+run(get_no_null, "无空值缓存")
+run(get_with_null, "有空值缓存")</pre></div>
+<pre class="out">无空值缓存: 命中 0 / 未命中 1000 / 命中率 0.0%
+有空值缓存: 命中 997 / 未命中 3 / 命中率 99.7%</pre>
+<div class="danger"><b>三处和「想当然的写法」不一样，每处都是坑：</b><br>
+① <b>不能写成 <code class="inline">for i in range(1000, 2000): get_book(i)</code>。</b>那样每个 id 只查一次，<b>两个阶段都是 0% 命中</b>——空值缓存的好处只在「同一个不存在的 id 被反复查」时才体现。<b>而穿透的真实场景恰恰就是这样</b>：爬虫从 1 扫到 100 万，或者前端把 id 拼错后无限重试。<b>下面这组实测就是这个差别：同样的循环，把「每个 id 查一次」换成「1000 个请求打在 3 个 id 上」，0% 立刻变成 99.7%。</b><br>
+② <b><code class="inline">FLUSHDB</code> 清不掉 <code class="inline">keyspace_hits</code> / <code class="inline">keyspace_misses</code>。</b>这两个是 <code class="inline">INFO stats</code> 里的累计计数器，<b>只有 <code class="inline">CONFIG RESETSTAT</code>（或重启 Redis）能归零</b>。清库只删 key、计数照涨——<b>所以「跑了两轮数字一直往上飙」不是代码错，是计数没重置。</b><b>更要紧的是 <code class="inline">FLUSHDB</code> 在真实环境会把业务数据全清掉，别拿它当「实验重置」按钮。</b><br>
+③ <b>阶段二开头必须先 <code class="inline">DELETE</code> 那 3 个 key。</b>上一阶段如果已经写过哨兵，<b>第二阶段一上来就全命中，测出个虚高的 100%</b>，看着像「缓存一加就完美」，其实什么都没验证到。</div>
+<div class="note"><b>预期：阶段一 0.0%、阶段二 99.7%。</b>那 3 次未命中是「每个 id 的第一次」——<b>3 个 id 各 miss 一次，剩下 997 次全命中</b>，所以是 99.7% 而不是 100%。<br><br><b>这个数是算出来的，不是拍出来的</b>：<code class="inline">1000 − 3 = 997</code>，<code class="inline">997 ÷ 1000 = 99.7%</code>。<b>换成 5 个 id 就是 99.5%，20 个就是 98%</b>——<b>但「接近 100% 且到不了 100%」这个形状不会变</b>。<b>记住：命中率的上限由「有多少个不同的 key 各 miss 一次」决定，跟 QPS 高低无关。</b></div></details>
 <details><summary>参考答案（第 1–4、6–8 题；第 5 题见上面）</summary>
 <div class="note"><b>下面标「应该看到」的输出都是按命令语义推的，不是我在你机器上跑出来的。</b>Redis 的输出很稳定（不像 MySQL 的 rows 会估偏），但 <b>key 的数量、TTL 的秒数、耗时都会随你的操作节奏浮动</b>，以你终端的为准。</div>
 <p><b>第 1 题 · 装起来，ping 通</b></p>
@@ -735,7 +777,7 @@ redis-cli INFO server | grep os</pre></div>
 <pre class="out">PONG
 redis_version:&lt;你这台的版本&gt;
 os:Darwin &lt;系统版本&gt; arm64</pre>
-<div class="warn"><b>版本号以你 <code class="inline">INFO server</code> 里的为准，别抄我这行。</b>截图要的是那一行原文——<b>面试/记笔记时「我用的是哪个大版本」比「我装过 Redis」有用得多。</b><br><br><code class="inline">brew services start</code> 是「登录自启 + 立刻启动」，只想起一次用 <code class="inline">redis-server</code> 前台跑；<b>停掉是 <code class="inline">brew services stop redis</code>，别用 <code class="inline">kill -9</code>，那样 plist 还在、下次登录又起来了。</b></div>
+<div class="warn"><b>上面那 3 行只是后 3 条 <code class="inline">redis-cli</code> 的输出。</b>第一行 <code class="inline">brew services start redis</code> <b>自己也会打印一行</b>——成功时类似 <code class="inline">==&gt; Successfully started `redis` (label: homebrew.mxcl.redis)</code>，已经启动过则是 <code class="inline">Service `redis` already started</code>。<b>两种都正常，别因为它多出来一行就以为出错了。</b><br><br><b>版本号以你 <code class="inline">INFO server</code> 里的为准，别抄我这行。</b>截图要的是那一行原文——<b>面试/记笔记时「我用的是哪个大版本」比「我装过 Redis」有用得多。</b><br><br><code class="inline">brew services start</code> 是「登录自启 + 立刻启动」，只想起一次用 <code class="inline">redis-server</code> 前台跑；<b>停掉是 <code class="inline">brew services stop redis</code>，别用 <code class="inline">kill -9</code>，那样 plist 还在、下次登录又起来了。</b></div>
 <p><b>第 2 题 · 五种结构各一遍</b></p>
 <div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre># ① String：计数器（INCR 是原子的，天然适合计数）
 SET visit:count 0
@@ -762,10 +804,12 @@ SINTER tag:2 tag:3
 SUNION tag:2 tag:3
 
 # ⑤ ZSet：借阅榜（分数 = 借阅次数）
+DEL book:hot                        # 先清场：不然之前跑过的旧分会累积
 ZADD book:hot 3 2 2 3 1 10
 ZINCRBY book:hot 1 2
 ZREVRANGE book:hot 0 2 WITHSCORES</pre></div>
 <pre class="out"># ①
+OK
 (integer) 1
 (integer) 2
 "2"
@@ -800,6 +844,7 @@ OK
 4) "\xe4\xb8\x89\xe9\x83\xa8\xe6\x9b\xb2"  # = 三部曲
 
 # ⑤
+(integer) 0
 (integer) 3
 "4"
 1) "2"
@@ -808,6 +853,9 @@ OK
 4) "2"
 5) "10"
 6) "1"</pre>
+<div class="danger"><b>两处容易让人以为「我敲错了」的地方：</b><br>
+① <b><code class="inline">SET</code> 的返回是 <code class="inline">OK</code>，不是 <code class="inline">(integer) 0</code>。</b>上面 ① 段第一行 <code class="inline">OK</code> 就是它。<b>只数「有几行数字」会以为漏了一行。</b><br>
+② <b><code class="inline">DEL book:hot</code> 返回 <code class="inline">0</code> 或 <code class="inline">1</code>，绝不返回成员数。</b><code class="inline">DEL</code> 是<b>按 key 计数</b>——不论这个 zset 里有 3 个还是 300 个成员，删掉它都只算「删了 1 个 key」。<b>第一次跑（key 不存在）返回 <code class="inline">0</code>；如果你已经做过第 7 节、榜上有数据，会返回 <code class="inline">1</code>。</b>两种都正常。<b>为什么必须先 DEL：<code class="inline">ZADD</code> 是覆盖分数，但不会删掉不在参数里的成员</b>——第 7 节留下的 5 号还在榜上，接着敲本段就会多出一个成员，<code class="inline">ZREVRANGE 0 2</code> 的结果就和下面不一样了。</div>
 <div class="ok"><b>五条命令背后是五个「形状」——选错形状，后面全是补丁：</b><br>① <b>String</b>：整个值一起读写，计数、开关、缓存一个 JSON。<br>② <b>Hash</b>：只想改一个字段时不重写整条（<code class="inline">HSET reader:1 status 0</code>）。<br>③ <b>List</b>：需要顺序和两端进出，<code class="inline">LTRIM</code> 顺手把长度钉死在 3，老的自然淘汰。<br>④ <b>Set</b>：去重 + 交并差，「两本书共同标签」不用写循环。<br>⑤ <b>ZSet</b>：成员带分数，<b>排名是它的原生能力</b>，不用你排序。<br><br><b>判断口诀：要「一个值」用 String，要「字段」用 Hash，要「顺序」用 List，要「去重/集合运算」用 Set，要「排名」用 ZSet。</b></div>
 <p><b>第 3 题 · TTL 的四个数字</b></p>
 <div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre>SET stock:2 5 EX 10
@@ -891,10 +939,14 @@ from decimal import Decimal
 import redis
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "day33"))
 from models import Book, engine
 
 r = redis.Redis(decode_responses=True)
 KEY = "book:2"
+NULL = "__NULL__"                      # 空值哨兵，和真实数据分开
 
 
 def to_cache(b: Book) -&gt; dict:
@@ -910,17 +962,19 @@ def from_cache(d: dict) -&gt; dict:
 def get_book(book_id: int):
     key = f"book:{book_id}"
     cached = r.get(key)
+    if cached == NULL:                     # ★ 必须排在 json.loads 前面
+        return None, "cache-null"
     if cached:
-        return json.loads(cached), "cache"
+        return from_cache(json.loads(cached)), "cache"
 
     with Session(engine) as session:
         b = session.scalars(select(Book).where(Book.book_id == book_id)).first()
         if b is None:
-            r.set(key, "__NULL__", ex=60)      # 空值缓存，防穿透
-            return None, "db"
-        data = to_cache(b)
+            r.set(key, NULL, ex=60)        # 空值缓存，防穿透
+            return None, "db-null"
+        data = to_cache(b)                 # 此时 price 已是 str，存得进去
     r.set(key, json.dumps(data), ex=300)
-    return data, "db"
+    return from_cache(data), "db"          # 还给调用方的是 Decimal
 
 
 r.delete(KEY)
@@ -929,10 +983,13 @@ for i in range(2):
     data, src = get_book(2)
     cost = (time.perf_counter() - t0) * 1000
     print(f"第 {i+1} 次 {src:5s} {cost:7.3f} ms  price={data['price']!r}")</pre></div>
-<pre class="out">第 1 次 db      1.842 ms  price=Decimal('23.00')
-第 2 次 cache   0.187 ms  price=Decimal('23.00')</pre>
+<pre class="out">第 1 次 db      0.74 ms  price=Decimal('23.00')
+第 2 次 cache   0.08 ms  price=Decimal('23.00')</pre>
+<div class="note"><b>这两个耗时是你 12-08 用 <code class="inline">bench_query.py</code> 在这台机器上实测的</b>（<code class="inline">book:2</code> 查库 0.74 ms / 命中 0.08 ms）。<b>本段简版没加互斥锁，第一次会略快一点，量级一致。</b>换台机器、换个库大小都会变，<b>但「第一次明显大于第二次」不变</b>。<b><code class="inline">engine</code> 已经在模块级建好（<code class="inline">from models import engine</code>），连接池是复用的，所以那个 0.74 ms 里没有建连成本。</b><br><br><b>头上那三行 <code class="inline">sys.path</code> 不能省：</b><code class="inline">day33/</code> 和 <code class="inline">day34/</code> 是兄弟目录，Python 只把「脚本所在目录」放进 <code class="inline">sys.path</code>，<b>不认识的兄弟目录一律 <code class="inline">ModuleNotFoundError: No module named 'models'</code></b>——<b>在 day34 目录下跑就必须先把 day33 塞进去</b>。<br><br><b>两次的 <code class="inline">price</code> 都是 <code class="inline">Decimal</code>——这是本段要验证的重点。</b>如果你看到的是 <code class="inline">'23.00'</code> 带引号，说明 <code class="inline">from_cache</code> 没被调用（下一段第一个坑就是这个）。</div>
+<div class="danger"><b>原版有两处会真出问题，都已修：</b><br>
+① <b><code class="inline">if cached:</code> 挡不住空值哨兵。</b><code class="inline">"__NULL__"</code> 是<b>非空字符串、truthy</b>，所以「第一次查不到 → 写了哨兵 → 第二次再查同一个 id」会走进 <code class="inline">json.loads("__NULL__")</code>，报<br><code class="inline">JSONDecodeError: Expecting value: line 1 column 1 (char 0)</code><br><b>必须先判 <code class="inline">cached == NULL</code> 再 <code class="inline">json.loads</code>。</b>顺序反了就是线上事故——<b>正常 id 全好，只有查不存在的 id 才崩</b>，测的时候最容易漏。<br>
+② <b><code class="inline">from_cache</code> 定义了却一次都没调用</b>（原版两个 return 直接给 <code class="inline">data</code> / <code class="inline">json.loads(cached)</code>），所以打印出来是 <code class="inline">price='23.00'</code> <b>字符串</b>，不是 <code class="inline">Decimal('23.00')</code>。<b>钱一旦变成字符串，后面 <code class="inline">price * 0.9</code> 要么 <code class="inline">TypeError</code>，要么被当字符串拼起来。</b><b>写「存/取」两个转换函数时，两边都要真的调用一次，只定义不调用等于没写。</b></div>
 <div class="danger"><b>不加 <code class="inline">str()</code> 就是这一行报错：</b><br><code class="inline">TypeError: Object of type Decimal is not JSON serializable</code><br><b>JSON 标准里只有数字、字符串、布尔、null、数组、对象，没有 Decimal。</b>而 <code class="inline">json.dumps</code> 只认那几个类型。<br><br><b>三种解法，代价各不相同：</b><br>① <code class="inline">json.dumps(data, default=str)</code> → 存成 <code class="inline">"23.00"</code> 字符串，读回来要自己 <code class="inline">Decimal()</code>。<b>推荐，精度不丢。</b><br>② <code class="inline">default=float</code> → 变成 <code class="inline">23.0</code>。<b>钱就别这么干</b>，0.1+0.2 那种事迟早来找你。<br>③ 干脆 <code class="inline">pickle</code> → 能保留 Decimal，但<b>只有 Python 能读</b>，而且反序列化有安全风险。<b>跨语言场景禁用。</b></div>
-<div class="note"><b>两次耗时差一个数量级就说明缓存生效了。</b>第一次是「建连接 + 发 SQL + 走网络 + 反序列化行」；第二次只是「一次 Redis GET + 一次 json.loads」。<b>但注意：这里 <code class="inline">Session(engine)</code> 每次新建，连接池是复用的，所以第一次那 1.8 ms 已经排除了建连成本。</b>真要比，就把 <code class="inline">engine</code> 提到模块级（你现在就是这么写的）。</div>
 <p><b>第 7 题 · 日榜与周榜</b></p>
 <div class="codebox run mac" data-run="redis-cli"><button class="copy">复制</button><pre># 每次借书，给当天榜单加分（ZINCRBY 回的是「加分后的分数」，带引号的字符串）
 ZINCRBY book:hot:2026-12-07 1 2

@@ -14,6 +14,7 @@ from models import Book, engine
 
 r = redis.Redis(decode_responses=True)
 KEY = "book:2"
+NULL = "__NULL__"
 
 def to_cache(b: Book) -> dict:
     # Decimal 需要先转字符串，才能 json.dumps
@@ -26,18 +27,20 @@ def from_cache(d: dict) -> dict:
 def get_book(book_id: int):
     key = f"book:{book_id}"
     cached = r.get(key)
+    if cached == NULL:            # ★ 先判哨兵，它不能进 json.loads
+        return None, "cache-null"
     if cached:
-        return json.loads(cached), "cache"
+        return from_cache(json.loads(cached)), "cache"
 
     with Session(engine) as session:
         b = session.scalars(select(Book).where(Book.book_id == book_id)).first()
         if b is None:
             r.set(key, "__NULL__", ex=60)     # 空值缓存，防穿透
-            return None, "db"
+            return None, "db-null"
         data = to_cache(b)
 
-    r.set(key, json.dumps(data), ex=30)
-    return data, "db"
+    r.set(key, json.dumps(data), ex=300)
+    return from_cache(data), "db"
 
 r.delete(KEY)
 for i in range(2):

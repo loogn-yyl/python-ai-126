@@ -184,7 +184,7 @@
 <tr><td>连接</td><td><code>db.py</code></td><td>D033</td><td>引擎与 Session 工厂，全局只建一次</td></tr>
 <tr><td>模型</td><td><code>models.py</code></td><td>D029 / D033</td><td>四张表映射成类，字段类型要对</td></tr>
 <tr><td>缓存</td><td><code>cache.py</code></td><td>D034</td><td>前缀、序列化、防击穿、抖动 TTL</td></tr>
-<tr><td>业务</td><td><code>service.py</code></td><td>D030–D034</td><td>借书还书：事务 + 条件更新 + 缓存失效</td></tr>
+<tr><td>业务</td><td><code>service.py</code></td><td>D030–D034</td><td>借书还书：事务 + 条件更新 + 缓存失效 + 榜单累加</td></tr>
 <tr><td>入口</td><td><code>main.py</code></td><td>D030</td><td>五个子命令，把功能跑给人看</td></tr>
 </table>
 <h3>三条硬性要求</h3>
@@ -209,7 +209,7 @@ pip install pymysql sqlalchemy cryptography redis</pre></div>
 ├── config.py              # 连接参数 + 缓存前缀 + TTL 常量
 ├── db.py                  # engine / SessionLocal / get_session
 ├── models.py              # Publisher / Book / Reader / Loan
-├── cache.py               # 带前缀的 Cache 类：get / set / delete / lock
+├── cache.py               # 带前缀的 Cache 类：get / set / delete / lock / zincrby / ztop
 ├── service.py             # seed / get_book / borrow / give_back / hot_books
 ├── main.py                # 命令行入口：argparse 五个子命令
 └── notes.md               # 本周复盘笔记</pre></div>
@@ -402,24 +402,37 @@ class Cache:
         self.r.delete(self._k(f"lock:{name}"))
 
     def wait_and_retry(self, key: str, tries: int = 20, gap: float = 0.05):
-        """没抢到锁的请求：小睡一下再读缓存，读到了就用。"""
+        """没抢到锁的请求：小睡一下再读缓存。返回 (是否命中, 值)。
+
+        必须把「命中」和「值」一起返回——因为命中空值缓存时值是 None，
+        只看值分不出「等到了但没有这条数据」和「一直没等到」。
+        """
         for _ in range(tries):
             time.sleep(gap)
             hit, val = self.get(key)
             if hit:
-                return val
-        return None
+                return True, val
+        return False, None
+
+    def zincrby(self, key: str, amount: int, member: str) -&gt; float:
+        """ZSET 分数自增。走这个方法，前缀才会被加上。"""
+        return self.r.zincrby(self._k(key), amount, member)
+
+    def ztop(self, key: str, n: int = 5) -&gt; list[tuple[str, float]]:
+        """取分数最高的 n 个成员，返回 [(成员, 分数)]。"""
+        raw = self.r.zrevrange(self._k(key), 0, n - 1, withscores=True)
+        return [(member, score) for member, score in raw]
 
 
 cache = Cache()</pre></div>
-<div class="ok"><b>三个设计点值得单独记：</b><br>① <code>decode_responses=True</code> —— 不加这个，<code>r.get()</code> 返回的是 <code>b'{"id": 3}'</code>，<code>json.loads</code> 直接报 <code>TypeError</code>。<b>这是新手第一个 redis-py 报错。</b><br>② <code>set_null</code> 用独立的 <code>NULL_TTL</code>（60 秒）—— 空值缓存如果也设 300 秒，这 5 分钟里就算数据真被创建了也读不到。<b>空值必须短。</b><br>③ <code>delete_pattern</code> 用 <code>scan_iter</code> 而不是 <code>keys()</code> —— 第 17 题考过，<code>KEYS</code> 单线程阻塞。</div>
+<div class="ok"><b>四个设计点值得单独记：</b><br>① <code>decode_responses=True</code> —— 不加这个，<code>r.get()</code> 返回的是 <code>b'{"id": 3}'</code>，<code>json.loads</code> 直接报 <code>TypeError</code>。<b>这是新手第一个 redis-py 报错。</b><br>② <code>set_null</code> 用独立的 <code>NULL_TTL</code>（60 秒）—— 空值缓存如果也设 300 秒，这 5 分钟里就算数据真被创建了也读不到。<b>空值必须短。</b><br>③ <code>delete_pattern</code> 用 <code>scan_iter</code> 而不是 <code>keys()</code> —— 第 17 题考过，<code>KEYS</code> 单线程阻塞。<b>它在项目里只用在 seed 重建后清一遍缓存；借还书只删单品 key</b>。排行榜是 ZSET，<code>zincrby</code> 自带重排，<b>不需要「删掉重建」</b>——真删了分数就归零了；<br>④ <b><code>zincrby</code> / <code>ztop</code> 也包进这个类，不是多此一举。</b>如果图省事在业务代码里直接写 <code>cache.r.zincrby("hot:books", ...)</code>，那个 key 就<b>不带前缀</b>了；而 <code>delete_pattern("hot:*")</code> 内部会补成 <code>lib:hot:*</code>，<b>永远扫不到它</b>。等你哪天想把榜单清零，会发现删了个空、<b>排行榜成了赶不走的脏数据</b>。<b>前缀这件事，只要有一处绕过封装就整条链失效。</b></div>
 <div class="warn"><b>「先删缓存再改库」是错的，那「先改库再删缓存」就万无一失吗？</b><br>不是。极端情况下仍有一个窗口：<br>线程 A 读缓存未命中 → 读库拿到旧值 → <b>此时线程 B 改库并删了缓存</b> → A 才把旧值写进缓存。<b>脏数据留在缓存里，直到 TTL 到期。</b><br><br><b>三种缓解：</b><br>① <b>TTL 兜底</b>——脏数据最多活一个 TTL，这是我们已经在做的；<br>② <b>延迟双删</b>——改库后删一次，过 500ms 再删一次（赌读线程已经写完了）；<br>③ <b>Cache Aside + 消息队列</b>——把删除动作投递到队列，失败重试，保证最终删掉。<br><br><b>这个项目用①就够了。知道有②③这回事就行，别为了消灭一个极小概率的窗口把系统搞复杂。</b></div>
 </section>
 
 <section>
   <h2><span class="n">7</span>业务层：借书这一个函数，把事务、锁、缓存全用上了</h2>
 <p><b>先看「查书」——最标准的 Cache Aside（旁路缓存）模式。</b>读的时候先问缓存，缓存没有才查库，查到了顺手写回缓存。</p>
-<div class="codebox run py" data-run="service.py"><button class="copy">复制</button><pre># service.py（片段一：查书，带防穿透和防击穿）
+<div class="codebox run py" data-run="service.py · 片段一"><button class="copy">复制</button><pre># service.py（片段一：查书，带防穿透和防击穿）
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
@@ -438,8 +451,8 @@ def get_book(book_id: int) -&gt; dict | None:
 
     # 缓存没命中：先抢锁，只有一个请求去查库，其余等着复用结果
     if not cache.lock(key):
-        val = cache.wait_and_retry(key)
-        if val is not None:
+        hit, val = cache.wait_and_retry(key)
+        if hit:
             print(f"[等锁复用] {key}")
             return val
         # 等不到就自己查，别卡死
@@ -469,8 +482,8 @@ def get_book(book_id: int) -&gt; dict | None:
         cache.unlock(key)</pre></div>
 <div class="note"><b>注意 <code>price</code> 转成了 <code>str</code>。</b><code>Decimal</code> 对象 <code>json.dumps</code> 会直接抛 <code>TypeError: Object of type Decimal is not JSON serializable</code>。<br><b>为什么不用 <code>float(book.price)</code>：</b>那等于把定点数又变回浮点，23.00 可能变成 22.999999。<b>金额转字符串，前端自己格式化。</b></div>
 <p><b>再看「借书」——这是整个项目的核心，四个动作必须在一个事务里。</b></p>
-<div class="codebox run py" data-run="service.py"><button class="copy">复制</button><pre># service.py（片段二：借书，防超卖）
-from sqlalchemy import update
+<div class="codebox run py" data-run="service.py · 片段二"><button class="copy">复制</button><pre># service.py（片段二：借书，防超卖）
+from sqlalchemy import select, update
 
 from models import Loan
 
@@ -491,19 +504,23 @@ def borrow(reader_id: int, book_id: int) -&gt; dict:
             # 要么书不存在，要么库存已经是 0
             raise StockEmpty(f"book_id={book_id} 库存不足或不存在")
 
+        # 顺手把书名取出来，待会儿要给排行榜用
+        title = s.scalar(select(Book.title).where(Book.id == book_id))
+
         loan = Loan(book_id=book_id, reader_id=reader_id)
         s.add(loan)
         s.flush()                                  # 拿自增 id，事务还没提交
 
     # 事务提交成功之后，才让缓存失效
-    cache.delete(f"book:{book_id}", "book:list")
-    cache.delete_pattern("hot:*")
+    cache.delete(f"book:{book_id}")
+    # 排行榜是 ZSET：zincrby 自己会重排，不需要删掉重建
+    cache.zincrby("hot:books", 1, title)
     print(f"[缓存失效] 已删除 book:{book_id}")
     return {"loan_id": loan.id, "book_id": book_id, "reader_id": reader_id}</pre></div>
 <div class="ok"><b>这段代码里藏着一个面试高频点：为什么不能写成「先 SELECT 查库存，再 UPDATE 减一」？</b><br><br>因为两个人在两个事务里，<b>可能都查到 <code>stock=1</code>，然后都认为是 1→0，各减一次</b>——结果库存变成 -1，超卖了。<br><br><b>而 <code>UPDATE ... WHERE stock &gt; 0</code> 是让数据库在同一行的原子操作里完成「判断 + 扣减」</b>：加锁、判断、修改、释放，中间插不进任何人。扣不动就 <code>rowcount=0</code>，我们据此报错。<br><br><b>这比 <code>SELECT ... FOR UPDATE</code> 更好，因为：</b><br>· 只有一条 SQL，少一次往返；<br>· <code>FOR UPDATE</code> 会一直持有行锁到事务结束，<b>锁的时间更长</b>；<br>· 条件更新拿到 <code>rowcount</code> 就够了，<b>不需要把行读回 Python</b>。<br><br><b>什么时候才非用 <code>FOR UPDATE</code>：</b>你要「读出来、算一算、再写回去」，而这个计算 Python 才能做（比如按会员等级算折扣）。<b>那才需要锁住整行。</b></div>
 <div class="warn"><b>另一个必须注意的点：<code>cache.delete</code> 写在 <code>with</code> 块外面。</b><br>如果写在块里面，事务还没提交就删了缓存——万一后面提交失败回滚了，<b>缓存已经空了，别人读库拿到的是旧数据并写回缓存，脏数据照样留着</b>。<br><b>顺序铁律：库改成功 → 提交成功 → 再删缓存。</b></div>
 <p>还书和排行榜，把剩下的知识点收个尾。</p>
-<div class="codebox run py" data-run="service.py"><button class="copy">复制</button><pre># service.py（片段三：还书 + 热门榜）
+<div class="codebox run py" data-run="service.py · 片段三"><button class="copy">复制</button><pre># service.py（片段三：还书 + 热门榜）
 from datetime import datetime
 
 from sqlalchemy import update
@@ -525,27 +542,22 @@ def give_back(loan_id: int) -&gt; dict:
                   .values(stock=Book.stock + 1))
         book_id = loan.book_id
 
-    cache.delete(f"book:{book_id}", "book:list")
+    cache.delete(f"book:{book_id}")
     return {"loan_id": loan_id, "book_id": book_id, "stock_added": 1}
 
 
 def hot_books(top: int = 5) -&gt; list[tuple[str, int]]:
-    """用 ZSET 做借阅次数排行榜：ZINCRBY 在借书时累加。"""
-    key = "hot:books"
-    raw = cache.r.zrevrange(key, 0, top - 1, withscores=True)
-    return [(name, int(score)) for name, score in raw]
-
-
-def bump_hot(title: str):
-    """借书成功时调用，把这本书的分数 +1（ZSET 的原子自增）。"""
-    cache.r.zincrby("hot:books", 1, title)</pre></div>
+    """用 ZSET 做借阅次数排行榜：分数在 borrow 里用 ZINCRBY 累加。"""
+    return [(name, int(score)) for name, score in cache.ztop("hot:books", top)]</pre></div>
+<div class="note"><b>为什么排行榜的累加写在 <code>borrow()</code> 里，而不是写在外面的 <code>main.py</code>：</b><br>因为它属于「借书成功」这件事的一部分。<b>写在外面，下周加 FastAPI 路由时就得记得再调一次</b>——忘一次，网页端借的书就不进榜，而且这种漏不会报错，只会悄悄少数据。<b>凡是「业务成功之后必然发生的事」，都要收进业务函数里。</b></div>
 <div class="note"><b>为什么排行榜用 ZSET 而不是 SQL 的 <code>GROUP BY ... ORDER BY COUNT(*)</code>：</b><br>排行榜是「每次打开首页都要看」的东西，用 SQL 就得每次扫 <code>loan</code> 全表做聚合，<b>数据一多就是几秒</b>。<br>ZSET 是<b>有序集合</b>，插入时就维护好顺序，<code>ZREVRANGE 0 4</code> 取前 5 名是 <b>O(log N + 5)</b>，几乎是常数时间。<br><br><b><code>ZINCRBY</code> 这个命令本身就是「排行榜」三个字的答案</b>——分数加一、自动重排，一行搞定。这也是 Redis 五种结构里 ZSET 存在的唯一理由。（其他四种：String 做缓存、Hash 做对象、List 做队列、Set 做去重/交集。）</div>
 </section>
 
 <section>
   <h2><span class="n">8</span>跑通：五个命令，从空库到排行榜</h2>
-<p><b>先造数据。</b><code>seed</code> 会建表 + 灌数据，并且<b>每次都先删表再建</b>，所以可以反复跑。<b>书目沿用 D030 那 12 本</b>（书名、作者、价格、分类都对得上），<b>但字段名按本项目的模型来</b>——是 <code class="inline">id / title / stock</code>，<b>不是</b> D029 那套 <code class="inline">book_id / total_copies / available</code>。<b>所以不能把 D030 的 INSERT 语句直接粘过来，要照着下面这个格式改。</b></p>
-<div class="codebox run py" data-run="service.py"><button class="copy">复制</button><pre># service.py（片段四：seed，建表 + 灌数据）
+<p><b>先造数据。</b><code>seed</code> 会建表 + 灌数据，并且<b>每次都先删表再建、顺手把缓存也一起清掉</b>，所以可以反复跑。<b>12 本书里有 3 本是本课验收要用的</b>（1 号《三体》库存 4、2 号《数据库系统概念》库存 2、3 号《活着》库存 5），<b>其余 9 本把书目凑满</b>；8 位读者从张三到郑十，<b>第 8 节并发测试要用的 3 号就是王五</b>。<br><br><b>字段名按本项目的模型来</b>——是 <code class="inline">id / title / stock</code>，<b>不是</b> D029 那套 <code class="inline">book_id / total_copies / available</code>。<b>所以不能把 D030 的 INSERT 语句直接粘过来，要照着下面这个格式写。</b></p>
+<div class="codebox run py" data-run="service.py · 片段四"><button class="copy">复制</button><pre># service.py（片段四：seed，建表 + 灌数据）
+from cache import cache
 from db import SessionLocal, engine
 from models import Base, Book, Publisher, Reader
 
@@ -568,20 +580,47 @@ def seed():
                  stock=2, category="计算机", publisher_id=pubs[2].id),
             Book(title="活着", author="余华", price="28.00", stock=5,
                  category="小说", publisher_id=pubs[0].id),
-            # …… 共 12 本，其余按 D030 的 seed.sql 补齐
+            Book(title="算法导论", author="科尔曼", price="128.00", stock=2,
+                 category="计算机", publisher_id=pubs[2].id),
+            Book(title="Python编程 从入门到实践", author="埃里克·马瑟斯",
+                 price="89.00", stock=6, category="计算机",
+                 publisher_id=pubs[2].id),
+            Book(title="深入理解计算机系统", author="布莱恩特", price="139.00",
+                 stock=2, category="计算机", publisher_id=pubs[3].id),
+            Book(title="百年孤独", author="马尔克斯", price="39.50", stock=3,
+                 category="外国文学", publisher_id=pubs[5].id),
+            Book(title="人类简史", author="尤瓦尔·赫拉利", price="68.00",
+                 stock=4, category="历史", publisher_id=pubs[4].id),
+            Book(title="西游记", author="吴承恩", price="49.00", stock=2,
+                 category="古典文学", publisher_id=pubs[0].id),
+            Book(title="三体Ⅲ·死神永生", author="刘慈欣", price="38.00",
+                 stock=3, category="科幻", publisher_id=pubs[1].id),
+            Book(title="重构", author="马丁·福勒", price="79.00", stock=1,
+                 category="计算机", publisher_id=pubs[2].id),
+            Book(title="未来简史", author="尤瓦尔·赫拉利", price="68.00",
+                 stock=2, category="历史", publisher_id=pubs[4].id),
         ])
         s.add_all([
-            Reader(name="张伟", phone="13800000001"),
-            Reader(name="李娜", phone="13800000002"),
-            # …… 共 8 位
+            Reader(name="张三", phone="13800001111"),
+            Reader(name="李四", phone="13900002222"),
+            Reader(name="王五", phone="13700003333"),
+            Reader(name="赵六", phone="13600004444"),
+            Reader(name="孙七", phone="13500005555"),
+            Reader(name="周八", phone="13400006666"),
+            Reader(name="吴九", phone="13300007777"),
+            Reader(name="郑十", phone="13200008888"),
         ])
+
+    # 重建了库就必须清掉旧缓存，否则 show 会读到上一次的库存
+    cache.delete_pattern("*")
     print("重建完成：6 家出版社 / 12 本书 / 8 位读者")</pre></div>
+<div class="warn"><b>seed 最后那句 <code class="inline">cache.delete_pattern("*")</code> 不是洁癖，是防脏读。</b>实测踩到过：把三体借光（库里库存变 0）→ 重跑 <code class="inline">seed</code>（库里回到 4）→ 再 <code class="inline">show 1</code>，<b>它命中了上一次留下的缓存，显示库存 0</b>——因为 seed 只重建了库，全程没碰 Redis。<b>所以「可以反复跑」的前提是连缓存一起清</b>，否则越跑越乱。<br><b>顺带一条铁律：凡是绕过业务代码去改库的地方（重建、导数、手工 UPDATE、运维修数据），都必须同步让缓存失效。</b>光靠 service 里那几个 <code class="inline">cache.delete</code> 只管得住程序自己。</div>
 <div class="codebox run py" data-run="main.py"><button class="copy">复制</button><pre># main.py
 import argparse
 import sys
 
-from service import (StockEmpty, borrow, bump_hot, get_book,
-                     give_back, hot_books, seed)
+from service import (StockEmpty, borrow, get_book, give_back,
+                     hot_books, seed)
 from db import SessionLocal
 from models import Book
 
@@ -607,7 +646,6 @@ def cmd_borrow(args):
         b = s.get(Book, args.book_id)
         print(f"借阅成功：loan_id={r['loan_id']}  "
               f"《{b.title}》 剩余库存 {b.stock}")
-        bump_hot(b.title)
     return 0
 
 
@@ -623,7 +661,13 @@ def cmd_seed(args):
 
 
 def cmd_return(args):
-    print(give_back(args.loan_id))
+    try:
+        r = give_back(args.loan_id)
+    except ValueError as e:
+        print(f"还书失败：{e}")
+        return 1
+    print(f"归还成功：loan_id={r['loan_id']}  "
+          f"book_id={r['book_id']}  库存 +1")
     return 0
 
 
@@ -659,20 +703,22 @@ python main.py show 1
 python main.py borrow 1 1
 python main.py show 1</pre></div>
 <pre class="out">重建完成：6 家出版社 / 12 本书 / 8 位读者
-[缓存未命中] 从数据库读 lib:book:1，写入 TTL=337s
+[缓存未命中] 从数据库读 book:1，写入 TTL=337s
 《三体》 刘慈欣  库存 4  定价 23.00  出版社 重庆出版社
-[缓存命中] lib:book:1
+[缓存命中] book:1
 《三体》 刘慈欣  库存 4  定价 23.00  出版社 重庆出版社
 [缓存失效] 已删除 book:1
 借阅成功：loan_id=1  《三体》 剩余库存 3
-[缓存未命中] 从数据库读 lib:book:1，写入 TTL=318s
+[缓存未命中] 从数据库读 book:1，写入 TTL=318s
 《三体》 刘慈欣  库存 3  定价 23.00  出版社 重庆出版社</pre>
-<div class="ok"><b>这份输出里要盯住四件事，它们分别证明一个机制生效了：</b><br>① <b>第二次 <code>show</code> 是「缓存命中」</b>——只打印一行 key，<b>没有再出现「从数据库读」</b>，说明缓存真的生效了。<b>注意命中时不会打印 TTL</b>：337 和 318 不是同一个 key 在倒计时，是<b>两次写入各自算出来的随机 TTL</b>（见 ④）；<br>② <b><code>borrow</code> 之后出现了「缓存失效」</b>——说明写操作确实清了缓存。<b>注意它打印的是 <code class="inline">book:1</code>，而上面缓存用的是 <code class="inline">lib:book:1</code></b>：日志里写的是「逻辑名」，<code class="inline">Cache.delete()</code> 内部会加上 <code class="inline">KEY_PREFIX</code> 再去删，<b>删的是同一个 key，不是删错了</b>；<br>③ <b>紧接着的 <code>show</code> 又是「未命中」，且库存变成 3</b>——这才叫真正读到了新值，而不是缓存里那个 4；<br>④ <b>TTL 是 337 和 318 这种「非整数」</b>——300 加上 0~60 的随机数，<b>抖动生效了</b>。如果你的 TTL 一直是 300，说明抖动那段没写对。</div>
-<p><b>再验两件更要紧的事：不超卖、不漏还。</b></p>
-<div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre># 库存只有 3 了，连借 5 次，看会不会超卖
-for i in $(seq 1 5); do python main.py borrow 2 1; done</pre></div>
-<pre class="out">借阅成功：loan_id=2  《三体》 剩余库存 2
+<div class="ok"><b>这份输出里要盯住四件事，它们分别证明一个机制生效了：</b><br>① <b>第二次 <code>show</code> 是「缓存命中」</b>——只打印一行 key，<b>没有再出现「从数据库读」</b>，说明缓存真的生效了。<b>注意命中时不会打印 TTL</b>：337 和 318 不是同一个 key 在倒计时，是<b>两次写入各自算出来的随机 TTL</b>（见 ④）；<br>② <b><code>borrow</code> 之后出现了「缓存失效」</b>——说明写操作确实清了缓存。<b>注意这几行打印的都是 <code class="inline">book:1</code>，而不是 Redis 里那个 <code class="inline">lib:book:1</code></b>：日志写的是「逻辑名」，<code class="inline">Cache.delete()</code> 内部才去补 <code class="inline">KEY_PREFIX</code>。<b>删的是同一个 key，不是删错了</b>——但下次你用 <code class="inline">redis-cli</code> 去查、发现名字对不上时，要想起这层差别；<br>③ <b>紧接着的 <code>show</code> 又是「未命中」，且库存变成 3</b>——这才叫真正读到了新值，而不是缓存里那个 4；<br>④ <b>TTL 是 337 和 318 这种「非整数」</b>——300 加上 0~60 的随机数，<b>抖动生效了</b>。如果你的 TTL 一直是 300，说明抖动那段没写对。</div>
+<p><b>先验不超卖。</b>现在三体的库存只剩 3 了，<b>连借 5 次</b>，看它会不会被借成负数。</p>
+<div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre>for i in $(seq 1 5); do python main.py borrow 2 1; done</pre></div>
+<pre class="out">[缓存失效] 已删除 book:1
+借阅成功：loan_id=2  《三体》 剩余库存 2
+[缓存失效] 已删除 book:1
 借阅成功：loan_id=3  《三体》 剩余库存 1
+[缓存失效] 已删除 book:1
 借阅成功：loan_id=4  《三体》 剩余库存 0
 借阅失败：book_id=1 库存不足或不存在
 借阅失败：book_id=1 库存不足或不存在</pre>
@@ -684,6 +730,7 @@ wait</pre></div>
 <div class="note"><code>&amp;</code> 是把命令扔到后台，<code>wait</code> 等全部结束，<b>10 个进程真的同时在抢</b>。<b>结果应该是 0 次成功（库存已经是 0），且没有任何一条报出负数库存。</b><br><b>为什么不用 <code>xargs -P</code>：</b>BSD 的 <code>-I</code> 隐含 <code>-L 1</code>，跟 <code>-P</code> 组合时行为不直观；<code>for</code> + <code>&amp;</code> 在 Mac 和 Linux 上写法完全一样。</div>
 <div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre>python main.py top
 mysql -u root -p library_service -e "SELECT id,title,stock FROM book ORDER BY id LIMIT 3\G"
+python main.py show 1
 redis-cli --scan --pattern 'lib:*' | sort</pre></div>
 <pre class="out">1. 三体  借出 4 次
 *************************** 1. row ***************************
@@ -698,11 +745,21 @@ stock: 2
    id: 3
 title: 活着
 stock: 5
+[缓存未命中] 从数据库读 book:1，写入 TTL=305s
+《三体》 刘慈欣  库存 0  定价 23.00  出版社 重庆出版社
 lib:book:1
-lib:book:2
 lib:hot:books</pre>
 <div class="note"><b>这里用 <code>\G</code> 而不是默认的表格输出，是因为中文会把对齐搞乱。</b><code>\G</code> 是「竖排」：每行一个字段，<b>不用管列宽</b>。中文表格的对齐问题在终端里是通病——冒号前那个空格数由最长的字段名决定（<code>title</code>/<code>stock</code> 都是 5 个字符，所以 <code>id</code> 前面补 3 个空格），<b>肉眼数是数不准的，用 <code>\G</code> 一劳永逸。</b></div>
-<div class="purple"><b>这一步在做「三处对账」：</b><br>· <b>排行榜说三体借了 4 次 → 数据库里库存从 4 减到 0</b>，正好 4 本，对上了。（第 4、5 次借失败时我们<b>没有</b>调 <code>bump_hot</code>，所以分数没被虚增——这是对的）；<br>· <b>活着的库存还是 5、排行榜里根本没有它</b>——<b>ZSET 只记被 <code>ZINCRBY</code> 过的成员，没人借过的书压根不在这个 key 里</b>，所以不会出现「0 次借阅」这种占位项；<br>· <b>Redis 里只有 3 个 key</b>（book:1、book:2、hot:books），没有多出来的垃圾——<b>说明前缀统一、没有漏删</b>。<br><br><b>「对账」这个动作要养成习惯：同一件事在库里、在缓存里、在日志里各是什么数，三者对不上就一定有 bug。</b>这周踩过的每一个坑，本质上都是某处对不上。</div>
+<div class="purple"><b>这一步在做「三处对账」：</b><br>· <b>排行榜说三体借了 4 次 → 数据库里库存从 4 减到 0</b>，正好 4 本，对上了。（借失败的那几次，<code>borrow()</code> 在 <code>raise StockEmpty</code> 那行就退出了，<b>根本走不到 <code>zincrby</code></b>，所以分数没被虚增——这是对的）；<br>· <b>活着的库存还是 5、排行榜里根本没有它</b>——<b>ZSET 只记被 <code>ZINCRBY</code> 过的成员，没人借过的书压根不在这个 key 里</b>，所以不会出现「0 次借阅」这种占位项；<br>· <b>Redis 里只有 2 个 key</b>：<code class="inline">lib:book:1</code> 和 <code class="inline">lib:hot:books</code>。<b>2 号书从头到尾没被读过，所以它的缓存压根没生成</b>——不是漏删，是没写过；<br>· <b>这两个 key 都带 <code class="inline">lib:</code>，而日志里打印的一律不带</b>——前缀只在 <code class="inline">Cache</code> 内部补，业务侧永远看不见。<b>所以用 <code class="inline">redis-cli</code> 手动查时要记得自己加 <code class="inline">lib:</code></b>：直接敲 <code class="inline">GET book:1</code> 会返回 <code class="inline">(nil)</code>，让人误以为缓存根本没写进去。<br><br><b>「对账」这个动作要养成习惯：同一件事在库里、在缓存里、在日志里各是什么数，三者对不上就一定有 bug。</b>这周踩过的每一个坑，本质上都是某处对不上。</div>
+<p><b>最后补一条还书。</b>上面那五条命令其实没覆盖 <code class="inline">return</code>，但它在验收标准里——而且它会把库存加回去，<b>所以要放在上面那些对账之后再跑</b>，别打乱前面的数。</p>
+<div class="codebox run dev" data-run="项目目录 · 已激活 venv"><button class="copy">复制</button><pre>python main.py return 1
+python main.py show 1
+python main.py return 1</pre></div>
+<pre class="out">归还成功：loan_id=1  book_id=1  库存 +1
+[缓存未命中] 从数据库读 book:1，写入 TTL=342s
+《三体》 刘慈欣  库存 1  定价 23.00  出版社 重庆出版社
+还书失败：loan_id=1 已经还过了</pre>
+<div class="note"><b>这两件事要盯住：</b><br>① <b>库存从 0 回到 1</b>——<code class="inline">give_back</code> 把 <code class="inline">return_date</code> 填上、把 <code class="inline">stock</code> 加回去，两件事在同一个事务里，要么都成要么都不成；<br>② <b>再还一次打印的是「已经还过了」，不是一屏红色 traceback</b>——因为 <code class="inline">main.py</code> 的 <code class="inline">cmd_return</code> 捕获了 <code class="inline">ValueError</code>。<b>如果你看到 traceback，说明那圈 try/except 漏了。</b>顺便注意它<b>退出了但退出码是 1</b>，脚本里可以用 <code class="inline">$?</code> 判断成败。</div>
 </section>
 
 <section>
@@ -742,7 +799,7 @@ lib:hot:books</pre>
 
 ## 项目跑通记录
 - seed / show / borrow / return / top 五个命令都能跑
-- 不超卖验证：库存 4 的书连借 5 次，成功 4 次失败 1 次，库存停在 0
+- 不超卖验证：库存 4 的三体一共借了 6 次（1 + 5），只成功 4 次，库存停在 0 不是 -1
 - 缓存验证：borrow 之后 show 是「未命中」，读到的是新库存
 - 排行榜：ZSET 里三体的分数是 4
 
@@ -753,14 +810,16 @@ lib:hot:books</pre>
 ## 下周要用的东西
 - FastAPI（Web 框架）
 - 把 service.py 包成 HTTP 接口</pre></div>
-<div class="ok"><b>项目验收标准（四条，缺一条都不算完成）：</b><br>① 五个子命令全部能跑，输出和本课一致；<br>② <b>库存 4 的书连借 5 次，成功 4 次、失败 1 次、库存停在 0</b>——不超卖；<br>③ <b><code>borrow</code> 之后紧跟的 <code>show</code> 显示「未命中」且库存是新的</b>——缓存失效生效；<br>④ <b>整份代码里搜不到一处 SQL 字符串拼接</b>（<code>grep -n 'execute(f"' *.py</code> 应该无输出）。</div>
+<div class="ok"><b>项目验收标准（四条，缺一条都不算完成）：</b><br>① 五个子命令全部能跑，输出和本课一致；<br>② <b>库存 4 的三体一共借了 6 次（先借 1 次、再连借 5 次），只有 4 次成功、库存停在 0 而不是 -1</b>——不超卖；<br>③ <b><code>borrow</code> 之后紧跟的 <code>show</code> 显示「未命中」且库存是新的</b>——缓存失效生效；<br>④ <b>整份代码里搜不到一处 SQL 字符串拼接</b>（<code>grep -n 'execute(f"' *.py</code> 应该无输出）。</div>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day35/database-service
-grep -n 'execute(f"' *.py
+grep -cE 'execute\(' *.py | grep -v ':0$'
+grep -nE '%\s*\(|\.format\(' *.py
 grep -c . requirements.txt
 cd ~/python-learn &amp;&amp; gl "D029-D035 第5周 MySQL 与 Redis" </pre></div>
-<pre class="out">（grep 没有任何输出——这就是「一处拼接都没有」的样子）
+<pre class="out">service.py:2
 
 4</pre>
+<div class="note"><b>这两条 grep 分别查「用了几次 execute」和「有没有拼接」：</b><br>· 第一条输出 <code class="inline">service.py:2</code>——<code class="inline">execute</code> 出现 2 次是正常的（借书的条件更新、还书的库存加回），<b>关键是它的参数是 <code class="inline">update(Book)...</code> 这种表达式对象，不是拼出来的字符串</b>；<br>· 第二条<b>没有任何输出</b>——它查的是 <code class="inline">% (...)</code> 和 <code class="inline">.format(</code>，<b>这两种才是真正的手工拼接写法</b>。空输出就对了。<br><br><b>为什么判据要这么写：</b>只查 <code class="inline">execute(f"</code> 是不够的——<code class="inline">execute("... %s" % (x,))</code> 和 <code class="inline">execute("... {}".format(x))</code> 一样是拼接，<b>但它们不含 <code class="inline">f"</code>，会被漏掉</b>。<b>验收要看「有没有拼接的痕迹」，不是「有没有某个固定写法」。</b><br><br><b>注意 <code class="inline">grep</code> 没匹配时退出码是 1</b>，所以第二条之后别接 <code class="inline">&amp;&amp;</code>，否则后面的命令全不执行。上面是逐行敲，不受影响。</div>
 <div class="note"><b>第三条 <code class="inline">gl</code> 的输出没贴上，因为那串哈希每次都不一样。</b>你会看到类似 <code class="inline">[main 3f9a1c2] D029-D035 第5周 MySQL 与 Redis</code> 加 <code class="inline">9 files changed</code>——<b>方括号里那 7 位是 commit 的短哈希，随机生成，看到 <code class="inline">[main ...]</code> 加你自己的提交信息就说明成功了。</b>上面的 <code class="inline">4</code> 是 <code class="inline">requirements.txt</code> 的行数（pymysql / SQLAlchemy / cryptography / redis 各一行）。</div>
 <div class="purple"><b>第 5 周结束了。回头看这七天，你其实做了三件事：</b><br>· <b>把一个业务问题翻译成表结构</b>（D029–D031）——这是数据建模；<br>· <b>让它快起来、并且不出错</b>（D032）——这是索引与事务；<br>· <b>让代码去操作它，并加一层缓存</b>（D033–D035）——这是后端开发。<br><br><b>这三件事就是「后端工程师」的日常。</b>第 1 天你还在学 <code>print</code> 怎么换行，现在你有了一个带事务、带锁、带缓存失效的完整服务。<br><br><b>下周（第 6 周）FastAPI：把这个 service.py 包成 HTTP 接口。</b>到时候你会发现——<b>业务逻辑一行都不用重写</b>，只是多了一层「把 JSON 转成参数、把结果转成 JSON」的壳。<b>这正是这周坚持分层的原因。</b></div>
 </section>
