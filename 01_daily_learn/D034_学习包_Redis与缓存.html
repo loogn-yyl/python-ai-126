@@ -1394,7 +1394,7 @@ if __name__ == "__main__":
 
 <section>
   <h2><span class="n">9</span>笔记与必做三件事</h2>
-<p>新建 <code class="inline">day34/day34-note.md</code>：</p>
+<p>新建 <code class="inline">day34/day34-note.md</code>（知识点提纲，下面是模板，按你实际跑到的补）：</p>
 <div class="codebox run off" data-run="文本文件"><button class="copy">复制</button><pre>## D034 Redis 与缓存
 - 五种结构：String(缓存/计数) Hash(对象字段) List(最新列表) Set(去重/交并) ZSet(排行榜)
 - TTL 返回 -1 = 没设过期，-2 = key 不存在，这两个别搞混
@@ -1403,14 +1403,16 @@ if __name__ == "__main__":
 - 穿透 = 数据不存在（缓存空值 / 布隆过滤器）
 - 击穿 = 一个热点 key 过期（互斥锁 SET NX / 逻辑过期）
 - 雪崩 = 一批 key 同时过期（TTL 加随机抖动）
-- Decimal 不能 json.dumps → default=str；判断缓存要用 is not None 不能 if cached
+- Decimal 不能 json.dumps → default=str（读回来仍是 str，要继续算钱得手动转回 Decimal）
+- 判断缓存有没有用 is not None，不用 if cached（0、空串都是 falsy）；用了空值哨兵要先判 == NULL
 - 今天踩的坑：&lt;写真实的&gt;</pre></div>
+<p>八道题的过程、命令和<b>结论</b>另记一份 <code class="inline">day34/day34-practice.md</code>——<b>笔记是提纲，练习是记录，两者不混</b>：题目、敲了什么、看到什么、所以说明了什么，四件事都放那边；<b>结论是这一轮才补上的</b>，光有命令和输出，下次翻回来还得自己想一遍。</p>
 <div class="ok"><b>验收标准：</b><br>① <code class="inline">redis-cli ping</code> 回 PONG，五种结构各至少敲过一次；<br>② 第 5 题的命中率对比跑出来了（无空值缓存 vs 有空值缓存）；<br>③ 缓存让查询快了 5 倍以上，且 <code class="inline">TTL book:2</code> 是个正数；<br>④ 能不看笔记说出穿透和击穿的区别在哪。</div>
 <div class="purple"><b>明天是第 5 周最后一天：复盘 + 小项目。</b>小项目叫 <code class="inline">database-service</code>——<b>把这一周的 schema、查询、ORM、缓存、排行榜合成一个能跑的「数据服务」</b>，外加一张 ER 图。<b>今天这三个 .py 文件就是它的零件。</b></div>
 </section>
 
 <footer>
-  <p>📌 D034 的产出是 <b><code>02_practice_and_note/day34/</code></b> 下三个 .py 文件（basic / cache / hot_rank）+ 一份笔记，<code>gl</code> 推上去。</p>
+  <p>📌 D034 的产出是 <b><code>02_practice_and_note/day34/</code></b> 下三个 .py 文件（basic / cache / hot_rank）+ 一份笔记 <code>day34-note.md</code> + 一份练习题记录 <code>day34-practice.md</code>，<code>gl</code> 推上去。</p>
   <p>明天 D035：<b>第 5 周复盘 + 小项目</b>——把 schema、查询、ORM、缓存、排行榜合成一个 <code>database-service</code>，并画一张 ER 图。</p>
 </footer>
 
