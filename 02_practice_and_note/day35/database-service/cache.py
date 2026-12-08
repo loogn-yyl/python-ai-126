@@ -69,13 +69,18 @@ class Cache:
         return [(m, float(s)) for m, s in raw]
 
     def wait_and_retry(self, key: str, tries: int = 20, gap: float = 0.05):
-        """没抢到锁的请求：小睡一下再读缓存，读到了就用。"""
+        """没抢到锁的请求：小睡一下再读缓存。返回 (是否命中, 值)。
+
+        必须把「命中」和「值」一起返回——因为命中空值缓存时值是 None，
+        只看值分不出「等到了但没有这条数据」和「一直没等到」。
+        """
         for _ in range(tries):
             time.sleep(gap)
             hit, val = self.get(key)
             if hit:
-                return val
-        return None
+                return True, val
+        return False, None
+
 
 
 cache = Cache()
