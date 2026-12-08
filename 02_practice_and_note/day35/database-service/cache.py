@@ -59,6 +59,15 @@ class Cache:
     def unlock(self, name: str):
         self.r.delete(self._k(f"lock:{name}"))
 
+    def zincrby(self, key: str, amount: int, member: str) -> float:
+        """ZSET 自增。必须走 _k()，否则这个 key 不带前缀，delete_pattern 永远扫不到。"""
+        return self.r.zincrby(self._k(key), amount, member)
+    
+    def ztop(self, key: str, n: int = 5):
+        """取前 n 名，分数从高到低。"""
+        raw = self.r.zrevrange(self._k(key), 0, n - 1, withscores=True)
+        return [(m, float(s)) for m, s in raw]
+
     def wait_and_retry(self, key: str, tries: int = 20, gap: float = 0.05):
         """没抢到锁的请求：小睡一下再读缓存，读到了就用。"""
         for _ in range(tries):

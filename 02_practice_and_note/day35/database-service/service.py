@@ -1,4 +1,6 @@
 # service.py
+from datetime import datetime
+
 from sqlalchemy import select, update
 from sqlalchemy.orm import joinedload
 
@@ -6,7 +8,6 @@ from cache import cache
 from db import SessionLocal, engine
 from models import Base, Book, Loan, Publisher, Reader
 
-from datetime import datetime
 
 def get_book(book_id: int) -> dict | None:
     key = f"book:{book_id}"
@@ -18,8 +19,8 @@ def get_book(book_id: int) -> dict | None:
 
     # 缓存没命中：先抢锁，只有一个请求去查库，其余等着复用结果
     if not cache.lock(key):
-        val = cache.wait_and_retry(key)
-        if val is not None:
+        hit, val = cache.wait_and_retry(key)
+        if hit:
             print(f"[等锁复用] {key}")
             return val
         # 等不到就自己查，别卡死
@@ -48,6 +49,7 @@ def get_book(book_id: int) -> dict | None:
     finally:
         cache.unlock(key)
 
+
 class StockEmpty(Exception):
     """库存不足。"""
 
@@ -64,15 +66,20 @@ def borrow(reader_id: int, book_id: int) -> dict:
             # 要么书不存在，要么库存已经是 0
             raise StockEmpty(f"book_id={book_id} 库存不足或不存在")
 
+        # 顺手把书名取出来，待会儿要给排行榜用
+        title = s.scalar(select(Book.title).where(Book.id == book_id))
+
         loan = Loan(book_id=book_id, reader_id=reader_id)
         s.add(loan)
         s.flush()                                  # 拿自增 id，事务还没提交
 
     # 事务提交成功之后，才让缓存失效
-    cache.delete(f"book:{book_id}", "book:list")
-    cache.delete_pattern("hot:*")
+    cache.delete(f"book:{book_id}")
+    # 排行榜是 ZSET：zincrby 自己会重排，不需要删掉重建
+    cache.zincrby("hot:books", 1, title)
     print(f"[缓存失效] 已删除 book:{book_id}")
     return {"loan_id": loan.id, "book_id": book_id, "reader_id": reader_id}
+
 
 def give_back(loan_id: int) -> dict:
     with SessionLocal() as s, s.begin():
@@ -87,20 +94,14 @@ def give_back(loan_id: int) -> dict:
                   .values(stock=Book.stock + 1))
         book_id = loan.book_id
 
-    cache.delete(f"book:{book_id}", "book:list")
+    cache.delete(f"book:{book_id}")
     return {"loan_id": loan_id, "book_id": book_id, "stock_added": 1}
 
 
 def hot_books(top: int = 5) -> list[tuple[str, int]]:
-    """用 ZSET 做借阅次数排行榜：ZINCRBY 在借书时累加。"""
-    key = "hot:books"
-    raw = cache.r.zrevrange(key, 0, top - 1, withscores=True)
-    return [(name, int(score)) for name, score in raw]
+    """用 ZSET 做借阅次数排行榜：分数在 borrow 里用 ZINCRBY 累加。"""
+    return [(name, int(score)) for name, score in cache.ztop("hot:books", top)]
 
-
-def bump_hot(title: str):
-    """借书成功时调用，把这本书的分数 +1（ZSET 的原子自增）。"""
-    cache.r.zincrby("hot:books", 1, title)
 
 def seed():
     Base.metadata.drop_all(engine)      # 演示用；生产环境绝不许这么干
@@ -120,11 +121,37 @@ def seed():
                  stock=2, category="计算机", publisher_id=pubs[2].id),
             Book(title="活着", author="余华", price="28.00", stock=5,
                  category="小说", publisher_id=pubs[0].id),
-            # …… 共 12 本，其余按 D030 的 seed.sql 补齐
+            Book(title="算法导论", author="科尔曼", price="128.00", stock=2,
+                 category="计算机", publisher_id=pubs[2].id),
+            Book(title="Python编程 从入门到实践", author="埃里克·马瑟斯",
+                 price="89.00", stock=6, category="计算机",
+                 publisher_id=pubs[2].id),
+            Book(title="深入理解计算机系统", author="布莱恩特", price="139.00",
+                 stock=2, category="计算机", publisher_id=pubs[3].id),
+            Book(title="百年孤独", author="马尔克斯", price="39.50", stock=3,
+                 category="外国文学", publisher_id=pubs[5].id),
+            Book(title="人类简史", author="尤瓦尔·赫拉利", price="68.00",
+                 stock=4, category="历史", publisher_id=pubs[4].id),
+            Book(title="西游记", author="吴承恩", price="49.00", stock=2,
+                 category="古典文学", publisher_id=pubs[0].id),
+            Book(title="三体Ⅲ·死神永生", author="刘慈欣", price="38.00",
+                 stock=3, category="科幻", publisher_id=pubs[1].id),
+            Book(title="重构", author="马丁·福勒", price="79.00", stock=1,
+                 category="计算机", publisher_id=pubs[2].id),
+            Book(title="未来简史", author="尤瓦尔·赫拉利", price="68.00",
+                 stock=2, category="历史", publisher_id=pubs[4].id),
         ])
         s.add_all([
-            Reader(name="张伟", phone="13800000001"),
-            Reader(name="李娜", phone="13800000002"),
-            # …… 共 8 位
+            Reader(name="张三", phone="13800001111"),
+            Reader(name="李四", phone="13900002222"),
+            Reader(name="王五", phone="13700003333"),
+            Reader(name="赵六", phone="13600004444"),
+            Reader(name="孙七", phone="13500005555"),
+            Reader(name="周八", phone="13400006666"),
+            Reader(name="吴九", phone="13300007777"),
+            Reader(name="郑十", phone="13200008888"),
         ])
+
+    # 重建了库就必须清掉旧缓存，否则 show 会读到上一次的库存
+    cache.delete_pattern("*")
     print("重建完成：6 家出版社 / 12 本书 / 8 位读者")
