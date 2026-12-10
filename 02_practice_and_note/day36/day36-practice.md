@@ -90,6 +90,5 @@ DB_HOST=127.0.0.1 DB_PORT=3307 DB_PASS=book1234 python main.py hot
 [缓存失效] 已删除 book:1
 借阅成功：loan_id=1  《三体》 剩余库存 3
 
-usage: main.py [-h] {seed,show,borrow,return,top} ...
-main.py: error: argument cmd: invalid choice: 'hot' (choose from seed, show, borrow, return, top)
+1. 三体  借出 1 次
 ```
