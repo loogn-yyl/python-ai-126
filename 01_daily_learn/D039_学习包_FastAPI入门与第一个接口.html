@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D039 FastAPI 入门与第一个接口 · Python AI 应用开发 126 天</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.docker::before{background:#e0f7fa;color:#00695c;border:1px solid #b2ebf2}
+  .codebox.run.yml::before{background:#fef9c3;color:#854d0e;border:1px solid #fef08a}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">第 6 周 · 星期四</div>
+  <h1>FastAPI 入门：让浏览器能查到你的书</h1>
+  <p>前三天的容器是为了这一刻——把 D035 里的那些函数，暴露成别人能调用的接口。今天先用一本字典，把 HTTP 这一层单独学会。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>⚡ FastAPI</span>    <span>📦 第 6 周 4/7</span>    <span>📖 /docs 白送</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>今天的时间分配</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:40</b><span>把「为什么要有一层 HTTP」想清楚，装上 FastAPI 跑起来</span></div>
+<div class="tl"><b>0:40–1:30</b><span>路由、路径参数、查询参数——三种「把值传进来」的方式</span></div>
+<div class="tl"><b>1:30–2:30</b><span>Pydantic：请求体怎么校验，响应怎么裁剪</span></div>
+<div class="tl"><b>2:30–3:20</b><span>写一个完整的内存 CRUD，五个接口共用一本字典</span></div>
+<div class="tl"><b>3:20–3:50</b><span>422 到底在说什么，怎么把它当调试工具用</span></div>
+<div class="tl"><b>3:50–4:00</b><span>八道练习 + 笔记</span></div>
+</div><div class="note">前三天你都在跟容器打交道，一行 Python 没写。今天回到代码。<br><br><b>今天的产出是一个能增删改查的接口服务，但数据存在内存里（一个 dict）</b>——故意不连数据库。目的是先把「HTTP 这一层」单独学会，明天再加依赖注入、后天再换成真库。<b>一次只加一个变量。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>为什么要 HTTP 层：main.py 和 api.py 是同一个东西的两种外壳</h2>
+
+<p>先看一眼你现在的 <code>main.py</code> 长什么样：它解析命令行参数，然后调用 <code>service.py</code> 里的函数，最后把结果 <code>print</code> 出来。</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># day35/database-service/main.py（你已经写好的，回顾一下）
+def cmd_get(args):
+    book = get_book(args.book_id)
+    if book is None:
+        print(f"没有这本书：{args.book_id}")
+        return 1
+    print(f"{book['title']} / {book['author']} / ¥{book['price']} / 库存 {book['stock']}")
+    return 0</pre></div>
+<p><b>HTTP 层要做的事，和它一一对应：</b></p>
+<table>
+<tr><th>main.py 做的事</th><th>api.py 要做的事</th></tr>
+<tr><td><code>argparse</code> 解析 <code>get 2</code></td><td>从 URL 里取出 <code>book_id=2</code></td></tr>
+<tr><td>调用 <code>get_book(2)</code></td><td>调用 <code>get_book(2)</code>（<b>完全一样</b>）</td></tr>
+<tr><td><code>print(...)</code> 到终端</td><td>把返回的 dict 序列化成 JSON 写回响应体</td></tr>
+<tr><td><code>return 1</code> 表示失败</td><td>把失败翻译成 HTTP 状态码（404 / 409 / 422）</td></tr>
+</table>
+<div class="ok"><b>所以「写接口」这件事的难度不在语法，在于建立这个映射关系。</b>四行对四行，中间那行一个字都不改。把 <code>main.py</code> 和 <code>api.py</code> 并排放着看，你会发现它们是同一个函数的两种「外壳」。</div>
+<h3>先补三个概念：请求、响应、状态码</h3>
+<p>你写代码时不需要手写 HTTP 报文，但<b>排错时要能读懂它</b>。一次访问就是「一个请求 + 一个响应」，各自长这样：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>GET /books/2 HTTP/1.1          ← 方法 + 路径（请求行）
+Host: 127.0.0.1:8000           ← 头：我要找哪台服务器
+Accept: application/json       ← 头：我想要什么格式
+                               ← （GET 没有请求体）</pre></div>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>HTTP/1.1 200 OK                ← 状态码（响应行）
+content-type: application/json ← 头：返回的是什么格式
+content-length: 148            ← 头：正文有多少字节
+
+{"id":2,"title":"数据库系统概念",...}   ← 响应体</pre></div>
+<p><b>状态码是响应里最重要的一行。</b>它的第一位数字就是分类：</p>
+<table>
+<tr><th>分类</th><th>含义</th><th>谁的错</th><th>排错方向</th></tr>
+<tr><td><b>2xx</b></td><td>成功</td><td>—</td><td>200 是默认；201 表示「创建成功」</td></tr>
+<tr><td><b>3xx</b></td><td>重定向</td><td>—</td><td>浏览器会自动跟，本周基本遇不到</td></tr>
+<tr><td><b>4xx</b></td><td><b>调用方的问题</b></td><td>对方传错了</td><td>看响应体的 <code>detail</code>，核对参数名和值</td></tr>
+<tr><td><b>5xx</b></td><td><b>服务端的问题</b></td><td><b>你的代码炸了</b></td><td><b>去看服务器终端的 traceback</b>，响应体里通常什么都没有</td></tr>
+</table>
+<div class="warn"><b>「4xx 看响应体，5xx 看服务器终端」这条要记牢。</b>浏览器里看到 500，页面上只有一个冷冰冰的 <code>Internal Server Error</code>，<b>真正的错误在跑 uvicorn 的那个终端里</b>——一长串 traceback，最后一行写着 <code>TypeError: Object of type Decimal is not JSON serializable</code> 之类。<b>这周你至少会看到两次 500，每次都要去终端找最后一行。</b></div>
+<h3>五个命令，五个接口</h3>
+<p>day35 的小项目有五条命令。对应到 HTTP 是这样：</p>
+<table>
+<tr><th>命令行</th><th>HTTP 接口</th><th>方法</th><th>为什么用这个方法</th></tr>
+<tr><td><code>python main.py seed</code></td><td><b>不做接口</b></td><td>—</td><td>初始化数据是运维动作，不该对外暴露</td></tr>
+<tr><td><code>python main.py get 2</code></td><td><code>/books/2</code></td><td>GET</td><td>只读，不改任何东西</td></tr>
+<tr><td><code>python main.py show</code></td><td><code>/books</code></td><td>GET</td><td>只读</td></tr>
+<tr><td><code>python main.py borrow 1 2</code></td><td><code>/loans</code></td><td>POST</td><td>会新增一条借阅记录（<b>D041 才写</b>）</td></tr>
+<tr><td><code>python main.py top</code></td><td><code>/books/hot</code></td><td>GET</td><td>只读</td></tr>
+<tr><td><code>python main.py return 3</code></td><td><code>/loans/3/return</code></td><td>POST</td><td>改了借阅记录和库存（<b>D041</b>）</td></tr>
+</table>
+<div class="warn"><b>今天只包 GET（只读）这一个。</b>借书和还书涉及事务、库存、状态码 409，放到 D041 一起讲——那时候你已经知道路径参数、请求体、异常处理该怎么写了。<b>今天的目标很小：让浏览器能查到一本书。</b></div>
+<div class="note"><b>关于方法名。</b>GET 用于读，POST 用于写，这是 HTTP 的约定，浏览器和爬虫都按这个约定行事。你完全可以把借书写成 <code>GET /borrow?book=2</code>——功能上没差别，但浏览器会把 GET 的结果缓存起来、爬虫会顺着 GET 链接乱爬，<b>到时候你会遇到「明明改了库存，页面还是旧的」这种怪事。</b></div>
+
+</section>
+
+<section>
+  <h2><span class="n">2</span>装上，起第一个服务</h2>
+
+<h3>装两个包</h3>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -m pip install fastapi uvicorn</pre></div>
+<div class="note"><code>fastapi</code> 是框架本身，<code>uvicorn</code> 是<u>真正监听端口、收发 HTTP 报文</u>的服务器（ASGI 服务器）。<b>只装 fastapi 是跑不起来的</b>——这和 <code>requests</code> 是客户端库不一样，FastAPI 本身不碰网络。</div>
+<div class="warn">还有一种装法是 <code>python -m pip install "fastapi[standard]"</code>，它会把 <code>uvicorn</code>、<code>httpx</code>、<code>jinja2</code> 等一整套都带上，还会多一个 <code>fastapi</code> 命令行工具。<b>两种都行</b>，本教程用第一种（包少、看得清），第 7 节的坑里会提到两者在 <code>--reload</code> 上的一个小差别。</div>
+<h3>写一个最小的服务</h3>
+<p>在 <code>~/python-learn/02_practice_and_note/day39/</code> 下建 <code>api.py</code>，先写最小的三行：</p>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre># api.py
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/")
+def root():
+    return {"hello": "world"}</pre></div>
+<p>起服务：</p>
+<div class="codebox run dev" data-run="day39/ · 已激活 venv"><button class="copy">复制</button><pre>uvicorn api:app --reload</pre></div>
+<pre class="out">INFO:     Will watch for changes in these directories: ['/Users/loogn/python-learn/02_practice_and_note/day39']
+INFO:     Started reloader process [48213] using WatchFiles
+INFO:     Started server process [48214]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.</pre>
+<div class="note">进程号（48213 / 48214）和目录路径随你的机器变，最后两行 <code>Application startup complete</code> 出现就说明起好了。<b>这个终端从此被占用</b>——它现在就是服务器，每来一个请求都会在这里打一行日志。<b>要停就按 Ctrl+C。</b></div>
+<h3>访问它</h3>
+<p>浏览器打开：</p>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/</pre></div>
+<pre class="out">{"hello":"world"}</pre>
+<h3><code>uvicorn api:app</code> 这行命令在说什么</h3>
+<table>
+<tr><th>片段</th><th>含义</th></tr>
+<tr><td><code>api</code></td><td>模块名——就是文件名 <code>api.py</code> 去掉 <code>.py</code>，<b>不带路径</b></td></tr>
+<tr><td><code>app</code></td><td>那个 <code>FastAPI()</code> 实例的<b>变量名</b>，也就是你写的 <code>app = FastAPI()</code></td></tr>
+<tr><td><code>--reload</code></td><td>监听文件改动，改完保存自动重启。<b>只用于开发</b></td></tr>
+</table>
+<div class="warn"><b>这行命令必须在 <code>api.py</code> 所在的目录里敲。</b><code>api</code> 是按当前目录找的，你在 <code>~</code> 下敲就会报 <code>Could not import module "api"</code>。这个报错后面第 7 节还会再出现一次。</div>
+<h3>为什么是 127.0.0.1:8000</h3>
+<ul>
+<li><code>127.0.0.1</code> 是本机回环地址，<b>只有这台机器自己能访问</b>，别的电脑访问不到——这是默认行为，也是安全默认值。</li>
+<li><code>8000</code> 是 uvicorn 的默认端口，被占用时用 <code>--port 8001</code> 换一个。</li>
+<li>想让它在同一局域网的手机上也能访问，要加 <code>--host 0.0.0.0</code>——<b>第 7 节会讲这么做的风险</b>。</li>
+</ul>
+
+</section>
+
+<section>
+  <h2><span class="n">3</span>路由：一个装饰器，就是一次登记</h2>
+
+<p><code>@app.get("/")</code> 这个装饰器看起来和第 2 周学的装饰器一样，但它做了一件普通装饰器不做的事：<b>把函数登记进 app 的路由表</b>。</p>
+<h3>看一眼路由表</h3>
+<p>在 <code>api.py</code> 末尾临时加三行，启动服务时就会打印出来：</p>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>for r in app.routes:
+    print(getattr(r, "path", r), getattr(r, "methods", ""))</pre></div>
+<pre class="out">/openapi.json {'GET', 'HEAD'}
+/docs {'GET', 'HEAD'}
+/docs/oauth2-redirect {'GET', 'HEAD'}
+/redoc {'GET', 'HEAD'}
+/ {'GET'}</pre>
+<div class="note"><b>前四条不是你写的，是 FastAPI 内置的。</b><code>/openapi.json</code>、<code>/docs</code>、<code>/redoc</code> 就是第 6 节要讲的自动文档，<code>/docs/oauth2-redirect</code> 是 Swagger UI 授权跳转用的。<b>你的 <code>/</code> 排在最后一条。</b></div>
+<h3>三条规则</h3>
+<ol>
+<li><b>一个函数对应一个接口。</b>函数名不重要（对外只暴露路径），但起个能读的名字——后面看自动文档时，函数名会出现在文档里。</li>
+<li><b>同一路径 + 同一方法只能有一个处理函数。</b>写两个 <code>@app.get("/")</code>，第二个不会报错但也不会生效，请求全打到第一个上。<b>这类「不报错但没效果」的问题最难查。</b></li>
+<li><b>同一路径可以有多个方法。</b><code>GET /books</code> 和 <code>POST /books</code> 是两个接口，可以分别交给不同函数（下面第 6 节就会用到）。</li>
+</ol>
+<div class="warn"><b>装饰器里的方法名必须大写。</b><code>@app.get</code> 是对的，<code>@app.GET</code> 不存在——Python 里这会直接 <code>AttributeError</code>，因为 <code>FastAPI</code> 类上只有小写的 <code>get</code> / <code>post</code> / <code>put</code> / <code>delete</code> / <code>patch</code>。</div>
+
+</section>
+
+<section>
+  <h2><span class="n">4</span>路径参数：类型注解不是给人看的</h2>
+
+<p>把路径里的某一段用花括号括起来，它就成了参数：</p>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>@app.get("/books/{book_id}")
+def read_book(book_id: int):
+    return {"book_id": book_id}</pre></div>
+<p><b>重点在 <code>: int</code> 这个类型注解。</b>很多人以为它是给人看的提示，写不写无所谓。在 FastAPI 里它是<b>校验规则</b>：URL 里那一段是字符串，FastAPI 会先试着把它转成 <code>int</code>，转不成就<b>根本不会调用你的函数</b>，直接返回 422。</p>
+<h3>四种访问，四种结果</h3>
+<table>
+<tr><th>访问</th><th>状态码</th><th>响应体</th><th>为什么</th></tr>
+<tr><td><code>/books/2</code></td><td><b>200</b></td><td><code>{"book_id":2}</code></td><td>字符串 <code>"2"</code> 转成了整数 <code>2</code></td></tr>
+<tr><td><code>/books/abc</code></td><td><b>422</b></td><td>见下方报错块</td><td>转不成 int，<b>函数根本没执行</b></td></tr>
+<tr><td><code>/books/2.5</code></td><td><b>422</b></td><td>同上（<code>input</code> 是 <code>"2.5"</code>）</td><td>小数也转不成 int</td></tr>
+<tr><td><code>/books/-3</code></td><td><b>200</b></td><td><code>{"book_id":-3}</code></td><td><b>能转成 int 就放行</b>——负数对 FastAPI 来说完全合法</td></tr>
+</table>
+<div class="warn"><b>最后一行是今天最值得注意的一条：类型对了就放行，不管这个值合不合理。</b><code>-3</code> 是合法整数，所以通过了。<b>「book_id 必须是正整数」这个约束，FastAPI 不知道，得你告诉它</b>——那是第 6 节的 <code>Path(ge=1)</code>。今天先把「类型校验」这一层搞清楚。</div>
+<h3>422 长什么样</h3>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/books/abc</pre></div>
+<pre class="out">{
+  "detail": [
+    {
+      "type": "int_parsing",
+      "loc": ["path", "book_id"],
+      "msg": "Input should be a valid integer, unable to parse string as an integer",
+      "input": "abc"
+    }
+  ]
+}</pre>
+<table>
+<tr><th>字段</th><th>含义</th></tr>
+<tr><td><code>detail</code></td><td>错误列表。<b>有可能同时有好几条</b>——一个请求错两处就会返回两条</td></tr>
+<tr><td><code>type</code></td><td>错误的机器可读类型，<code>int_parsing</code> 表示「整数解析失败」</td></tr>
+<tr><td><code>loc</code></td><td>出错位置：<code>["path","book_id"]</code> = 路径里的 <code>book_id</code></td></tr>
+<tr><td><code>msg</code></td><td>给人看的说明</td></tr>
+<tr><td><code>input</code></td><td>你传进来的原始值</td></tr>
+</table>
+<div class="note"><b>这个报错体不是 FastAPI 造的，是 Pydantic 造的。</b>FastAPI 把参数交给 Pydantic 校验，Pydantic 把失败结果原样打包成 422 返回。如果你的教程/博客里写的是 <code>"msg": "value is not a valid integer"</code>，那是 <b>Pydantic v1</b> 的措辞（FastAPI 0.99 及更早）；<b>现在装的是 Pydantic v2，措辞是 <code>Input should be a valid integer, ...</code></b>。结构（<code>detail</code> / <code>loc</code> / <code>msg</code>）两版是一样的，只有 <code>msg</code> 的文字和 <code>type</code> 的取值变了。</div>
+<h3>如果你不写类型注解</h3>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>@app.get("/books/{book_id}")
+def read_book(book_id):          # 没写 : int
+    return {"book_id": book_id}</pre></div>
+<pre class="out">{"book_id":"2"}</pre>
+<div class="danger"><b>注意返回的是字符串 <code>"2"</code> 不是数字 <code>2</code>。</b>没有类型注解，FastAPI 就不知道要转换，URL 里是什么字符串就原样传进来。然后 <code>get_book(book_id)</code> 拿着字符串去查 MySQL 的 <code>INT</code> 列——<b>MySQL 会隐式转换，查询照样成功，但你的 <code>f"book:{book_id}"</code> 缓存 key 会变成 <code>book:2</code>（一样），看起来一切正常</b>。直到某天你写了 <code>book_id + 1</code>，才会炸出 <code>TypeError: can only concatenate str (not "int") to str</code>。<b>类型注解是校验，也是转换。两者是一回事。</b></div>
+
+</section>
+
+<section>
+  <h2><span class="n">5</span>查询参数：问号后面的东西</h2>
+
+<p>URL 里问号后面的部分叫查询参数（query string）：</p>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/search?keyword=三体&amp;page=2&amp;size=5</pre></div>
+<p>写成接口就是这样——<b>函数签名里不是路径参数的普通参数，自动成为查询参数</b>：</p>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>@app.get("/search")
+def search(keyword: str, page: int = 1, size: int = 10):
+    return {"keyword": keyword, "page": page, "size": size}</pre></div>
+<table>
+<tr><th>参数</th><th>有没有默认值</th><th>必填吗</th><th>访问 <code>/search?keyword=三体</code> 的结果</th></tr>
+<tr><td><code>keyword</code></td><td>无</td><td><b>必填</b></td><td>正常返回</td></tr>
+<tr><td><code>page</code></td><td><code>= 1</code></td><td>可选</td><td>用默认值 1</td></tr>
+<tr><td><code>size</code></td><td><code>= 10</code></td><td>可选</td><td>用默认值 10</td></tr>
+</table>
+<h3>漏掉必填参数会怎样</h3>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/search</pre></div>
+<pre class="out">{
+  "detail": [
+    {
+      "type": "missing",
+      "loc": ["query", "keyword"],
+      "msg": "Field required",
+      "input": null
+    }
+  ]
+}</pre>
+<div class="note"><b>看 <code>loc</code>：<code>["query", "keyword"]</code>。</b>前面路径参数的 <code>loc</code> 是 <code>["path", "book_id"]</code>。<b><code>loc</code> 的第一个元素永远告诉你「这个参数是从哪儿来的」</b>——<code>path</code> / <code>query</code> / <code>body</code> 三种，定位问题全靠它。</div>
+<h3>类型转换照旧</h3>
+<p><code>page: int = 1</code> 意味着 <code>?page=2</code> 里的字符串 <code>"2"</code> 会被转成整数 <code>2</code>。转不成同样 422：</p>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/search?keyword=三体&amp;page=abc</pre></div>
+<pre class="out">{
+  "detail": [
+    {
+      "type": "int_parsing",
+      "loc": ["query", "page"],
+      "msg": "Input should be a valid integer, unable to parse string as an integer",
+      "input": "abc"
+    }
+  ]
+}</pre>
+<h3>可选参数要写 <code>| None</code></h3>
+<p>想让 <code>category</code> 可选，<b>必须写成 <code>str | None = None</code></b>：</p>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>@app.get("/search")
+def search(keyword: str, category: str | None = None):
+    return {"keyword": keyword, "category": category}</pre></div>
+<table>
+<tr><th>写法</th><th>行为</th></tr>
+<tr><td><code>category: str</code></td><td><b>必填</b>，漏了 422</td></tr>
+<tr><td><code>category: str = None</code></td><td><b>类型注解说它永远是 str，默认值却是 None</b>——类型自相矛盾，虽然 FastAPI 不会报错，但类型检查工具会红一片</td></tr>
+<tr><td><code>category: str | None = None</code></td><td><b>可选</b>，漏了就是 <code>None</code></td></tr>
+<tr><td><code>category: str = "科幻"</code></td><td>可选，漏了用 <code>"科幻"</code></td></tr>
+</table>
+<h3>给查询参数加约束：<code>Query</code></h3>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>from fastapi import Query
+
+
+@app.get("/search")
+def search(
+    keyword: str = Query(..., min_length=1, max_length=50),
+    page: int = Query(1, ge=1, le=1000),
+    size: int = Query(10, ge=1, le=100),
+):
+    return {"keyword": keyword, "page": page, "size": size}</pre></div>
+<table>
+<tr><th>写法</th><th>含义</th></tr>
+<tr><td><code>Query(...)</code></td><td><code>...</code>（Ellipsis）表示<b>没有默认值，仍然必填</b></td></tr>
+<tr><td><code>Query(1, ge=1)</code></td><td>默认 1，<b>必须 ≥ 1</b></td></tr>
+<tr><td><code>Query(10, ge=1, le=100)</code></td><td>默认 10，<b>必须在 1~100 之间</b></td></tr>
+<tr><td><code>Query(..., min_length=1)</code></td><td><b>字符串长度至少 1</b>，空串会被拒</td></tr>
+</table>
+<p>试着传一个越界的值：</p>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/search?keyword=三体&amp;size=999</pre></div>
+<pre class="out">{
+  "detail": [
+    {
+      "type": "less_than_equal",
+      "loc": ["query", "size"],
+      "msg": "Input should be less than or equal to 100",
+      "input": "999"
+    }
+  ]
+}</pre>
+<div class="ok"><b>为什么 <code>size</code> 要限上限？</b>如果调用方传 <code>?size=1000000</code>，你就会把整张表读进内存再序列化成 JSON——<b>一次请求把服务打挂</b>。这种攻击叫「资源耗尽」，<b>限制参数范围是你能做的最便宜的防御。</b></div>
+<div class="danger"><b>一个很阴的坑：查询参数名拼错不会报错。</b>你声明了 <code>keyword</code>，调用方传 <code>?keywrod=三体</code>——FastAPI 发现 <code>keyword</code> 缺失，返回 422（因为它必填）。<b>但如果它可选呢？</b>声明 <code>category: str | None = None</code>，调用方传 <code>?catagory=科幻</code>（拼错），<b>FastAPI 直接忽略这个参数</b>，<code>category</code> 拿到 <code>None</code>，返回「全部图书」而不是「科幻类」。<b>不报错，结果却是错的。</b>所以：<b>必填参数拼错会 422（好），可选参数拼错会静默（危险）</b>。测试时一定要覆盖「拼错参数名」这一种。</div>
+
+</section>
+
+<section>
+  <h2><span class="n">6</span>Pydantic：把「进来」的东西管住</h2>
+<div class="note"><b>这一节会用到 <code class="inline">reader</code> 表举例</b>（手机号有唯一约束），而你今天的版本是内存里的 <code class="inline">BOOKS</code> 字典，没有约束。<br><br>保留这个例子是因为它带出了一个真实报错 <code class="inline">1062 Duplicate entry</code>，<b>你先在这里认识它，D041 接上真库时会亲手撞上</b>。今天要学的还是「模型怎么定义、怎么校验」。</div>
+<p>day35 的 <code>models.py</code> 里，<code>Book</code> 长这样：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>class Book(Base):
+    __tablename__ = "book"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(100), index=True)
+    author: Mapped[str] = mapped_column(String(50))
+    price: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    stock: Mapped[int] = mapped_column(default=0)
+    category: Mapped[str] = mapped_column(String(20), index=True)
+    publisher_id: Mapped[int] = mapped_column(ForeignKey("publisher.id"))</pre></div>
+<p>今天要写的 <code>schemas.py</code> 里，<code>BookOut</code> 长这样：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>from pydantic import BaseModel
+
+
+class BookOut(BaseModel):
+    id: int
+    title: str
+    author: str
+    price: str
+    stock: int
+    category: str</pre></div>
+<p><b>看起来像重复，其实是完全不同的两件事。</b></p>
+<table>
+<tr><th></th><th><code>models.py</code>（SQLAlchemy）</th><th><code>schemas.py</code>（Pydantic）</th></tr>
+<tr><td>管什么</td><td><b>数据库里的表</b></td><td><b>接口对外的形状</b></td></tr>
+<tr><td>谁在用</td><td>ORM 查库、<code>create_all</code> 建表</td><td>FastAPI 校验请求、序列化响应</td></tr>
+<tr><td>字段从哪来</td><td>MySQL 的列定义</td><td>你决定<b>对外暴露哪些</b></td></tr>
+<tr><td><code>price</code> 的类型</td><td><code>Decimal</code>（金额不能丢精度）</td><td><code>str</code>（JSON 里没有 Decimal）</td></tr>
+<tr><td>能不能改</td><td>改了要迁移数据库</td><td><b>随时能改，不动库</b></td></tr>
+</table>
+<div class="danger"><b>为什么不能共用一个模型？三个理由，一个比一个严重。</b><br><br><b>① 字段泄漏。</b>假设以后 <code>Reader</code> 表加了 <code>password_hash</code> 字段。如果接口直接返回 ORM 对象，这个字段会<b>跟着 JSON 一起发给前端</b>。你甚至不会收到任何警告。<br><br><b>② 类型对不上。</b><code>Decimal</code>、<code>datetime</code> 不能直接 JSON 序列化（第 5 周你已经踩过一次，所以 service 里写了 <code>str(book.price)</code>）。<b>这个转换该由接口层负责，不该让业务层替你想。</b><br><br><b>③ 校验的位置不同。</b>数据库约束是「最后一道防线」，接口校验是「第一道」。用户填了个 3 个字符的姓名，你不该等到 <code>INSERT</code> 被 MySQL 拒绝才告诉他——<b>那已经是 500 了</b>。</div>
+<h3>命名约定</h3>
+<p>业界常见的命名法，你可以直接抄：</p>
+<table>
+<tr><th>后缀</th><th>用途</th><th>例子</th></tr>
+<tr><td><code>In</code></td><td>请求体（进来的）</td><td><code>ReaderIn</code></td></tr>
+<tr><td><code>Out</code></td><td>响应体（出去的）</td><td><code>BookOut</code></td></tr>
+<tr><td><code>Create</code> / <code>Update</code></td><td>创建 / 更新用的请求体</td><td><code>BookCreate</code></td></tr>
+</table>
+<div class="note"><b>一个模型管一件事。</b>别写一个 <code>BookSchema</code> 同时用于请求和响应——创建书时 <code>id</code> 是数据库给的（不该由调用方传），返回书时 <code>id</code> 必须有。<b>这两种需求天然冲突，所以要拆成两个模型。</b></div>
+
+<p>查询参数适合「少量、可选、过滤条件」。但要新增一个读者，字段有四五个，其中还有中文姓名和手机号——<b>塞进 URL 很难看，还会被记录在访问日志和浏览器历史里</b>。这种结构化数据走<b>请求体</b>。</p>
+<h3>第一步：在 schemas.py 里定义形状</h3>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre># schemas.py
+from pydantic import BaseModel, Field
+
+
+class ReaderIn(BaseModel):
+    name: str = Field(..., min_length=2, max_length=30, description="读者姓名")
+    phone: str = Field(..., pattern=r"^1[3-9]\d{9}$", description="11 位手机号")
+
+
+class ReaderOut(BaseModel):
+    id: int
+    name: str
+    phone: str</pre></div>
+<table>
+<tr><th>写法</th><th>含义</th></tr>
+<tr><td><code>Field(...)</code></td><td>必填（<code>...</code> 表示无默认值）</td></tr>
+<tr><td><code>min_length=2</code></td><td>姓名至少 2 个字符——<b>「张」这种单字会被拒</b></td></tr>
+<tr><td><code>max_length=30</code></td><td>对应 <code>Reader.name</code> 的 <code>String(30)</code></td></tr>
+<tr><td><code>pattern=r"^1[3-9]\d{9}$"</code></td><td>必须 1 开头、第二位 3~9、后面 9 位数字，共 11 位</td></tr>
+</table>
+<div class="warn"><b>注意 <code>\d</code> 写成了 <code>\\d</code>。</b>因为这段代码在 Python 源码里，<code>r"^1[3-9]\d{9}$"</code> 用 <code>r</code> 前缀表示<b>原始字符串</b>，<code>\d</code> 就是正则里的「一个数字」。<b>别写成普通字符串 <code>"^1[3-9]\d{9}$"</code> 而不加 <code>r</code></b>——<code>\d</code> 在普通字符串里不是合法转义，Python 3.12+ 会直接给 <code>SyntaxWarning</code>。<b>正则一律加 <code>r</code>。</b></div>
+<div class="note"><b>Pydantic v1 写的是 <code>regex=</code>，v2 是 <code>pattern=</code>。</b>如果你的旧教程里是 <code>Field(..., regex=...)</code>，那是 v1 写法，在 v2 里会报 <code>TypeError: unexpected keyword argument 'regex'</code>。同理，v1 的 <code>@validator</code> 在 v2 里换成了 <code>@field_validator</code>，v1 的 <code>class Config</code> 换成了 <code>model_config = ConfigDict(...)</code>。<b>第 7 节会把这张对照表列全。</b></div>
+<h3>第二步：写接口</h3>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>from sqlalchemy.exc import IntegrityError
+
+from db import get_session
+from models import Reader
+from schemas import ReaderIn, ReaderOut
+
+
+@app.post("/readers", status_code=201, response_model=ReaderOut)
+def create_reader(payload: ReaderIn):
+    with get_session() as s, s.begin():
+        reader = Reader(name=payload.name, phone=payload.phone)
+        s.add(reader)
+        s.flush()                      # 拿自增 id，事务还没提交
+        new_id = reader.id
+    return {"id": new_id, "name": payload.name, "phone": payload.phone}</pre></div>
+<ul>
+<li><b>参数名 <code>payload</code> 随便起</b>，但它的类型注解 <code>ReaderIn</code> 是关键——<b>FastAPI 靠这个类型判断它是请求体</b>。</li>
+<li><b><code>status_code=201</code></b>：201 是「Created」，表示这次请求<b>新建了一个资源</b>。默认的 200 也能用，但 201 更准确，前端可以据此判断要不要刷新列表。</li>
+<li><b><code>s.flush()</code></b> 把 INSERT 发给数据库拿回自增 id，<b>但事务还没提交</b>——离开 <code>with s.begin()</code> 时才提交。这和第 5 周 <code>borrow()</code> 里取 <code>loan.id</code> 是同一个手法。</li>
+<li><b><code>response_model=ReaderOut</code></b> 决定返回什么（第 5 节展开）。</li>
+</ul>
+<h3>第三步：用 curl 发请求</h3>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -X POST http://127.0.0.1:8000/readers \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"钱十一","phone":"13100009999"}'</pre></div>
+<pre class="out">{"id":9,"name":"钱十一","phone":"13100009999"}</pre>
+<p>响应头里状态码是 201：</p>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/readers -H 'Content-Type: application/json' -d '{"name":"钱十一","phone":"13100009999"}'</pre></div>
+<pre class="out">HTTP/1.1 201 Created
+content-type: application/json
+content-length: 47
+
+{"id":9,"name":"钱十一","phone":"13100009999"}</pre>
+<div class="warn"><b>这个 curl 里最容易漏的是 <code>-H 'Content-Type: application/json'</code>。</b>漏了它，FastAPI 收到的请求没有声明「我是 JSON」，会返回 <code>422</code>，<code>loc</code> 是 <code>["body", "payload"]</code>，<code>msg</code> 是 <code>Field required</code>——<b>看起来像「参数名写错了」，其实是请求头漏了。</b><b>记住：<code>-d</code> 配 <code>-H 'Content-Type: application/json'</code>，两个是一对。</b></div>
+<div class="note"><b>嫌 curl 手写 JSON 麻烦？</b><code>/docs</code> 页面里 <code>POST /readers</code> 会<b>自动生成一个 JSON 模板</b>，你只要填值、点 Execute。<b>这就是第 6 节说的「文档是代码的副产品」——它连请求体长什么样都替你想好了。</b></div>
+<h3>第四步：看校验怎么拒绝你</h3>
+<table>
+<tr><th>请求体</th><th>结果</th><th><code>type</code></th></tr>
+<tr><td><code>{"name":"张","phone":"13100009999"}</code></td><td>422</td><td><code>string_too_short</code>（姓名要 ≥2）</td></tr>
+<tr><td><code>{"name":"钱十一","phone":"12345"}</code></td><td>422</td><td><code>string_pattern_mismatch</code></td></tr>
+<tr><td><code>{"phone":"13100009999"}</code></td><td>422</td><td><code>missing</code>（缺 name）</td></tr>
+<tr><td><code>{"name":123,"phone":"13100009999"}</code></td><td><b>422</b></td><td><code>string_type</code>——<b>整数不会自动转字符串</b></td></tr>
+</table>
+<p>第二个的完整报错：</p>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -X POST http://127.0.0.1:8000/readers \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"钱十一","phone":"12345"}'</pre></div>
+<pre class="out">{
+  "detail": [
+    {
+      "type": "string_pattern_mismatch",
+      "loc": ["body", "phone"],
+      "msg": "String should match pattern '^1[3-9]\\d{9}$'",
+      "input": "12345"
+    }
+  ]
+}</pre>
+<div class="ok"><b>注意 <code>msg</code> 里把正则原样回显了。</b>这条报错对调用方很友好——他一眼能看出自己该满足什么格式。<b>但也有风险：正则写在报错里，等于告诉别人你的校验规则。</b>如果正则里藏着业务逻辑（比如「手机号必须以 138 开头」），<b>那就等于把内部规则公开了</b>。这种场景应该自己写校验函数，给一句笼统的提示。</div>
+<h3>第五步：故意插一条重复的手机号</h3>
+<p><code>Reader.phone</code> 在 day35 的模型里是 <code>unique=True</code>，所以再插一次同样的手机号会撞唯一约束：</p>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -X POST http://127.0.0.1:8000/readers \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"孙十一","phone":"13100009999"}'</pre></div>
+<pre class="out">HTTP/1.1 500 Internal Server Error
+Internal Server Error</pre>
+<p><b>这时去看跑 uvicorn 的那个终端</b>，最后几行是：</p>
+<pre class="out">  File ".../api.py", line 42, in create_reader
+    s.add(reader)
+  File ".../sqlalchemy/orm/session.py", line ..., in add
+    ...
+sqlalchemy.exc.IntegrityError: (pymysql.err.IntegrityError) (1062, "Duplicate entry '13100009999' for key 'reader.phone'")
+INFO:     127.0.0.1:52360 - "POST /readers HTTP/1.1" 500 Internal Server Error</pre>
+<div class="danger"><b>500 是「你的问题」，但这次明明是调用方传了重复手机号——这是他的问题，该是 4xx。</b><b>更糟的是：500 的响应体里只有冷冰冰的 <code>Internal Server Error</code>，调用方什么信息都拿不到，只能来问你「你们服务挂了？」。</b><br><br>正确做法是捕获 <code>IntegrityError</code> 并翻译成 <code>409 Conflict</code>（资源冲突）。<b>那正是 D041 的主题</b>——今天先记住这个现象，<b>并且记住那条铁律：4xx 看响应体，5xx 看服务器终端。</b></div>
+<div class="note">报错里 <code>key 'reader.phone'</code> 的具体写法随 MySQL 版本变（有的是 <code>'phone'</code>，有的是 <code>'reader.phone'</code>），<b>关键是 <code>1062</code> 这个错误码——Duplicate entry</b>。D041 会教你用错误码而不是字符串来分支。</div>
+
+</section>
+
+<section>
+  <h2><span class="n">7</span>把「出去」的东西也管住：response_model 与 422</h2>
+
+<p>前面你留了个尾巴：<code>/openapi.json</code> 里 <code>GET /books/{book_id}</code> 的响应 <code>schema</code> 是 <code>{}</code>。原因是接口直接返回了裸 <code>dict</code>，FastAPI 不知道里面有什么。</p>
+<h3>加上 response_model</h3>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre># schemas.py
+from pydantic import BaseModel
+
+
+class BookOut(BaseModel):
+    id: int
+    title: str
+    author: str
+    price: str
+    stock: int
+    category: str</pre></div>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>@app.get("/books/{book_id}", response_model=BookOut)
+def read_book(book_id: int = Path(..., ge=1)):
+    book = get_book(book_id)
+    if book is None:
+        raise HTTPException(status_code=404, detail=f"book_id={book_id} 不存在")
+    return book</pre></div>
+<p>现在刷新 <code>/docs</code>，<code>GET /books/{book_id}</code> 的 <b>Responses</b> 下面多了一张字段表：</p>
+<pre class="out">id        integer
+title     string
+author    string
+price     string
+stock     integer
+category  string</pre>
+<h3>它同时做了四件事</h3>
+<ol>
+<li><b>过滤字段。</b><code>get_book</code> 返回的 dict 有 7 个键，其中 <code>publisher</code>（出版社名）<b>不在 <code>BookOut</code> 里</b>，所以它<b>被自动丢掉了</b>。</li>
+<li><b>校验输出。</b>如果返回的 dict 缺了 <code>title</code>，FastAPI 会报 <code>ResponseValidationError</code>（500）——<b>这比「悄悄返回少一个字段」好得多</b>，你会在开发时就被提醒。</li>
+<li><b>类型转换。</b>如果 <code>BookOut.price</code> 声明成 <code>Decimal</code>，Pydantic 会自动把它序列化成 JSON 字符串——<b>你就不用在 service 里写 <code>str(book.price)</code> 了</b>。</li>
+<li><b>生成文档。</b><code>/openapi.json</code> 和 <code>/docs</code> 自动拿到完整的响应结构，前端可以据此生成类型定义。</li>
+</ol>
+<div class="warn"><b>过滤字段这件事，请用「防泄漏」而不是「省事」来理解它。</b>如果 <code>get_book</code> 哪天多返回一个 <code>cost_price</code>（进价），<b>有了 <code>response_model</code> 它就出不去</b>；没有的话，它会跟着 JSON 一起发给每一个调用方。<b>这是「接口层和业务层分开」最重要的回报。</b></div>
+<p>验证一下 <code>publisher</code> 确实没了：</p>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/books/2</pre></div>
+<pre class="out">{
+  "id": 2,
+  "title": "数据库系统概念",
+  "author": "Silberschatz",
+  "price": "99.00",
+  "stock": 2,
+  "category": "计算机"
+}</pre>
+<div class="note"><b>对比刚才：刚才的响应里有 <code>"publisher": "机械工业出版社"</code>，今天没有了。</b>业务层一个字段都没少返回，<b>是接口层决定不给它</b>。如果你想给，就在 <code>BookOut</code> 里加一行 <code>publisher: str</code>——<b>加不加是你说了算，不是 service 说了算。</b></div>
+<h3>一个列表接口：response_model 可以嵌套</h3>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>class BookPage(BaseModel):
+    total: int
+    page: int
+    size: int
+    items: list[BookOut]
+
+
+@app.get("/books", response_model=BookPage)
+def list_books(
+    category: str | None = None,
+    page: int = Query(1, ge=1, le=1000),
+    size: int = Query(10, ge=1, le=100),
+):
+    with get_session() as s:
+        stmt = select(Book)
+        if category:
+            stmt = stmt.where(Book.category == category)
+        total = s.scalar(select(func.count()).select_from(stmt.subquery()))
+        rows = s.scalars(stmt.offset((page - 1) * size).limit(size)).all()
+
+    return {
+        "total": total,
+        "page": page,
+        "size": size,
+        "items": [
+            {"id": b.id, "title": b.title, "author": b.author,
+             "price": str(b.price), "stock": b.stock, "category": b.category}
+             for b in rows
+        ],
+    }</pre></div>
+<p>访问：</p>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/books?category=计算机&amp;page=1&amp;size=2</pre></div>
+<pre class="out">{
+  "total": 5,
+  "page": 1,
+  "size": 2,
+  "items": [
+    {"id": 2, "title": "数据库系统概念", "author": "Silberschatz", "price": "99.00", "stock": 2, "category": "计算机"},
+    {"id": 4, "title": "算法导论", "author": "科尔曼", "price": "128.00", "stock": 2, "category": "计算机"}
+  ]
+}</pre>
+<div class="note"><b>这里 <code>total</code> 是过滤后的总数，不是全表行数</b>——<code>select(func.count()).select_from(stmt.subquery())</code> 是把「带 <code>WHERE</code> 的查询」当成子查询来数，所以条件生效了。<b>写成 <code>select(func.count(Book.id))</code> 就错了</b>——那会数全表（忽略 <code>category</code> 过滤），前端算出的总页数就会不对。</div>
+<div class="warn"><b><code>offset</code> 分页的代价：<code>OFFSET 100000</code> 要先把前 10 万行扫出来再丢掉。</b>你在 D030 学过这个坑，标准解法是<b>键集分页</b>（<code>WHERE id &gt; 上一页最后一条的 id LIMIT 10</code>）。<b>今天数据量小，用 offset 完全没问题</b>，但要知道它在 10 万页之后会变成慢查询。<b>W10 做 RAG 检索时会真正撞上这一条。</b></div>
+
+<p>你已经见过五种 422 了。把它们的结构放在一起看：</p>
+<table>
+<tr><th>场景</th><th><code>loc</code></th><th><code>type</code></th><th><code>input</code></th></tr>
+<tr><td>路径参数不是整数</td><td><code>["path","book_id"]</code></td><td><code>int_parsing</code></td><td><code>"abc"</code></td></tr>
+<tr><td>路径参数小于 1</td><td><code>["path","book_id"]</code></td><td><code>greater_than_equal</code></td><td><code>"-3"</code></td></tr>
+<tr><td>必填查询参数缺失</td><td><code>["query","keyword"]</code></td><td><code>missing</code></td><td><code>null</code></td></tr>
+<tr><td>查询参数越界</td><td><code>["query","size"]</code></td><td><code>less_than_equal</code></td><td><code>"999"</code></td></tr>
+<tr><td>请求体字段格式不对</td><td><code>["body","phone"]</code></td><td><code>string_pattern_mismatch</code></td><td><code>"12345"</code></td></tr>
+</table>
+<div class="ok"><b>读 422 的固定顺序：<code>loc</code> → <code>input</code> → <code>msg</code>。</b><code>loc</code> 告诉你<b>哪个参数</b>、<code>input</code> 告诉你<b>它收到了什么</b>、<code>msg</code> 告诉你<b>差在哪</b>。<b>只看 <code>msg</code> 是不够的</b>——「Field required」这句话本身不告诉你是哪个字段缺失了。</div>
+<h3>一次错两处会返回两条</h3>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -X POST http://127.0.0.1:8000/readers \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"张","phone":"123"}'</pre></div>
+<pre class="out">{
+  "detail": [
+    {
+      "type": "string_too_short",
+      "loc": ["body", "name"],
+      "msg": "String should have at least 2 characters",
+      "input": "张"
+    },
+    {
+      "type": "string_pattern_mismatch",
+      "loc": ["body", "phone"],
+      "msg": "String should match pattern '^1[3-9]\\d{9}$'",
+      "input": "123"
+    }
+  ]
+}</pre>
+<div class="note"><b>Pydantic 会把所有错误一次收齐，不是遇到第一个就停。</b>这对用户体验很重要——表单提交错了两个字段，调用方<b>一次就能拿到两个错误</b>，不用「改一个、提交、再报错、再改」。<b>这也是为什么 <code>detail</code> 是个列表。</b></div>
+<h3>Pydantic v1 / v2 措辞对照</h3>
+<p>如果你看的教程是 2023 年之前的，报错文字会不一样：</p>
+<table>
+<tr><th>v2（现在）</th><th>v1（旧）</th></tr>
+<tr><td><code>Field required</code></td><td><code>field required</code></td></tr>
+<tr><td><code>Input should be a valid integer, unable to parse string as an integer</code></td><td><code>value is not a valid integer</code></td></tr>
+<tr><td><code>Input should be greater than or equal to 1</code></td><td><code>ensure this value is greater than or equal to 1</code></td></tr>
+<tr><td><code>String should have at least 2 characters</code></td><td><code>ensure this value has at least 2 characters</code></td></tr>
+<tr><td><code>Input should be a valid string</code></td><td><code>str type expected</code></td></tr>
+</table>
+<div class="warn"><b>结构（<code>detail</code> / <code>loc</code> / <code>msg</code> / <code>input</code>）两版一致，只有文字不同。</b><b>所以别写「判断 <code>msg</code> 里有没有 <code>not a valid integer</code>」这种代码</b>——升级 Pydantic 就会失效。要按 <code>type</code> 判断，而且 <code>type</code> 的值在 v2 里也换过一批（比如 v1 的 <code>value_error.missing</code> 在 v2 里是 <code>missing</code>）。<b>能靠 <code>loc</code> 判断就别靠 <code>msg</code>。</b></div>
+
+</section>
+
+<section>
+  <h2><span class="n">8</span>内存 CRUD：五个接口，一本字典</h2>
+<p>前面几节你一次只写一个接口。现在把它们拼起来：<b>一本字典存数据，五个接口围着它转</b>。这就是「最小可用的 CRUD」，也是所有业务接口的雏形。</p><p>新建 <code class="inline">day39/</code>，把下面这份完整代码存成 <code class="inline">api.py</code>：</p><div class="codebox run dev" data-run="day39/api.py"><button class="copy">复制</button><pre># api.py
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+app = FastAPI(title="library API", version="0.1.0")
+
+# 唯一的数据源：一本字典。进程重启就归零——今天故意这样
+BOOKS: dict[int, dict] = {
+    1: {"id": 1, "title": "三体", "author": "刘慈欣", "stock": 4},
+    2: {"id": 2, "title": "活着", "author": "余华", "stock": 5},
+    3: {"id": 3, "title": "算法导论", "author": "科尔曼", "stock": 2},
+}
+
+
+class BookIn(BaseModel):
+    title: str = Field(min_length=1, max_length=50)
+    author: str = Field(min_length=1, max_length=30)
+    stock: int = Field(ge=0, default=1)      # 库存不能是负数
+
+
+class BookOut(BaseModel):
+    id: int
+    title: str
+    author: str
+    stock: int
+
+
+@app.get("/books", response_model=list[BookOut])
+def list_books():
+    """查全部。真实项目这里要分页，今天先全给。"""
+    return list(BOOKS.values())
+
+
+@app.get("/books/{book_id}", response_model=BookOut)
+def get_book(book_id: int):
+    book = BOOKS.get(book_id)
+    if book is None:
+        raise HTTPException(status_code=404, detail=f"没有 id={book_id} 的书")
+    return book
+
+
+@app.post("/books", response_model=BookOut, status_code=201)
+def create_book(data: BookIn):
+    new_id = max(BOOKS) + 1 if BOOKS else 1
+    book = {"id": new_id, **data.model_dump()}
+    BOOKS[new_id] = book
+    return book
+
+
+@app.put("/books/{book_id}", response_model=BookOut)
+def update_book(book_id: int, data: BookIn):
+    if book_id not in BOOKS:
+        raise HTTPException(status_code=404, detail=f"没有 id={book_id} 的书")
+    BOOKS[book_id].update(data.model_dump())
+    return BOOKS[book_id]
+
+
+@app.delete("/books/{book_id}", status_code=204)
+def delete_book(book_id: int):
+    if BOOKS.pop(book_id, None) is None:
+        raise HTTPException(status_code=404, detail=f"没有 id={book_id} 的书")</pre></div><h3>五个接口，五个动词</h3><table>
+<tr><th>接口</th><th>动词</th><th>语义</th><th>成功状态码</th></tr>
+<tr><td><code class="inline">GET /books</code></td><td>GET</td><td>查全部</td><td>200</td></tr>
+<tr><td><code class="inline">GET /books/{id}</code></td><td>GET</td><td>查一个</td><td>200 / <b>404</b></td></tr>
+<tr><td><code class="inline">POST /books</code></td><td>POST</td><td>新增</td><td><b>201</b></td></tr>
+<tr><td><code class="inline">PUT /books/{id}</code></td><td>PUT</td><td>整体替换</td><td>200 / 404</td></tr>
+<tr><td><code class="inline">DELETE /books/{id}</code></td><td>DELETE</td><td>删除</td><td><b>204</b>（无响应体）</td></tr>
+</table><p><b>状态码不是随便定的：</b>201 表示「创建了一个新资源」，204 表示「成功了，但没什么可回给你的」。用 200 糊弄所有情况，前端就没法判断「到底成没成、要不要刷新列表」。</p><h3>跑起来，用 curl 走一遍</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day39
+python -m uvicorn api:app --reload --port 8000</pre></div><pre class="out">INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [48213] using StatReload
+INFO:     Application startup complete.</pre><p>另开一个终端：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 查全部
+curl -s http://localhost:8000/books | python -m json.tool</pre></div><pre class="out">[
+    {
+        "id": 1,
+        "title": "三体",
+        "author": "刘慈欣",
+        "stock": 4
+    },
+    {
+        "id": 2,
+        "title": "活着",
+        "author": "余华",
+        "stock": 5
+    },
+    {
+        "id": 3,
+        "title": "算法导论",
+        "author": "科尔曼",
+        "stock": 2
+    }
+]</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 新增
+curl -s -X POST http://localhost:8000/books \
+  -H "Content-Type: application/json" \
+  -d '{"title":"百年孤独","author":"马尔克斯","stock":3}'</pre></div><pre class="out">{"id":4,"title":"百年孤独","author":"马尔克斯","stock":3}</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 删掉一个，看状态码
+curl -s -o /dev/null -w "%{http_code}\n" -X DELETE http://localhost:8000/books/4</pre></div><pre class="out">204</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 删一个不存在的
+curl -s -w "\n%{http_code}\n" http://localhost:8000/books/999</pre></div><pre class="out">{"detail":"没有 id=999 的书"}
+404</pre><h3>两个细节，后面会反复用到</h3><p><b>① <code class="inline">**data.model_dump()</code></b>：Pydantic v2 里把模型转成 dict 用 <code class="inline">model_dump()</code>，不是 v1 的 <code class="inline">.dict()</code>。网上大量教程还是 v1 写法，抄过来会报 <code class="inline">'BookIn' object has no attribute 'dict'</code>。</p><p><b>② <code class="inline">BOOKS.pop(book_id, None)</code></b>：带默认值的 pop，删不到就返回 None，不抛 KeyError。写成 <code class="inline">del BOOKS[book_id]</code> 就得先判断存在。</p><div class="warn"><b>这个服务有一个致命缺陷，今天先记下来：进程一重启，数据全没。</b><br>因为它存在内存的 dict 里。而且如果你用 <code class="inline">--reload</code> 启动，<b>改一行代码自动重载，数据也一起没了</b>——这不是 bug，是「内存存储」的必然结果。<br><br>明天加依赖注入、后天换成 MySQL，就是为了解决它。</div>
+</section>
+
+<section>
+  <h2><span class="n">9</span>自动文档：/docs 凭什么白送</h2>
+
+<p>浏览器打开这个地址：</p>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/docs</pre></div>
+<p>你会看到一个可交互的页面（Swagger UI），上面列着你写过的每个接口。<b>你没有写一行文档代码。</b></p>
+<h3>它是从哪来的</h3>
+<p>FastAPI 启动时读两样东西：<b>路由表</b>（第 3 节）和<b>类型注解</b>（第 4 节）。有路径、有方法、有参数名、有参数类型——它就能生成一份完整的接口描述，存成 JSON 放在 <code>/openapi.json</code>：</p>
+<div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/openapi.json</pre></div>
+<pre class="out">{
+  "openapi": "3.1.0",
+  "info": {"title": "bookloop API", "version": "0.1.0"},
+  "paths": {
+    "/books/{book_id}": {
+      "get": {
+        "summary": "Read Book",
+        "operationId": "read_book_books__book_id__get",
+        "parameters": [
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer", "title": "Book Id"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {"application/json": {"schema": {}}}
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}
+          }
+        }
+      }
+    }
+  }
+}</pre>
+<div class="note">上面是节选，实际 JSON 里还有 <code>/</code> 那个接口和 <code>components</code> 一大段。<b>注意 <code>schema: {}</code> 是空的</b>——因为你的接口返回的是裸 <code>dict</code>，FastAPI 不知道里面有什么字段，只能留空。<b>第 7 节的 <code>response_model</code> 就是来填这个空的</b>，填上之后文档里会列出每个字段的类型和示例。</div>
+<table>
+<tr><th>地址</th><th>是什么</th><th>什么时候用</th></tr>
+<tr><td><code>/docs</code></td><td>Swagger UI，可点按钮发请求</td><td>自己调试、给同事演示</td></tr>
+<tr><td><code>/redoc</code></td><td>ReDoc，只读的排版文档</td><td>给别人看，不希望对方乱点</td></tr>
+<tr><td><code>/openapi.json</code></td><td>机器可读的接口描述</td><td>前端生成调用代码、接口测试工具导入</td></tr>
+</table>
+<h3>用 Try it out 实际发一次请求</h3>
+<ol>
+<li>在 <code>/docs</code> 页面展开 <code>GET /books/{book_id}</code>；</li>
+<li>点右上角 <b>Try it out</b>，<code>book_id</code> 输入框变成可编辑；</li>
+<li>填 <code>2</code>，点 <b>Execute</b>；</li>
+<li>下面出现 <code>Code 200</code>、<code>Response body</code>、<code>Response headers</code> 三大块——<b>还能看到 FastAPI 自动生成的 <code>curl</code> 命令</b>。</li>
+</ol>
+<div class="ok"><b>那条 curl 命令是白捡的调试工具。</b>以后想复现一个请求，不用自己拼命令，在 /docs 里点一次，复制它生成的 curl 就行。第 6 节讲请求体时你会发现，POST 的 JSON 用 curl 手写很痛苦，<b>而 /docs 帮你省掉了这一步</b>。</div>
+<div class="purple"><b>为什么这件事重要：接口文档不是「写完代码再补的说明」，而是代码的副产品。</b>手工维护的文档一定会过期——改了参数忘了改文档，别人照着文档写调用代码，然后报错，然后怀疑你。<b>FastAPI 让文档和代码共用同一份类型注解，所以它永远不会过期——这是选 FastAPI 的主要理由之一。</b></div>
+
+</section>
+
+<section>
+  <h2><span class="n">10</span>五个坑：今天踩完，后面几天就不用再踩</h2>
+
+<h3>坑一：路由顺序——<code>/books/hot</code> 被 <code>/books/{book_id}</code> 抢走</h3>
+<p>这是个必踩的坑，而且报错很误导人。你想加一个排行榜接口：</p>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>@app.get("/books/{book_id}")
+def read_book(book_id: int):
+    ...
+
+@app.get("/books/hot")               # 写在后面
+def hot_books():
+    return get_hot()</pre></div>
+<p>访问 <code>/books/hot</code>，返回的不是排行榜，而是：</p>
+<pre class="out">{
+  "detail": [
+    {
+      "type": "int_parsing",
+      "loc": ["path", "book_id"],
+      "msg": "Input should be a valid integer, unable to parse string as an integer",
+      "input": "hot"
+    }
+  ]
+}</pre>
+<div class="danger"><b>路由是按声明顺序逐个匹配的，匹配到第一个就停。</b><code>/books/{book_id}</code> 声明在先，它能匹配 <code>/books/hot</code>（把 <code>hot</code> 当成 <code>book_id</code> 的值），所以请求永远到不了下面那个函数。<b>报的是 422 而不是「没这个接口」，很容易误以为是参数写错了。</b></div>
+<p><b>改法：固定路径写在参数路径前面。</b></p>
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>@app.get("/books/hot")               # 固定路径在前
+def hot_books():
+    return get_hot()
+
+
+@app.get("/books/{book_id}")          # 参数路径在后
+def read_book(book_id: int):
+    ...</pre></div>
+<div class="note">这条规则和第 5 周那个「<code>borrow</code> 里删排行榜」的错是同一类思维漏洞：<b>看起来都合理，实际匹配/执行时不是你以为的顺序。</b>第 5 周你修了三处代码 bug，今天这一处是路由层的同类问题。</div>
+<h3>坑二：<code>async def</code> 里跑同步阻塞代码</h3>
+<p>这两段代码看起来一样，实际差别巨大：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># 写法 A：普通 def
+@app.get("/books/{book_id}")
+def read_book(book_id: int):
+    return get_book(book_id)
+
+
+# 写法 B：async def
+@app.get("/books/{book_id}")
+async def read_book(book_id: int):
+    return get_book(book_id)</pre></div>
+<table>
+<tr><th>写法</th><th>FastAPI 怎么执行它</th><th>后果</th></tr>
+<tr><td><b>A · <code>def</code></b></td><td>丢进<b>线程池</b>（默认 40 个线程）执行，事件循环继续转</td><td>多个请求可以<b>同时</b>在各自线程里查库</td></tr>
+<tr><td><b>B · <code>async def</code></b></td><td>直接跑在<b>事件循环</b>里</td><td><code>get_book</code> 里的同步 SQL 和同步 Redis <b>会把整个事件循环卡住</b></td></tr>
+</table>
+<div class="danger"><b>写法 B 是这周最隐蔽的性能坑，而且测试时完全看不出来。</b>你一个人点浏览器，一个请求卡 15 ms 没感觉。但 <code>async def</code> 里跑同步阻塞代码时，<b>这一个 15 ms 内事件循环什么都不做</b>——其他 39 个请求全部排队等着。并发一上来，吞吐量直接变成串行。<b>你的 <code>service.py</code> 是同步的（SQLAlchemy + redis-py 同步客户端），所以这里必须用 <code>def</code>。</b></div>
+<div class="note"><b>什么时候才该用 <code>async def</code>？</b>当函数体里全是 <code>await</code>（比如用 <code>aiomysql</code>、<code>redis.asyncio</code>、<code>httpx.AsyncClient</code>）的时候。<b>你的项目里一个 <code>await</code> 都没有，所以全程用 <code>def</code>。</b>D040 讲并发时会把这个线程池的参数挖出来看。</div>
+<h3>坑三：<code>--reload</code> 和 <code>--host 0.0.0.0</code></h3>
+<table>
+<tr><th>选项</th><th>开发时</th><th>上线时</th><th>说明</th></tr>
+<tr><td><code>--reload</code></td><td>要</td><td><b>不要</b></td><td>它会额外开一个进程盯着文件变化，占资源，而且重启瞬间的请求会失败</td></tr>
+<tr><td><code>--host 0.0.0.0</code></td><td>局域网调试时</td><td>看情况</td><td><b>会暴露到你所在网络的任何设备</b>，咖啡店 WiFi 上等于把接口开放给陌生人</td></tr>
+<tr><td><code>--port 8000</code></td><td>默认</td><td>常改</td><td>被占用时换 <code>--port 8001</code></td></tr>
+</table>
+<div class="warn"><b>这周你只在本机跑，全程 <code>uvicorn api:app --reload</code> 就够。</b>想让手机访问（比如用手机浏览器看你的接口），再加 <code>--host 0.0.0.0</code>，<b>但用完记得去掉</b>。顺便说一句：你的 <code>/docs</code> 也一起暴露了，别人点开就能试你的接口——<b>这正是「接口没有认证」的风险</b>，第 6 周不讲认证，但你心里要有这根弦。</div>
+<h3>坑四：模块名写错</h3>
+<p>把 <code>uvicorn api:app</code> 敲成下面这几个，报错各不相同：</p>
+<table>
+<tr><th>敲成</th><th>报错</th><th>真实原因</th></tr>
+<tr><td><code>uvicorn app:app</code></td><td><code>Could not import module "app"</code></td><td>文件名是 <code>api.py</code>，模块名必须叫 <code>api</code></td></tr>
+<tr><td><code>uvicorn api:api</code></td><td><code>AttributeError: module 'api' has no attribute 'api'</code></td><td>实例变量叫 <code>app</code>，冒号后面要写变量名</td></tr>
+<tr><td><code>uvicorn api.py:app</code></td><td><code>Could not import module "api.py"</code></td><td><b>不带 <code>.py</code></b>——这是模块名不是文件名</td></tr>
+<tr><td>在 <code>~</code> 目录下敲</td><td><code>Could not import module "api"</code></td><td>不在 <code>api.py</code> 所在目录，找不到</td></tr>
+</table>
+<div class="note"><b>这四种报错长得像，但原因不同。</b>记法：<b>冒号左边是「文件名去掉 .py」，右边是「FastAPI() 实例的变量名」</b>，两个都要对，而且要在那个目录里敲。</div>
+<h3>顺带一个：返回的 dict 里有 Decimal</h3>
+<div class="danger">第 5 周你已经处理过 <code>price</code>：<code>"price": str(book.price)</code>，<b>所以今天没炸</b>。但以后你在接口里自己拼返回字段时，如果直接把 <code>Decimal</code>、<code>datetime</code>、<code>set</code> 放进去，会得到 <code>500 Internal Server Error</code>，终端里是 <code>TypeError: Object of type Decimal is not JSON serializable</code>。<b>接口层的返回值必须是「能被 JSON 序列化的东西」</b>：<code>dict</code> / <code>list</code> / <code>str</code> / <code>int</code> / <code>float</code> / <code>bool</code> / <code>None</code>。<b>第 7 节的 <code>response_model</code> 就是来管这件事的</b>——它能让 FastAPI 自动把 Decimal 转成字符串、自动把 datetime 转成 ISO 格式。</div>
+<div class="note"><b>再补一个「模型」带来的坑，剩下的几个在 D040、D041 里遇到再讲。</b></div><h3>坑一：Pydantic v1 / v2 写法不通用</h3>
+<table>
+<tr><th>用途</th><th>v1（旧）</th><th>v2（现在）</th></tr>
+<tr><td>正则约束</td><td><code>Field(regex=...)</code></td><td><code>Field(pattern=...)</code></td></tr>
+<tr><td>字段校验器</td><td><code>@validator("name")</code></td><td><code>@field_validator("name")</code></td></tr>
+<tr><td>模型级校验器</td><td><code>@root_validator</code></td><td><code>@model_validator</code></td></tr>
+<tr><td>配置</td><td><code>class Config: orm_mode = True</code></td><td><code>model_config = ConfigDict(from_attributes=True)</code></td></tr>
+<tr><td>导出 dict</td><td><code>.dict()</code></td><td><code>.model_dump()</code></td></tr>
+<tr><td>导出 JSON</td><td><code>.json()</code></td><td><code>.model_dump_json()</code></td></tr>
+<tr><td>解析</td><td><code>.parse_obj()</code></td><td><code>.model_validate()</code></td></tr>
+</table>
+<div class="danger"><b>v1 的方法在 v2 里大多还留着</b>，但会抛 <code>DeprecationWarning</code>。而 <code>@validator</code>、<code>regex=</code>、<code>class Config</code> 是<b>直接报错</b>的。<b>判断自己装的是哪一版：<code>python -c "import pydantic; print(pydantic.VERSION)"</code></b>，2.x 就用右列的写法。</div>
+
+</section>
+
+<section>
+  <h2><span class="n">11</span>八道练习</h2>
+<p>都在 <code class="inline">day39/api.py</code> 上改。每改一次，<code class="inline">--reload</code> 会自动重启，刷新 <code class="inline">/docs</code> 就能看到变化。</p><details><summary>1. 给 <code>GET /books</code> 加一个可选查询参数 <code>author</code>，只返回该作者的书</summary><div class="codebox run dev" data-run="day39/api.py"><button class="copy">复制</button><pre>@app.get("/books", response_model=list[BookOut])
+def list_books(author: str | None = None):
+    items = BOOKS.values()
+    if author:
+        items = [b for b in items if b["author"] == author]
+    return list(items)</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s "http://localhost:8000/books?author=刘慈欣"</pre></div><p><b>注意这个参数没写 <code class="inline">= None</code> 就是必填</b>，写了才是可选。这一点和 Python 普通函数完全一样。</p></details><details><summary>2. 把 <code>stock</code> 的限制改成 0~99，验证 100 会被拒</summary><div class="codebox"><button class="copy">复制</button><pre>    stock: int = Field(ge=0, le=99, default=1)</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -X POST http://localhost:8000/books -H "Content-Type: application/json" \
+  -d '{"title":"测试","author":"某人","stock":100}'</pre></div><p>应该返回 422，<code class="inline">detail</code> 里写着 <code class="inline">less than or equal to 99</code>。</p></details><details><summary>3. 新增一个 <code>PATCH /books/{id}</code>，只改库存，其他字段不动</summary><div class="codebox run dev" data-run="day39/api.py"><button class="copy">复制</button><pre>class StockIn(BaseModel):
+    stock: int = Field(ge=0)
+
+
+@app.patch("/books/{book_id}", response_model=BookOut)
+def patch_stock(book_id: int, data: StockIn):
+    if book_id not in BOOKS:
+        raise HTTPException(404, f"没有 id={book_id} 的书")
+    BOOKS[book_id]["stock"] = data.stock
+    return BOOKS[book_id]</pre></div><p><b>PUT 和 PATCH 的区别：</b>PUT 是「整个替换」，没传的字段会被清掉；PATCH 是「只改我给的」。<b>业务里改单个字段，几乎都该用 PATCH。</b></p></details><details><summary>4. 让 <code>DELETE</code> 返回被删掉的那本书，而不是 204</summary><div class="codebox run dev" data-run="day39/api.py"><button class="copy">复制</button><pre>@app.delete("/books/{book_id}", response_model=BookOut)
+def delete_book(book_id: int):
+    book = BOOKS.pop(book_id, None)
+    if book is None:
+        raise HTTPException(404, f"没有 id={book_id} 的书")
+    return book</pre></div><p><b>这题是为了让你体会 204 的含义</b>：204 规定「不能有响应体」，所以想返回内容就必须改成 200。两类设计都有道理，但要一致。</p></details><details><summary>5. 故意让 <code>BookOut</code> 少一个字段，看响应里少了什么</summary><div class="codebox run dev" data-run="day39/api.py"><button class="copy">复制</button><pre>class BookOut(BaseModel):
+    id: int
+    title: str
+    # author 和 stock 不声明了</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s http://localhost:8000/books/1</pre></div><p>响应里只剩 <code class="inline">id</code> 和 <code class="inline">title</code>。<b>多出来的字段被静默丢掉了</b>——这就是 <code class="inline">response_model</code> 在「裁剪输出」。</p></details><details><summary>6. 用 <code>/docs</code> 调一次 POST，把生成的 curl 复制出来</summary><p>打开 <code class="inline">http://localhost:8000/docs</code>，找到 <code class="inline">POST /books</code>，点 Try it out，填 JSON，Execute。下面会有一行 <code class="inline">curl</code> 命令，复制它。</p><p><b>这一步的意义：</b>以后复现一个请求不用手拼，<code class="inline">/docs</code> 直接给你生成好。</p></details><details><summary>7. 把数据从字典换成列表，看哪些地方要改</summary><p>把 <code class="inline">BOOKS</code> 改成 <code class="inline">list[dict]</code>，<code class="inline">get_book</code> 里的 <code class="inline">BOOKS.get(id)</code> 就不能用了。</p><p><b>结论：字典按 id 查是 O(1)，列表要遍历是 O(n)。</b>这就是为什么 D035 的数据库要有主键索引——一样的道理。</p></details><details><summary>8. 让服务「假装」有延迟，观察并发时的表现</summary><div class="codebox run dev" data-run="day39/api.py"><button class="copy">复制</button><pre>import time
+
+@app.get("/slow")
+def slow():
+    time.sleep(2)
+    return {"ok": True}</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 同时发三个请求，看总耗时
+time (curl -s localhost:8000/slow &amp; curl -s localhost:8000/slow &amp; curl -s localhost:8000/slow &amp; wait)</pre></div><p>总耗时约 2 秒而不是 6 秒——<b>因为普通 <code class="inline">def</code> 会被扔进线程池</b>。D040 会讲这背后的线程池有多大。</p></details>
+</section>
+
+<section>
+  <h2><span class="n">12</span>笔记与验收标准</h2>
+<h3>笔记模板：<code>day39-note.md</code></h3><div class="codebox"><button class="copy">复制</button><pre># D039 FastAPI 入门与内存 CRUD
+
+## 三种传参
+路径参数 /books/{id}     ← 资源标识
+查询参数 /books?author=x  ← 过滤、分页
+请求体   POST 的 JSON     ← 复杂结构
+
+## 两类模型
+BookIn  进：校验、拒绝
+BookOut 出：裁剪、防泄漏
+
+## 五个接口五个动词
+GET 列表 200 / GET 单个 404 / POST 201 / PUT 200 / DELETE 204
+
+## Pydantic v2
+model_dump()  不是 .dict()
+Field(ge=, le=, min_length=, max_length=)
+
+## 422 怎么读
+loc 告诉你「哪个字段」，type 告诉你「哪种错」，msg 是给人看的
+
+## 今天的缺陷
+数据在内存 dict 里，重启就没 → 明天加依赖注入，后天换 MySQL
+
+## 踩过的坑
+1. ...</pre></div><h3>验收标准：五条全过</h3><ul class="task">
+<li><code class="inline">python -m uvicorn api:app --reload --port 8000</code> 能起服务，<code class="inline">/docs</code> 能打开并列出 5 个接口</li>
+<li>curl 走通「查全部 → 新增 → 查询单个 → 删除」四个动作，状态码分别是 200 / 201 / 200 / 204</li>
+<li>访问不存在的 id 返回 <b>404</b>，传非法 <code class="inline">stock=-1</code> 返回 <b>422</b></li>
+<li>能说清 <code class="inline">BookIn</code> 和 <code class="inline">BookOut</code> 各自解决的问题</li>
+<li>笔记里写清三种传参什么时候用哪一种</li>
+</ul><div class="purple"><b>明天 D040：依赖注入与分层。</b>今天所有数据都塞在 <code class="inline">api.py</code> 里，一个文件 100 行还行，到 500 行就没人愿意看了。<br><br>明天做三件事：把数据库会话交给框架管（<code class="inline">Depends</code>）、把路由拆到不同文件（<code class="inline">APIRouter</code>）、让每个请求自动记一条访问日志（中间件）。</div>
+</section>
+
+<footer>
+  <p>明天 D040：依赖注入、APIRouter 分层、中间件。</p>
+  <p>第 6 周主线：Docker（3 天）→ FastAPI（3 天）→ 阶段项目上线（1 天）。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

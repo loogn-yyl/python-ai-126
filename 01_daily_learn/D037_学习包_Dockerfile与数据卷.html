@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D037 Dockerfile 与数据卷 · Python AI 应用开发 126 天</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.docker::before{background:#e0f7fa;color:#00695c;border:1px solid #b2ebf2}
+  .codebox.run.yml::before{background:#fef9c3;color:#854d0e;border:1px solid #fef08a}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">第 6 周 · 星期二</div>
+  <h1>Dockerfile 与数据卷：把你的代码变成能搬走的镜像</h1>
+  <p>手工起容器只能记在 shell 历史里。今天把它写成文件，再把数据库的数据挂到容器外面。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>📄 Dockerfile</span>    <span>📦 第 6 周 2/7</span>    <span>💾 数据卷</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>今天的时间分配</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:30</b><span>看清「手工起容器」到底麻烦在哪，Dockerfile 解决的是哪一段</span></div>
+<div class="tl"><b>0:30–1:40</b><span>八条指令，写第一个 Dockerfile，把 D035 的服务打进去</span></div>
+<div class="tl"><b>1:40–2:30</b><span>build 的分层缓存在干什么，怎么让它命中、怎么让它失效</span></div>
+<div class="tl"><b>2:30–3:20</b><span>多阶段构建：什么时候值得用，什么时候是多余</span></div>
+<div class="tl"><b>3:20–3:50</b><span>数据卷：让 MySQL 的数据活过「删容器」</span></div>
+<div class="tl"><b>3:50–4:00</b><span>八道练习 + 笔记</span></div>
+</div><div class="note">昨天你敲了三条长命令起三个容器。今天要做的，是把「怎么起」<b>写成文件</b>，让别人（和三个月后的你）一条命令就能复现。<br><br><b>今天有两个产出</b>：一个能跑的镜像，一份挂得住数据的卷。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>手工起的容器，麻烦在哪</h2>
+<p>把昨天起 MySQL 那条命令再念一遍：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name libdb -p 3307:3306 \
+  -e MYSQL_ROOT_PASSWORD=book1234 \
+  -e MYSQL_DATABASE=library_service \
+  mysql:8.4</pre></div><p>现在假设你要在另一台机器上复现。问题立刻来了：</p><ul>
+<li>这条命令<b>存在哪</b>？在你的 shell 历史里，翻几分钟能找到，但那不算「存下来了」</li>
+<li>密码写在命令里，<b>换个人就得再问一遍</b></li>
+<li>如果还要起 Redis、起应用，<b>三条命令的启动顺序</b>谁来保证</li>
+<li>应用那个镜像<b>还不存在</b>——它不是从网上拉的，是你自己代码打的</li>
+</ul><p>前三条昨天的答案会是「写个 shell 脚本」。但脚本只能解决「记下来」，解决不了最后一条：<b>你的代码怎么变成一个镜像</b>。</p><p>Docker 给这个问题的答案是 <code class="inline">Dockerfile</code>：<b>一个文本文件，写着「从哪个基础镜像开始、复制什么、装什么、最后跑什么」</b>，然后 <code class="inline">docker build</code> 照着它一层层做出来。</p><div class="ok"><b>一句话：Dockerfile 是镜像的源码，镜像是它编译出来的产物。</b>和 .c 文件与可执行文件的关系一样。</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>八条指令，够用了</h2>
+<p>Dockerfile 有二十多条指令，日常项目用到的就八条：</p><table>
+<tr><th>指令</th><th>干什么</th><th>写法</th></tr>
+<tr><td><code class="inline">FROM</code></td><td>从哪个基础镜像开始</td><td><code class="inline">FROM python:3.12-slim</code></td></tr>
+<tr><td><code class="inline">WORKDIR</code></td><td>进到容器里哪个目录干活</td><td><code class="inline">WORKDIR /app</code></td></tr>
+<tr><td><code class="inline">COPY</code></td><td>把宿主文件复制进镜像</td><td><code class="inline">COPY . /app</code></td></tr>
+<tr><td><code class="inline">RUN</code></td><td>构建时执行一条命令</td><td><code class="inline">RUN pip install -r requirements.txt</code></td></tr>
+<tr><td><code class="inline">ENV</code></td><td>设环境变量</td><td><code class="inline">ENV PYTHONUNBUFFERED=1</code></td></tr>
+<tr><td><code class="inline">EXPOSE</code></td><td>声明容器监听哪个端口（<b>只是文档</b>）</td><td><code class="inline">EXPOSE 8000</code></td></tr>
+<tr><td><code class="inline">CMD</code></td><td>容器启动时跑什么（<b>可被覆盖</b>）</td><td><code class="inline">CMD ["uvicorn", "api:app"]</code></td></tr>
+<tr><td><code class="inline">ENTRYPOINT</code></td><td>容器启动时跑什么（<b>不易被覆盖</b>）</td><td><code class="inline">ENTRYPOINT ["python"]</code></td></tr>
+</table><h3><code>RUN</code> 和 <code>CMD</code> 的区别，最容易搞混</h3><p><b><code class="inline">RUN</code> 在构建时执行，结果留在镜像里；<code class="inline">CMD</code> 在容器启动时执行，构建时完全不跑。</b></p><p>所以「装依赖」用 <code class="inline">RUN</code>，「启动服务」用 <code class="inline">CMD</code>。把 <code class="inline">RUN uvicorn ...</code> 写进去，镜像根本构建不完——它会卡在那条命令上一直跑。</p><h3><code>EXPOSE</code> 真的只是文档</h3><p>很多人以为写了 <code class="inline">EXPOSE 8000</code> 就等于做了端口映射。<b>不是。</b>它只是「声明一下我用 8000」，方便人和工具看。真正的映射还是 <code class="inline">docker run -p</code> 或者 compose 里写。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 写了 EXPOSE 8000，但不加 -p，外面照样连不上
+docker run -d --name apitest myapi:1.0
+curl http://localhost:8000     # 连不上</pre></div><h3><code>CMD</code> 的两种写法，差别很大</h3><div class="codebox"><button class="copy">复制</button><pre># A. exec 形式（推荐）
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# B. shell 形式
+CMD uvicorn api:app --host 0.0.0.0 --port 8000</pre></div><p>两种都能跑起来，但 <b>A 里 PID 1 是 uvicorn，B 里 PID 1 是 /bin/sh</b>。差别在「停止容器」的时候：</p><table>
+<tr><th>写法</th><th>PID 1</th><th><code>docker stop</code> 时</th></tr>
+<tr><td>exec 形式</td><td><code class="inline">uvicorn</code></td><td>收到 SIGTERM，优雅退出，<b>立刻停</b></td></tr>
+<tr><td>shell 形式</td><td><code class="inline">/bin/sh</code></td><td>sh 不转发信号，等 10 秒超时后 <b>被 kill -9</b></td></tr>
+</table><p>10 秒看起来不多，但每次部署都多等 10 秒，而且 <b>kill -9 不会让 uvicorn 处理完手上的请求</b>。所以 <b>一律用 exec 形式</b>，方括号加双引号，不用写 shell 那套。</p><div class="warn"><b>exec 形式的一个副作用：</b>它<b>不经过 shell</b>，所以 <code class="inline">CMD ["uvicorn", "api:app", "&gt;", "log.txt"]</code> 里的 <code class="inline">&gt;</code> 不会被当重定向，而是当成一个普通参数传给 uvicorn，直接报错。<br><br>要重定向就得写成 <code class="inline">CMD ["sh", "-c", "uvicorn ... &gt; log.txt"]</code>，但那样 PID 1 又变回 sh 了。<b>容器里正确的做法是「日志打到 stdout」，让 docker logs 收走</b>，不要自己写文件。</div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>给 D035 的服务写第一个 Dockerfile</h2>
+<p>目标：把 <code class="inline">day35/database-service</code> 打成一个镜像。先看它现在有什么：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day35/database-service
+ls</pre></div><pre class="out">cache.py   config.py   db.py   main.py
+models.py  requirements.txt   service.py</pre><p>七个文件。<code class="inline">main.py</code> 是命令行入口，今天先不打它——明天接上 FastAPI 之后，入口会变成 <code class="inline">uvicorn api:app</code>。今天要验证的是「镜像能跑起来、能连上数据库」。</p><h3>先看 requirements.txt</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cat requirements.txt</pre></div><pre class="out">SQLAlchemy==2.0.44
+redis==5.2.0
+PyMySQL==1.1.1
+cryptography==43.0.0</pre><p><b>注意这里的版本和你本机装的可能不一样</b>（你实际是 SQLAlchemy 2.1.x / redis-py 8.x）。镜像里会按这个文件装，所以第一件事是让它反映真实环境：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -m pip freeze | grep -iE "sqlalchemy|redis|pymysql|cryptography"</pre></div><pre class="out">SQLAlchemy==2.1.10
+redis==8.2.0
+PyMySQL==1.1.1
+cryptography==44.0.0</pre><p>把这四行覆盖进去。<b>不然镜像里跑的是另一套版本，本地能过、容器里报错</b>，排查起来极其浪费时间。</p><h3>Dockerfile 全文</h3><p>在 <code class="inline">database-service/</code> 下新建一个文件，名字就叫 <code class="inline">Dockerfile</code>（没有扩展名，D 大写）：</p><div class="codebox run dev" data-run="Dockerfile"><button class="copy">复制</button><pre># Dockerfile
+FROM python:3.12-slim
+
+# 不让 Python 往磁盘写 .pyc，也不缓冲输出（日志能立刻看到）
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# 先只复制依赖清单，再装依赖——这一步是为了让缓存命中（下一节讲）
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt \
+      -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+# 依赖装完，再复制源码
+COPY . .
+
+EXPOSE 8000
+
+CMD ["python", "main.py"]</pre></div><h3>逐行说清为什么这么写</h3><table>
+<tr><th>行</th><th>为什么</th></tr>
+<tr><td><code class="inline">python:3.12-slim</code></td><td>不带 slim 的完整版约 1 GB，slim 约 130 MB。你不需要编译器</td></tr>
+<tr><td><code class="inline">PYTHONUNBUFFERED=1</code></td><td>不加的话 print 会攒着，<code class="inline">docker logs</code> 半天没输出</td></tr>
+<tr><td><code class="inline">COPY requirements.txt .</code></td><td><b>只复制一个文件</b>，后面改代码不会让这层失效</td></tr>
+<tr><td><code class="inline">-i 清华源</code></td><td>不加的话 pip 走国外，慢到以为卡死</td></tr>
+<tr><td><code class="inline">--no-cache-dir</code></td><td>不缓存 wheel，镜像小几十 MB</td></tr>
+<tr><td><code class="inline">COPY . .</code></td><td>放在依赖之后，源码改动才只重建这一层</td></tr>
+</table><h3>构建</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:0.1 .</pre></div><pre class="out">[+] Building 42.7s (10/10) FINISHED
+ =&gt; [1/5] FROM docker.io/library/python:3.12-slim
+ =&gt; [2/5] WORKDIR /app
+ =&gt; [3/5] COPY requirements.txt .
+ =&gt; [4/5] RUN pip install --no-cache-dir -r requirements.txt
+ =&gt; [5/5] COPY . .
+ =&gt; exporting to image
+ =&gt; =&gt; naming to docker.io/library/library-service:0.1</pre><p><code class="inline">-t 名字:标签</code> 是给镜像起名，<code class="inline">.</code> 是「用当前目录当构建上下文」——<b>那个点不能漏</b>，漏了会报 <code class="inline">requires exactly 1 argument</code>。</p><p>构建上下文的意思是：<b>只有当前目录下的文件，才能被 <code class="inline">COPY</code> 复制进镜像</b>。所以 <code class="inline">COPY ../xxx</code> 是不行的，会报 <code class="inline">forbidden path outside the build context</code>。</p><h3>跑起来验证</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm \
+  -e DB_HOST=host.docker.internal -e DB_PORT=3307 \
+  -e DB_PASS=book1234 \
+  library-service:0.1 show</pre></div><pre class="out">id=1  三体                 库存 4
+id=2  数据库系统概念        库存 2
+...（12 行）</pre><p><b><code class="inline">host.docker.internal</code> 是这里的关键。</b>容器里的 <code class="inline">127.0.0.1</code> 指的是<b>容器自己</b>，不是你的 Mac。要连宿主上的服务，用这个特殊域名（Docker Desktop / OrbStack 都支持）。</p><p>如果连的是<b>另一个容器</b>（比如 libdb），就不写这个，写容器名——明天讲 compose 时会展开。</p><div class="ok"><b>这一步成功，意味着你的项目已经「可以搬走」了。</b>换一台装了 Docker 的机器，只要有这个镜像，就能跑起来，不需要装 Python、不需要 pip install。</div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>build 的分层缓存：什么时候命中，什么时候失效</h2>
+<p>第一次构建花了 40 多秒，主要是 <code class="inline">pip install</code>。现在改一行代码，再 build 一次：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>echo "# 改一行" &gt;&gt; service.py
+docker build -t library-service:0.2 .</pre></div><pre class="out">[+] Building 1.8s (10/10) FINISHED
+ =&gt; CACHED [1/5] FROM docker.io/library/python:3.12-slim
+ =&gt; CACHED [2/5] WORKDIR /app
+ =&gt; CACHED [3/5] COPY requirements.txt .
+ =&gt; CACHED [4/5] RUN pip install --no-cache-dir -r requirements.txt
+ =&gt; [5/5] COPY . .</pre><p><b>1.8 秒。</b>前四层全是 <code class="inline">CACHED</code>，只有最后复制源码那层重建了。这就是为什么 <code class="inline">COPY requirements.txt</code> 要单独放一行、放在源码之前。</p><h3>反过来：把顺序写错会怎样</h3><p>假设你图省事写成这样：</p><div class="codebox"><button class="copy">复制</button><pre>COPY . .
+RUN pip install --no-cache-dir -r requirements.txt</pre></div><p>那<b>每改一行 Python 代码，<code class="inline">COPY . .</code> 这层就变了</b>，它后面的 <code class="inline">RUN pip install</code> 全部失效，每次构建都要重装一遍依赖，40 秒起步。</p><p>规则一句话：</p><div class="note"><b>变得越少的，越往上放。</b><br>FROM → ENV → WORKDIR → COPY 依赖清单 → RUN 装依赖 → COPY 源码 → CMD<br><br>这个顺序不是风格问题，是<b>每次构建省 40 秒还是花 40 秒</b>的问题。</div><h3>缓存为什么会「莫名其妙不命中」</h3><p>Docker 判断一层能不能复用，看的是<b>这一层的指令 + 它依赖的文件内容</b>。所以哪怕你只改了一个空格，<code class="inline">COPY . .</code> 那层的哈希就变了。</p><p><b>最常见的元凶是 <code class="inline">__pycache__</code> 和 <code class="inline">.venv</code></b>——它们天天在变，一复制进去，缓存必然失效。解决办法是下一节的 <code class="inline">.dockerignore</code>。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build --no-cache -t library-service:0.3 .</pre></div><p><code class="inline">--no-cache</code> 是「一层都别复用」，排查「镜像里的东西和我本地不一样」时用。日常不要加。</p>
+</section>
+
+<section>
+  <h2><span class="n">5</span><code>.dockerignore</code>：别把 .venv 打进去</h2>
+<p>先看现在的镜像有多大：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker images library-service</pre></div><pre class="out">REPOSITORY        TAG   IMAGE ID       CREATED          SIZE
+library-service   0.2   b7c1f0e2a9d3   2 minutes ago    1.21GB</pre><p><b>1.21 GB。</b>而 python:3.12-slim 基础镜像才 130 MB 左右，依赖加起来也就几十 MB。多出来的一个 G 是从哪来的？</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm library-service:0.2 du -sh /app/*</pre></div><pre class="out">4.0K	/app/cache.py
+8.0K	/app/config.py
+...
+980M	/app/.venv</pre><p><b><code class="inline">.venv</code> 被你一起复制进去了。</b>那是 Mac 上为了跑代码建的虚拟环境，里面是给 macOS 用的二进制，复制进 Linux 容器里既不能用、又占了 980 MB。</p><h3>写 .dockerignore</h3><p>在 <code class="inline">Dockerfile</code> 旁边新建 <code class="inline">.dockerignore</code>：</p><div class="codebox run dev" data-run=".dockerignore"><button class="copy">复制</button><pre># .dockerignore
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+*.db
+*.sqlite3
+.env
+.DS_Store
+README.md</pre></div><p>它的语法和 <code class="inline">.gitignore</code> 几乎一样，但<b>作用完全不同</b>：</p><table>
+<tr><th>文件</th><th>排除谁</th><th>影响什么</th></tr>
+<tr><td><code class="inline">.gitignore</code></td><td>不进 Git 仓库</td><td>版本管理</td></tr>
+<tr><td><code class="inline">.dockerignore</code></td><td>不进构建上下文</td><td>镜像体积、构建速度</td></tr>
+</table><p><b>两个都要写。</b>很多人只写 .gitignore，然后困惑「为什么镜像这么大」——因为 Git 不追踪 <code class="inline">.venv</code>，但 Docker 照样会把它复制进去。</p><p>重新构建：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:0.4 .
+docker images library-service</pre></div><pre class="out">REPOSITORY        TAG   IMAGE ID       CREATED          SIZE
+library-service   0.4   5d2e8f1c4b60   5 seconds ago    198MB
+library-service   0.2   b7c1f0e2a9d3   6 minutes ago    1.21GB</pre><p><b>1.21 GB → 198 MB。</b>而且构建时间也从 40 秒降到 15 秒左右——少复制 980 MB，本身就快。</p><div class="warn"><b>务必把 <code class="inline">.env</code> 和 <code class="inline">*.db</code> 也排除。</b>前者会把密码打进镜像（镜像可以被任何人 <code class="inline">docker save</code> 导出），后者会把测试用的脏数据带进去。<b>镜像应该只含「代码 + 依赖」，不含任何环境相关的文件。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>多阶段构建：什么时候值得用</h2>
+<p>先说结论：<b>你现在这个项目用不上多阶段。</b>因为 <code class="inline">pymysql</code>、<code class="inline">SQLAlchemy</code>、<code class="inline">redis</code> 都有预编译好的 wheel，<code class="inline">pip install</code> 不需要编译器。</p><p>但主线要求你掌握它，而且下周之后你的项目会变大，所以今天把它搞明白。</p><h3>它解决的问题</h3><p>有些 Python 包<b>没有预编译 wheel</b>，pip 装的时候要现场编译，这需要 gcc、python3-dev 这些东西。构建时必须有，运行时完全不需要。</p><p>如果单阶段构建，这些编译工具就会永久留在镜像里，白占几百 MB。<b>多阶段构建就是「在第一个阶段里编译，只把编译结果搬到第二个阶段」</b>：</p><div class="codebox run dev" data-run="Dockerfile（多阶段）"><button class="copy">复制</button><pre># 阶段一：builder，有编译器，负责把东西装好
+FROM python:3.12 AS builder
+WORKDIR /build
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt \
+      -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+# 阶段二：runtime，干净的基础镜像，只拿结果
+FROM python:3.12-slim
+COPY --from=builder /install /usr/local
+WORKDIR /app
+COPY . .
+CMD ["python", "main.py"]</pre></div><p>关键就一行：<code class="inline">COPY --from=builder /install /usr/local</code>。<b>它从上一个阶段（builder）的镜像里，把指定目录搬过来</b>，别的什么都不带。</p><p>注意 <code class="inline">pip install --prefix=/install</code>：这个参数让 pip 把包装到 <code class="inline">/install</code> 下，而不是系统的 site-packages，这样才好整个目录搬走。</p><h3>你的项目该不该用</h3><table>
+<tr><th>情况</th><th>要不要多阶段</th></tr>
+<tr><td>依赖全是 wheel，python:slim 就够</td><td><b>不要</b>，纯增加复杂度</td></tr>
+<tr><td>装 mysqlclient / lxml / opencv 这类要编译的</td><td>要</td></tr>
+<tr><td>以后接 AI，装 torch（几个 G）</td><td>要，而且收益很大</td></tr>
+<tr><td>需要 node 构建前端、只要 dist 目录</td><td>要，这是最典型的场景</td></tr>
+</table><div class="note"><b>主线要求你掌握它，不等于每份 Dockerfile 都要写它。</b>分清「知道它解决什么问题」和「当前该不该用」——面试里答「我的项目依赖都有 wheel，多阶段反而增加维护成本」，比硬套一个多阶段更值钱。</div><h3>验证体积差</h3><p>如果你好奇上面那份多阶段比你现在的单阶段大还是小：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -f Dockerfile.multi -t library-service:multi .
+docker images | grep library-service</pre></div><p><b>你这个项目大概率是多阶段更大</b>（因为 builder 用的 <code class="inline">python:3.12</code> 完整版本身就 1 GB）。这正好说明「多阶段不是银弹」——它的收益来自「省掉编译工具」，不是来自「阶段多」。</p>
+</section>
+
+<section>
+  <h2><span class="n">7</span>数据卷：让数据活过「删容器」</h2>
+<p>昨天最后一节你亲眼看到：删掉容器，里面的表就没了。现在给它接一根管子，把数据引到容器外面。</p><h3>三种挂法</h3><table>
+<tr><th>写法</th><th>数据落在哪</th><th>适合</th></tr>
+<tr><td><code class="inline">-v 卷名:/路径</code></td><td>Docker 管的卷（在 ~/.docker 或 OrbStack 里）</td><td><b>数据库</b></td></tr>
+<tr><td><code class="inline">-v /宿主/绝对路径:/路径</code></td><td>你自己指定的目录</td><td>配置文件、要直接看/改的文件</td></tr>
+<tr><td><code class="inline">--mount type=...,src=...,dst=...</code></td><td>同上，写法更啰嗦但更明确</td><td>脚本里、需要精确控制时</td></tr>
+</table><p>第一种叫<b>命名卷</b>（named volume），第二种叫<b>绑定挂载</b>（bind mount）。数据库用第一种，因为你不该去手动改 MySQL 的数据文件。</p><h3>重建 libdb，这次挂卷</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker rm -f libdb
+
+docker run -d --name libdb \
+  -p 3307:3306 \
+  -e MYSQL_ROOT_PASSWORD=book1234 \
+  -e MYSQL_DATABASE=library_service \
+  -v libdb_data:/var/lib/mysql \
+  mysql:8.4</pre></div><p>只多了一行 <code class="inline">-v libdb_data:/var/lib/mysql</code>。<b>左边 <code class="inline">libdb_data</code> 是个名字，不用事先创建</b>，Docker 会自动建一个卷给你。右边 <code class="inline">/var/lib/mysql</code> 是 MySQL 存数据的地方——这个路径是镜像规定的，不能改。</p><h3>再做一次「删容器」实验</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it libdb mysql -uroot -pbook1234 library_service \
+  -e "CREATE TABLE t_demo(id INT PRIMARY KEY, note VARCHAR(20)); INSERT INTO t_demo VALUES(1, 'survive');"</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker rm -f libdb
+
+docker run -d --name libdb -p 3307:3306 \
+  -e MYSQL_ROOT_PASSWORD=book1234 \
+  -v libdb_data:/var/lib/mysql \
+  mysql:8.4</pre></div><p>这次<b>故意不写 <code class="inline">MYSQL_DATABASE</code></b>——数据目录里已经有 <code class="inline">library_service</code> 了，不需要再建。等它 healthy，然后查：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it libdb mysql -uroot -pbook1234 library_service \
+  -e "SELECT * FROM t_demo;"</pre></div><pre class="out">+----+---------+
+| id | note    |
++----+---------+
+|  1 | survive |
++----+---------+</pre><p><b>数据活了。</b>容器是新的（新 ID、新创建时间），但它挂的卷还是原来那个，所以数据还在。</p><h3>管卷的三条命令</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker volume ls
+docker volume inspect libdb_data
+docker volume rm libdb_data</pre></div><p><code class="inline">docker volume rm</code> 会失败，如果还有容器在用——<b>这是保护，不是 bug</b>。真要删，<code class="inline">docker rm -f libdb</code> 之后才能删卷。</p><div class="danger"><b><code class="inline">docker volume rm</code> 是真正不可恢复的删除。</b>它不像删容器——容器的可写层没了可以重开一个，卷里的数据没了就是没了。<br><br>D038 会学到 <code class="inline">docker compose down -v</code>，那个 <code class="inline">-v</code> 就是「连卷一起删」，<b>执行前想三秒</b>。</div><h3>绑定挂载的两种用途</h3><p>开发时想「改本地文件，容器里立刻生效」，用绑定挂载：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm -v $(pwd):/app library-service:0.4 show</pre></div><p><b>注意 <code class="inline">$(pwd)</code> 必须是绝对路径。</b>Mac 上 Docker 不接受相对路径，写 <code class="inline">-v .:/app</code> 会报 <code class="inline">invalid mount path</code>。</p><p>还有一类用途是「把配置带进去」：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm -v $(pwd)/config.py:/app/config.py:ro library-service:0.4 show</pre></div><p><code class="inline">:ro</code> 是只读，容器改不了它——D027 挂 nginx 页面时用过一次，道理一样。</p><div class="warn"><b>绑定挂载会「盖住」容器里原有的内容。</b>把空目录挂到 <code class="inline">/app</code>，容器里的代码就全被盖没了，运行时报 <code class="inline">ModuleNotFoundError</code>。<br><br>所以挂载的目标路径要精确：挂配置文件就挂到文件，挂数据目录就挂到数据目录，<b>不要随手挂 <code class="inline">/app</code></b>。</div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>五个坑</h2>
+<h3>坑一：<code>COPY . .</code> 放在依赖之前，每次构建重装依赖</h3><p>前面讲过，这里只补一个自查方法：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t test:1 . 2&gt;&amp;1 | grep -c CACHED</pre></div><p>改一行源码后再 build，<b>如果 CACHED 数量没变多，说明缓存白搭了</b>。正常情况改源码时应该有 4 个以上 CACHED。</p><h3>坑二：容器里监听 127.0.0.1，外面连不上</h3><div class="codebox"><button class="copy">复制</button><pre>CMD ["uvicorn", "api:app", "--host", "127.0.0.1", "--port", "8000"]</pre></div><p>容器里 <code class="inline">127.0.0.1</code> 只指容器自己的 loopback，宿主映射过来的流量进不去，表现是 <code class="inline">curl</code> 一直 <code class="inline">Connection refused</code>。</p><p><b>容器里一律 <code class="inline">--host 0.0.0.0</code></b>，意思是「监听所有网卡」。这不是安全问题——真正的边界是端口映射（不加 <code class="inline">-p</code> 外面就进不来）。</p><h3>坑三：<code>.dockerignore</code> 写漏，把密码打进镜像</h3><div class="codebox run dev" data-run="Dockerfile"><button class="copy">复制</button><pre># .env 里是 DB_PASS=book1234
+COPY . .</pre></div><p>镜像里就有这个文件了。<b>任何人拿到镜像都能 <code class="inline">docker save</code> 出来解开看</b>。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm library-service:0.4 cat .env</pre></div><p>这条命令能打出内容，就说明漏了。<b>自查：构建完跑一遍，能打出密码就是错的。</b></p><h3>坑四：改了代码，镜像没变</h3><p>最常见的原因不是缓存，是<b>忘了重新 build，或者 build 了但 run 的是旧标签</b>：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:0.4 .
+docker run --rm library-service:0.3 show   # ← 用的 0.3</pre></div><p>习惯是：<b>每次 build 都换标签，run 的时候写清楚版本</b>。一直用 <code class="inline">latest</code> 最容易搞混。</p><h3>坑五：<code>docker stop</code> 要等 10 秒，因为信号没传到</h3><p>这就是 <code class="inline">CMD</code> 写 shell 形式的后果。验证方法：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>time docker stop apitest</pre></div><pre class="out">apitest
+
+real	0m10.213s</pre><p><b>整 10 秒 = 超时后被 kill -9。</b>改成 exec 形式后：</p><pre class="out">apitest
+
+real	0m0.412s</pre><p>零点几秒就停了，说明 uvicorn 正常收到了 SIGTERM 并退出。</p>
+</section>
+
+<section>
+  <h2><span class="n">9</span>八道练习</h2>
+<p>做完把关键命令和输出记进笔记。</p><details><summary>1. 给 D035 的项目写一个最小的 Dockerfile，只装依赖、不复制源码</summary><div class="codebox run dev" data-run="Dockerfile"><button class="copy">复制</button><pre>FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt \
+      -i https://pypi.tuna.tsinghua.edu.cn/simple</pre></div><p>这个镜像不能跑业务，但能 build 成功。<b>作用是先验证「依赖装得上」</b>，把网络问题、版本冲突这类麻烦单独隔离出来。</p></details><details><summary>2. 构建它，看体积；再加上 .dockerignore 前后各比一次</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -f Dockerfile.deps -t deps-only:1 .
+docker images deps-only</pre></div><p>应该接近基础镜像 + 依赖的体积（200 MB 上下）。如果超过 500 MB，说明上下文里有大文件没被忽略。</p></details><details><summary>3. 改一行 service.py，连续 build 两次，比较第二次的耗时与 CACHED 数</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t t:1 . | tail -5
+echo "# x" &gt;&gt; service.py
+docker build -t t:2 . | tail -5</pre></div><p>第二次应该是秒级，且多行 <code class="inline">CACHED</code>。如果没变快，检查 <code class="inline">COPY</code> 的顺序。</p></details><details><summary>4. 用 exec 形式写 CMD，验证 docker stop 是秒级</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name stoptest library-service:0.4 sleep 300
+time docker stop stoptest</pre></div><p><b>这题要对比着做</b>：把 CMD 改成 shell 形式再跑一次，看是不是 10 秒。</p></details><details><summary>5. 起一个挂命名卷的 MySQL，验证删容器后数据还在</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker volume create test_data
+docker run -d --name vtest -p 3310:3306 \
+  -e MYSQL_ROOT_PASSWORD=x -v test_data:/var/lib/mysql \
+  mysql:8.4</pre></div><p>建表 → <code class="inline">docker rm -f vtest</code> → 重新 run → 查表。数据和 D036 那次的结果正好相反。</p></details><details><summary>6. 用绑定挂载把本地的 config.py 塞进容器，改一次看生效</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm -v $(pwd)/config.py:/app/config.py:ro \
+  -e DB_PORT=1 library-service:0.4 show</pre></div><p>应该连不上——因为 <code class="inline">-e DB_PORT=1</code> 被挂进去的配置覆盖了？<b>不一定</b>，取决于 config.py 是否读环境变量。这题的意义就是让你亲手验证「挂载和环境变量谁优先」。</p></details><details><summary>7. 验证 .env 没有被复制进镜像</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm library-service:0.4 ls -a /app</pre></div><p><b>如果列出的内容里有 .env，说明 .dockerignore 漏了。</b>没有就对了。这是每次交付前都该跑一遍的自查。</p></details><details><summary>8. 把整个 D035 项目打成镜像，用 host.docker.internal 连宿主 MySQL 跑通 show</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:1.0 .
+docker run --rm -e DB_HOST=host.docker.internal -e DB_PORT=3306 \
+  -e DB_PASS=你的本机密码 library-service:1.0 show</pre></div><p>这次连的是 Mac 上 Homebrew 那个 MySQL（3306），不是容器。<b>两种连法都试过，你就理解「网络命名空间」这件事了。</b></p></details>
+</section>
+
+<section>
+  <h2><span class="n">10</span>笔记与验收标准</h2>
+<h3>笔记模板：<code>day37-note.md</code></h3><div class="codebox"><button class="copy">复制</button><pre># D037 Dockerfile 与数据卷
+
+## 八条指令
+FROM / WORKDIR / COPY / RUN / ENV / EXPOSE / CMD / ENTRYPOINT
+RUN 构建时执行，CMD 启动时执行
+EXPOSE 只是文档，映射靠 -p
+
+## CMD 两种写法
+exec 形式 ["uvicorn", ...] → PID 1 是 uvicorn → stop 秒级
+shell 形式 uvicorn ...    → PID 1 是 sh      → stop 等 10 秒
+
+## COPY 顺序
+FROM → ENV → WORKDIR → COPY requirements.txt → RUN pip install → COPY . .
+变得越少的越往上放
+
+## .dockerignore ≠ .gitignore
+.venv/ __pycache__/ *.pyc .git/ *.db .env
+镜像 1.21GB → 198MB
+
+## 数据卷
+-v 卷名:/var/lib/mysql   命名卷（数据库用这个）
+-v /绝对路径:/app/xxx:ro 绑定挂载（配置用这个）
+docker volume rm 不能恢复
+
+## 容器里连宿主
+host.docker.internal:端口
+容器里的 127.0.0.1 指的是容器自己
+
+## 踩过的坑
+1. ...</pre></div><h3>验收标准：五条全过</h3><ul class="task">
+<li><code class="inline">docker images library-service</code> 里有一个 <b>200 MB 左右</b>的镜像（不是 1 GB）</li>
+<li>改一行源码后，第二次 <code class="inline">docker build</code> 在 <b>5 秒内</b>完成且出现 <code class="inline">CACHED</code></li>
+<li><code class="inline">docker run --rm library-service:1.0 ls -a /app</code> 的输出里<b>没有 .env、没有 .venv</b></li>
+<li>删掉挂卷的 MySQL 容器重建后，<code class="inline">t_demo</code> 表还在</li>
+<li>笔记里写清 exec 形式与 shell 形式的区别，以及为什么数据库必须挂卷</li>
+</ul><div class="purple"><b>明天 D038：docker-compose。</b>今天你已经要管三个东西了：MySQL 容器、Redis 容器、你自己的应用镜像。三条命令、三个端口、还要记住启动顺序。<br><br>明天把这些写进<b>一个 yaml 文件</b>，<code class="inline">docker compose up -d</code> 一条命令全起来——这就是工程化的最后一块拼图。</div>
+</section>
+
+<footer>
+  <p>明天 D038：docker-compose 一条命令起全栈。</p>
+  <p>第 6 周主线：Docker（3 天）→ FastAPI（3 天）→ 阶段项目上线（1 天）。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

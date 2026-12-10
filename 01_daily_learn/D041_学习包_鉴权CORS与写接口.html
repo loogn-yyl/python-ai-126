@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D041 鉴权、CORS 与写接口 · Python AI 应用开发 126 天</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.docker::before{background:#e0f7fa;color:#00695c;border:1px solid #b2ebf2}
+  .codebox.run.yml::before{background:#fef9c3;color:#854d0e;border:1px solid #fef08a}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">第 6 周 · 星期六</div>
+  <h1>鉴权、CORS 与写接口：让接口只认带卡的人</h1>
+  <p>借书还书是写操作，写操作要管两件事：出错怎么交代，来人是不是本人。今天补上这一层。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🔐 JWT</span>    <span>📦 第 6 周 6/7</span>    <span>🌐 CORS</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>今天的时间分配</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–1:10</b><span>把借书、还书包成写接口，状态码和错误码一次做对</span></div>
+<div class="tl"><b>1:10–1:50</b><span>缓存一致性：提交成功后删缓存，验证它真删了</span></div>
+<div class="tl"><b>1:50–2:40</b><span>密码不能明文存：加盐 + 慢哈希，注册接口</span></div>
+<div class="tl"><b>2:40–3:30</b><span>JWT：登录签发 token，接口只认带 token 的人</span></div>
+<div class="tl"><b>3:30–3:50</b><span>CORS：为什么前端页面调不通你的接口</span></div>
+<div class="tl"><b>3:50–4:00</b><span>八道练习 + 笔记</span></div>
+</div><div class="note"><b>今天的接口会改库</b>——借书、还书、注册，都会写数据。所以今天有两件「读接口不需要，写接口必须有」的东西：<b>错误码语义</b>和<b>身份认证</b>。<br><br>D035 你已经写好了 <code class="inline">borrow()</code> 和 <code class="inline">give_back()</code>，今天只是给它们套一层 HTTP，<b>业务逻辑一行不改</b>。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>写接口比读接口多出来的三件事</h2>
+
+<table>
+<tr><th></th><th>读接口（前几天）</th><th>写接口（今天）</th></tr>
+<tr><td>改不改数据</td><td>不改</td><td><b>改</b>——要保证「要么全成功要么全失败」</td></tr>
+<tr><td>出错了怎么办</td><td>返回 404 就完事</td><td><b>得区分「谁的错」</b>：库存不足（409）、参数错（422）、书不存在（404）</td></tr>
+<tr><td>副作用</td><td>没有</td><td><b>有缓存要失效</b>——D035 已经在 <code>borrow()</code> 里做了，今天要验证它真的执行了</td></tr>
+</table>
+<h3>第一件：异常翻译表</h3>
+<p>D035 的 service 层会抛这些异常：</p>
+<table>
+<tr><th>service 里发生什么</th><th>抛什么</th><th>HTTP 该是多少</th><th>为什么</th></tr>
+<tr><td><code>UPDATE ... WHERE stock &gt; 0</code> 影响 0 行</td><td><code>StockEmpty</code></td><td><b>409 Conflict</b></td><td>资源当前状态不允许这个操作（库存为 0）</td></tr>
+<tr><td><code>loan_id</code> 不存在</td><td><code>ValueError</code></td><td><b>404 Not Found</b></td><td>要操作的东西压根不存在</td></tr>
+<tr><td>这本书已经还过了</td><td><code>ValueError</code></td><td><b>409 Conflict</b></td><td>存在，但状态不允许重复还</td></tr>
+<tr><td><code>reader_id</code> 不存在（外键）</td><td><code>IntegrityError</code>（1452）</td><td><b>404 或 400</b></td><td>引用了不存在的记录</td></tr>
+<tr><td>手机号重复（唯一约束）</td><td><code>IntegrityError</code>（1062）</td><td><b>409 Conflict</b></td><td>和已有资源冲突</td></tr>
+<tr><td>代码 bug（比如 NoneType）</td><td><code>TypeError</code> 等</td><td><b>500</b></td><td><b>这是真的服务器错误，不翻译</b></td></tr>
+</table>
+<div class="ok"><b>记住判据：4xx = 调用方的问题，5xx = 你的问题。</b>库存不足、参数错、重复提交——<b>这些都是调用方可以改正的</b>，所以是 4xx。<code>NoneType</code>、<code>KeyError</code>、数据库连不上——<b>调用方再改参数也没用，是你的问题</b>，所以是 5xx，<b>而且必须让终端打出 traceback</b>。</div>
+<h3>第二件：不要让 service 直接抛 HTTPException</h3>
+<div class="danger"><b>你可能会想：让 <code>borrow()</code> 直接 <code>raise HTTPException(409)</code> 不就省事了？</b><b>不要这么做</b>，理由和第 5 周分层一样：<code>service.py</code> 现在<b>不知道 HTTP 的存在</b>，它能被 <code>main.py</code>（命令行）用，也能被接口用，<b>还能被以后的消息队列、定时任务用</b>。一旦它抛 <code>HTTPException</code>，命令行那边就得 <code>import fastapi</code>——<b>一个业务模块依赖 Web 框架，这是分层的反向依赖。</b></div>
+<h3>第三件：缓存失效要验证</h3>
+<p>D035 的 <code>borrow()</code> 在事务提交<b>之后</b>做了两件事：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>    # 事务提交成功之后，才让缓存失效
+    cache.delete(f"book:{book_id}")
+    # 排行榜是 ZSET：zincrby 自己会重排，不需要删掉重建
+    cache.zincrby("hot:books", 1, title)
+    print(f"[缓存失效] 已删除 book:{book_id}")</pre></div>
+<p><b>接口层不需要再删一次</b>——那是重复劳动，而且可能删错 key。<b>但你必须验证它真的发生了</b>，第 7 节会做这件事。</p>
+
+</section>
+
+<section>
+  <h2><span class="n">2</span>POST /loans：把借书包成接口</h2>
+
+<h3>请求体与响应体</h3>
+<div class="codebox run py" data-run="day41/ · python"><button class="copy">复制</button><pre># schemas.py 里加
+class LoanIn(BaseModel):
+    book_id: int = Field(..., ge=1, description="要借的书")
+    reader_id: int = Field(..., ge=1, description="借书的人")
+
+
+class LoanOut(BaseModel):
+    loan_id: int
+    book_id: int
+    reader_id: int</pre></div>
+<div class="note"><b>为什么响应里没有 <code>loan_date</code>？</b><code>Loan.loan_date</code> 是数据库用 <code>server_default=func.now()</code> 填的，而 D035 的 <code>borrow()</code> 只返回 <code>{"loan_id", "book_id", "reader_id"}</code>。<b>接口层不替业务层补字段</b>——要加就得改 <code>borrow()</code>，那属于业务变更。<b>今天保持原样，以后真要做「借书上限」时再加。</b></div>
+<h3>第一版：只翻译 StockEmpty</h3>
+<div class="codebox run py" data-run="day41/ · python"><button class="copy">复制</button><pre>from fastapi import Depends, HTTPException, Path
+from sqlalchemy.orm import Session
+
+from deps import get_db
+from models import Book, Reader
+from schemas import LoanIn, LoanOut
+from service import StockEmpty, borrow
+
+
+@app.post("/loans", status_code=201, response_model=LoanOut)
+def create_loan(payload: LoanIn, db: Session = Depends(get_db)):
+    if db.get(Book, payload.book_id) is None:
+        raise HTTPException(status_code=404, detail=f"book_id={payload.book_id} 不存在")
+    if db.get(Reader, payload.reader_id) is None:
+        raise HTTPException(status_code=404, detail=f"reader_id={payload.reader_id} 不存在")
+
+    try:
+        return borrow(payload.reader_id, payload.book_id)
+    except StockEmpty as e:
+        raise HTTPException(status_code=409, detail=str(e))</pre></div>
+<h3>为什么要先查两次存在性</h3>
+<p>D035 的 <code>borrow()</code> 里是这样判断的：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>        rst = s.execute(
+            update(Book)
+            .where(Book.id == book_id, Book.stock &gt; 0)
+            .values(stock=Book.stock - 1)
+        )
+        if rst.rowcount == 0:
+            # 要么书不存在，要么库存已经是 0
+            raise StockEmpty(f"book_id={book_id} 库存不足或不存在")</pre></div>
+<div class="warn"><b><code>rowcount == 0</code> 有两种可能，而异常只有一个。</b>书不存在 → 应该是 <b>404</b>；库存为 0 → 应该是 <b>409</b>。但 <code>borrow()</code> 把它们合并成了同一个 <code>StockEmpty</code>，<b>接口层拿到的只有一句话「库存不足或不存在」，分不出来</b>。<br><br><b>所以接口层先自己查一次存在性</b>：书不存在就 404（不调 <code>borrow</code>），存在才调 <code>borrow</code>——这时 <code>StockEmpty</code> 只能意味着库存为 0，<b>409 就名正言顺了</b>。<b>代价是多两次主键查询</b>（都是走主键索引，你在 D032 学过：<code>WHERE id = ?</code> 是最便宜的查询）。</div>
+<div class="note"><b>为什么不让 service 把两种情况拆开？</b>因为那要改 <code>borrow()</code>，<b>而 <code>borrow</code> 的单条 UPDATE 设计是有意的</b>——它把「判断」和「扣减」合成一条 SQL，这样在并发下也<b>不会超卖</b>（D035 的硬要求之一）。<b>拆成「先 SELECT 再 UPDATE」反而会引入超卖窗口。</b>所以正确做法是保持 service 不变，由接口层补一次存在性检查。</div>
+<h3>跑起来：成功的一笔</h3>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/loans \
+     -H 'Content-Type: application/json' \
+     -d '{"book_id": 2, "reader_id": 1}'</pre></div>
+<pre class="out">HTTP/1.1 201 Created
+content-type: application/json
+content-length: 41
+
+{"loan_id":1,"book_id":2,"reader_id":1}</pre>
+<p>服务器终端里是业务层的日志：</p>
+<pre class="out">[缓存失效] 已删除 book:2
+INFO:     127.0.0.1:52501 - "POST /loans HTTP/1.1" 201 Created</pre>
+<h3>库存不足：409</h3>
+<p>先把某本书的库存借光，再借一次：</p>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/loans \
+     -H 'Content-Type: application/json' \
+     -d '{"book_id": 11, "reader_id": 1}'</pre></div>
+<pre class="out">HTTP/1.1 409 Conflict
+content-type: application/json
+content-length: 41
+
+{"detail":"book_id=11 库存不足或不存在"}</pre>
+<div class="note"><b>409 的响应体来自 <code>str(e)</code></b>——<code>StockEmpty</code> 的异常消息。<b>注意这条消息现在有点误导</b>（因为我们已经先确认过书存在了，所以这里必然是库存为 0）。<b>更好的做法是接口层自己写响应文本</b>：<code>raise HTTPException(409, f"book_id={payload.book_id} 库存为 0")</code>，别直接把 service 的消息透出去。<b>接口层的错误文案是给调用方看的，业务层的异常文案是给开发者看的，两者不该混。</b></div>
+<h3>书不存在：404</h3>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/loans \
+     -H 'Content-Type: application/json' \
+     -d '{"book_id": 9999, "reader_id": 1}'</pre></div>
+<pre class="out">HTTP/1.1 404 Not Found
+content-type: application/json
+content-length: 33
+
+{"detail":"book_id=9999 不存在"}</pre>
+<div class="ok"><b>注意这里 <code>borrow()</code> 根本没被调用</b>——接口层先查到了「不存在」就返回了。<b>所以终端里没有 <code>[缓存失效]</code>，也没有任何 SQL 被执行。</b><b>这就是前置检查的价值：错误的请求不会留下任何副作用。</b></div>
+
+</section>
+
+<section>
+  <h2><span class="n">3</span>缓存一致性：验证删缓存真的执行了</h2>
+
+<p>D035 的 <code>borrow()</code> 承诺「提交后删缓存」。<b>接口层不能假设它做到了，得验证。</b></p>
+<h3>验证方法：对比借书前后</h3>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -s http://127.0.0.1:8000/books/2</pre></div>
+<pre class="out">{"id":2,"title":"数据库系统概念",...,"stock":2,...}</pre>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -s -X POST http://127.0.0.1:8000/loans \
+     -H 'Content-Type: application/json' \
+     -d '{"book_id": 2, "reader_id": 1}'</pre></div>
+<pre class="out">{"loan_id":1,"book_id":2,"reader_id":1}</pre>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -s http://127.0.0.1:8000/books/2</pre></div>
+<pre class="out">{"id":2,"title":"数据库系统概念",...,"stock":1,...}</pre>
+<p><b>库存从 2 变成 1，说明读到的是新数据。</b>再确认一下<b>读的不是缓存</b>——看终端：</p>
+<pre class="out">[缓存失效] 已删除 book:2
+[缓存未命中] 从数据库读 book:2，写入 TTL=3xx s</pre>
+<div class="ok"><b><code>[缓存未命中]</code> 出现在借书之后</b>，说明<b>缓存确实被删了</b>——如果没删，这里会是 <code>[缓存命中]</code>，你读到的库存还是 2。<b>这个「看终端日志确认缓存路径」的技巧，比直接去 redis-cli 里查 key 更可靠</b>，因为它直接反映了代码走的是哪条分支。</div>
+<h3>三个可能出错的地方</h3>
+<table>
+<tr><th>如果出现这个</th><th>说明什么</th><th>怎么查</th></tr>
+<tr><td>借书后读到<b>旧库存</b></td><td><b>缓存没删</b></td><td>看 <code>borrow()</code> 里 <code>cache.delete</code> 是不是在事务提交之后</td></tr>
+<tr><td>借书后 <b>500</b>，终端是 <code>KeyError</code></td><td><code>borrow</code> 里取 <code>title</code> 失败</td><td>D035 修过这个：<code>title</code> 要在事务内用 <code>s.scalar(select(Book.title)...)</code> 取</td></tr>
+<tr><td>借书后读到<b>新库存但排行榜没变</b></td><td><code>zincrby</code> 没执行或 key 前缀不对</td><td>D035 修过：必须走 <code>cache.zincrby()</code> 而不是 <code>cache.r.zincrby()</code>，否则 key 少了 <code>lib:</code> 前缀</td></tr>
+</table>
+<div class="purple"><b>注意后两行都是第 5 周已经修过的 bug。</b><b>这说明一件事：CLI 时代测过的逻辑，上线成接口后还要再验一遍</b>——不是怀疑代码，而是因为<b>接口会走不同的路径</b>。命令行 <code>python main.py borrow 1 2</code> 一次只跑一个请求；接口会被并发调用、会走异常分支、会遇到你没试过的参数组合。<b>「测过一次」不等于「永远正确」。</b></div>
+
+</section>
+
+<section>
+  <h2><span class="n">4</span>POST /loans/{loan_id}/return：还书</h2>
+
+<p>D035 的 <code>give_back()</code> 会抛两种 <code>ValueError</code>：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>def give_back(loan_id: int) -&gt; dict:
+    with SessionLocal() as s, s.begin():
+        loan = s.get(Loan, loan_id)
+        if loan is None:
+            raise ValueError(f"loan_id={loan_id} 不存在")
+        if loan.return_date is not None:
+            raise ValueError(f"loan_id={loan_id} 已经还过了")
+        ...</pre></div>
+<h3>第一版：靠字符串匹配区分（能跑但是坏味道）</h3>
+<div class="codebox run py" data-run="day41/ · python"><button class="copy">复制</button><pre>from service import give_back
+
+
+@app.post("/loans/{loan_id}/return")
+def return_loan(loan_id: int = Path(..., ge=1)):
+    try:
+        return give_back(loan_id)
+    except ValueError as e:
+        msg = str(e)
+        if "不存在" in msg:
+            raise HTTPException(status_code=404, detail=msg)
+        raise HTTPException(status_code=409, detail=msg)</pre></div>
+<div class="danger"><b>这段能跑，但它是坏味道。</b><b>问题在于你靠「异常消息里有没有某个词」来分支。</b>哪天有人在 <code>service.py</code> 里把文案改成 <code>「找不到这条借阅」</code>，<b>你的 404 逻辑就静默失效了</b>——「找不到这条借阅」里没有「不存在」三个字，<b>一个本该 404 的请求会变成 409，而且测试不一定能发现</b>。<br><br><b>原则：分支要靠异常类型或错误码，不要靠人类可读的文案。</b></div>
+<h3>第二版：推荐的做法</h3>
+<p><b>正确的解法是让 service 抛两种不同的异常类。</b>但那要改 <code>service.py</code>——这周的原则是「service 一行不改」。<b>所以今天先用第一版，但要做两件事：</b></p>
+<ol>
+<li><b>在代码里留一行注释，写清这里是临时方案</b>，避免半年后你把它当成正式设计；</li>
+<li><b>把「应该改成什么样」写进笔记</b>——以后进阶时再处理。</li>
+</ol>
+<p>将来改的话，service 该长这样：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># service.py 未来的样子（今天不改，先记着）
+class LoanNotFound(Exception):
+    pass
+
+
+class LoanAlreadyReturned(Exception):
+    pass
+
+
+def give_back(loan_id: int) -&gt; dict:
+    with SessionLocal() as s, s.begin():
+        loan = s.get(Loan, loan_id)
+        if loan is None:
+            raise LoanNotFound(f"loan_id={loan_id} 不存在")
+        if loan.return_date is not None:
+            raise LoanAlreadyReturned(f"loan_id={loan_id} 已经还过了")
+        ...</pre></div>
+<p>接口层就干净了：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>@app.post("/loans/{loan_id}/return")
+def return_loan(loan_id: int = Path(..., ge=1)):
+    try:
+        return give_back(loan_id)
+    except LoanNotFound as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except LoanAlreadyReturned as e:
+        raise HTTPException(status_code=409, detail=str(e))</pre></div>
+<h3>跑起来</h3>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/loans/1/return</pre></div>
+<pre class="out">HTTP/1.1 200 OK
+content-type: application/json
+content-length: 48
+
+{"loan_id":1,"book_id":2,"stock_added":1}</pre>
+<p>再还一次同一本：</p>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/loans/1/return</pre></div>
+<pre class="out">HTTP/1.1 409 Conflict
+content-type: application/json
+content-length: 37
+
+{"detail":"loan_id=1 已经还过了"}</pre>
+<div class="note"><b>为什么还书用 POST 而不是 DELETE？</b>因为还书不是「删除这条借阅记录」，而是<b>给这条记录补上 <code>return_date</code>，同时库存 +1</b>——记录还在，只是状态变了。而且 D035 的 <code>give_back()</code> 就是这个语义，<b>接口层不该扭曲它</b>。<b>所以路径写成 <code>/loans/{id}/return</code> （对 loan 这个资源做 return 这个动作），用 POST。</b></div>
+
+</section>
+
+<section>
+  <h2><span class="n">5</span>状态码语义：别让调用方猜</h2>
+
+<table>
+<tr><th>码</th><th>含义</th><th>本项目什么时候用</th></tr>
+<tr><td><b>200</b></td><td>OK，成功</td><td>GET 查询、还书成功</td></tr>
+<tr><td><b>201</b></td><td>Created，新建成功</td><td><code>POST /loans</code>、<code>POST /readers</code></td></tr>
+<tr><td><b>204</b></td><td>No Content，成功但没响应体</td><td>本项目用不到（删除类接口）</td></tr>
+<tr><td><b>400</b></td><td>Bad Request，请求格式不对</td><td><b>基本被 422 取代了</b>——Pydantic 会先拦下</td></tr>
+<tr><td><b>401</b></td><td>Unauthorized，<b>没登录</b></td><td>本项目没有认证</td></tr>
+<tr><td><b>403</b></td><td>Forbidden，登录了但<b>没权限</b></td><td>本项目没有权限</td></tr>
+<tr><td><b>404</b></td><td>Not Found，资源不存在</td><td>书不存在、读者不存在、借阅记录不存在</td></tr>
+<tr><td><b>409</b></td><td>Conflict，<b>资源当前状态不允许这个操作</b></td><td>库存为 0、已经还过、手机号重复</td></tr>
+<tr><td><b>422</b></td><td>Unprocessable Entity，<b>参数校验失败</b></td><td>Pydantic 拦下的一切</td></tr>
+<tr><td><b>500</b></td><td>Internal Server Error，<b>你的代码炸了</b></td><td>不该出现，出现了就是 bug</td></tr>
+</table>
+<div class="warn"><b>401 和 403 经常被搞混。</b><b>401 是「你是谁？」——没带身份凭证。</b><b>403 是「我知道你是谁，但你不能做这个」——身份有效、权限不够。</b>名字里的 <code>Unauthorized</code> 其实是个历史误用，<b>它真正表达的是 Unauthenticated</b>。<b>记法：401 = 没登录，403 = 登录了但没权限。</b></div>
+<div class="danger"><b>404 和 409 也容易混，判据是「资源存在吗？」</b><b>404</b>：要操作的东西<b>不存在</b>（书、读者、借阅记录）；<b>409</b>：东西<b>存在，但它的状态不允许这个操作</b>（库存为 0、已还过）。<b>用错的后果很实际</b>：前端拿到 404 会显示「页面不存在」，拿到 409 会显示「库存不足，请稍后再试」——<b>提示文案完全不同。</b></div>
+<div class="ok"><b>还有一条：409 也用于「重复创建」。</b>手机号已存在、D039 那个 <code>1062</code>，<b>都是 409</b>——因为「已存在」也是一种状态冲突。</div>
+
+</section>
+
+<section>
+  <h2><span class="n">6</span>1062 与 1452：按错误码分支，别按字符串</h2>
+
+<p>D039 你已经见过这个 500：</p>
+<pre class="out">sqlalchemy.exc.IntegrityError: (pymysql.err.IntegrityError) (1062, "Duplicate entry '13100009999' for key 'reader.phone'")</pre>
+<h3>把错误码取出来</h3>
+<div class="codebox run py" data-run="day41/ · python"><button class="copy">复制</button><pre>from fastapi import Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error_handler(request: Request, exc: IntegrityError):
+    code = exc.orig.args[0] if exc.orig.args else None
+
+    if code == 1062:
+        return JSONResponse(
+            status_code=409,
+            content={"detail": "数据已存在：唯一约束冲突"},
+        )
+    if code == 1452:
+        return JSONResponse(
+            status_code=404,
+            content={"detail": "引用的记录不存在：外键约束失败"},
+        )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "数据完整性错误"},
+    )</pre></div>
+<table>
+<tr><th>代码</th><th>含义</th><th>HTTP</th></tr>
+<tr><td><b>1062</b></td><td>Duplicate entry，唯一约束冲突</td><td><b>409</b></td></tr>
+<tr><td><b>1452</b></td><td>Cannot add or update a child row，外键指向的记录不存在</td><td><b>404</b></td></tr>
+<tr><td><b>1451</b></td><td>Cannot delete or update a parent row，这条记录被别的表引用了</td><td><b>409</b></td></tr>
+<tr><td><b>1048</b></td><td>Column cannot be null，非空约束</td><td><b>422</b>（本该被 Pydantic 拦下）</td></tr>
+</table>
+<div class="ok"><b><code>exc.orig</code> 是驱动层（pymysql）的原始异常，<code>.args[0]</code> 是 MySQL 错误码。</b><b>按数字分支是可靠的</b>——错误码是 MySQL 协议的稳定约定，而错误文本会随版本、随 <code>sql_mode</code> 变化。<b>这就是「按错误码分支，别按字符串」的具体含义。</b></div>
+<div class="danger"><b>注意最后那个 <code>500</code> 分支。</b>没有匹配到已知的错误码时返回 500，<b>但它吞掉了 traceback</b>——你在终端里看到的是一行 <code>INFO: ... 500 Internal Server Error</code>，<b>完全不知道发生了什么</b>。<b>所以一定要在 500 分支里把原始异常打出来</b>：<code>print(repr(exc))</code> 或者用 <code>logging.exception</code>。<b>不打印就是自己给自己关灯。</b></div>
+<p>补上打印：</p>
+<div class="codebox run py" data-run="day41/ · python"><button class="copy">复制</button><pre>@app.exception_handler(IntegrityError)
+async def integrity_error_handler(request: Request, exc: IntegrityError):
+    code = exc.orig.args[0] if exc.orig.args else None
+    print(f"[IntegrityError] code={code} {exc.orig}")      # ← 一定要打
+
+    if code == 1062:
+        return JSONResponse(status_code=409, content={"detail": "数据已存在：唯一约束冲突"})
+    if code == 1452:
+        return JSONResponse(status_code=404, content={"detail": "引用的记录不存在：外键约束失败"})
+    return JSONResponse(status_code=500, content={"detail": "数据完整性错误"})</pre></div>
+<div class="warn"><b>还有一个坑：<code>IntegrityError</code> 发生时事务已经坏了。</b>如果这个 session 是接口层注入的 <code>db</code>，你必须 <code>db.rollback()</code> 之后才能继续用它。<b>不 rollback 的话，后续任何查询都会报 <code>PendingRollbackError: This Session's transaction has been rolled back due to a previous exception during flush</code>。</b><br><br><b>好消息是</b>：今天这两个撞约束的接口（<code>POST /readers</code>、<code>POST /loans</code>）<b>都用 <code>with s.begin()</code>，异常时自动 rollback</b>。<b>所以今天不会撞上这个坑</b>，但你以后自己写接口时要记得：<b>异常处理器里如果拿到了 session，先 rollback。</b></div>
+<h3>验证 1062 → 409</h3>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/readers \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"孙十一","phone":"13100009999"}'</pre></div>
+<pre class="out">HTTP/1.1 409 Conflict
+content-type: application/json
+content-length: 44
+
+{"detail":"数据已存在：唯一约束冲突"}</pre>
+<p>终端里这次<b>没有 traceback</b>，只有你自己打的那行：</p>
+<pre class="out">[IntegrityError] code=1062 (1062, "Duplicate entry '13100009999' for key 'reader.phone'")
+INFO:     127.0.0.1:52511 - "POST /readers HTTP/1.1" 409 Conflict</pre>
+<div class="ok"><b>对比 D039：同一个请求，当时是 500 + 一长串 traceback，现在是 409 + 一行日志。</b><b>这就是异常翻译的价值：调用方拿到了能自己处理的信号，而你保留了排查所需的信息（那行 <code>[IntegrityError]</code>）。</b></div>
+
+</section>
+
+<section>
+  <h2><span class="n">7</span>密码不能明文存：加盐 + 慢哈希</h2>
+<p>现在的 <code class="inline">Reader</code> 表只有姓名和手机号，没有密码。要登录就得先有密码——<b>而「怎么存密码」这件事，几乎所有人第一次都做错</b>。</p><h3>先看三种存法，从最差到能用</h3><table>
+<tr><th>存法</th><th>数据库里长什么样</th><th>出事时</th></tr>
+<tr><td>明文</td><td><code class="inline">123456</code></td><td><b>脱库即全部泄露</b>，还可能被拿去撞别的站</td></tr>
+<tr><td>MD5 / SHA1</td><td><code class="inline">e10adc3949ba59abbe56e057f20f883e</code></td><td>彩虹表一秒反查；GPU 每秒能算几十亿次</td></tr>
+<tr><td>加盐 + 慢哈希</td><td><code class="inline">a1b2...$9f8e...</code></td><td>要针对每个盐逐个暴力，成本高到不划算</td></tr>
+</table><p><b>「加盐」</b>是给每个用户一个随机串，和密码混在一起再哈希。这样两个人用同样的密码，<b>存下来的值也完全不同</b>，彩虹表直接失效。</p><p><b>「慢」</b>是关键。MD5 快到每秒几十亿次，攻击者可以硬扛。PBKDF2 / bcrypt / argon2 是<b>故意设计得慢</b>的：正常登录慢 0.3 秒你感觉不到，但攻击者要试一亿个密码就得算一年。</p><h3>加一列</h3><p>D035 的 <code class="inline">Reader</code> 表没有密码字段，先加：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE reader ADD COLUMN password_hash VARCHAR(200) NOT NULL DEFAULT '';</pre></div><pre class="out">Query OK, 8 rows affected (0.03 sec)
+Records: 8  Duplicates: 0  Warnings: 0</pre><p><b>给已有数据加 NOT NULL 列必须带 DEFAULT</b>，不然 8 行已有数据不知道该填什么，直接报错。这是 D029 讲约束时提过的一条，今天真用上了。</p><h3>两个函数，只用标准库</h3><p>很多教程会让你装 <code class="inline">bcrypt</code> 或 <code class="inline">passlib</code>。标准库里的 <code class="inline">hashlib.pbkdf2_hmac</code> 一样够用，<b>而且不用装任何东西</b>：</p><div class="codebox run dev" data-run="security.py"><button class="copy">复制</button><pre># security.py
+import hashlib
+import hmac
+import os
+
+ITERATIONS = 260_000        # 越大越慢也越安全，2024 年后的推荐量级
+
+
+def hash_password(pwd: str) -&gt; str:
+    """返回 盐$哈希，两段都是 hex。盐必须是随机的。"""
+    salt = os.urandom(16)
+    dk = hashlib.pbkdf2_hmac("sha256", pwd.encode(), salt, ITERATIONS)
+    return f"{salt.hex()}${dk.hex()}"
+
+
+def verify_password(pwd: str, stored: str) -&gt; bool:
+    """比对时要用原来的盐重新算一遍。"""
+    salt_hex, hash_hex = stored.split("$")
+    dk = hashlib.pbkdf2_hmac("sha256", pwd.encode(),
+                            bytes.fromhex(salt_hex), ITERATIONS)
+    # 必须用 compare_digest，不能用 ==（防时序攻击）
+    return hmac.compare_digest(dk.hex(), hash_hex)</pre></div><p>这四个地方都有讲究：</p><table>
+<tr><th>细节</th><th>为什么</th></tr>
+<tr><td><code class="inline">os.urandom(16)</code></td><td><b>每个用户一个随机盐</b>，不能用固定的</td></tr>
+<tr><td>存 <code class="inline">盐$哈希</code></td><td>盐要跟着哈希一起存，不然校验时没法重算</td></tr>
+<tr><td><code class="inline">hmac.compare_digest</code></td><td>用 <code class="inline">==</code> 比较会<b>按位短路</b>，攻击者能靠响应时间差逐位猜出哈希</td></tr>
+<tr><td><code class="inline">260_000</code> 轮</td><td>太少了不安全，太多了登录卡；这个量级约 0.1~0.3 秒</td></tr>
+</table><h3>实测一下它有多慢、多随机</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -c "
+import time, security
+t0 = time.perf_counter()
+s = security.hash_password('123456')
+print('耗时 %.1f ms' % ((time.perf_counter()-t0)*1000))
+print('长度', len(s))
+print('校验对', security.verify_password('123456', s))
+print('校验错', security.verify_password('1234567', s))
+print('两次不同', security.hash_password('123456') != s)
+"</pre></div><pre class="out">耗时 289.6 ms
+长度 97
+校验对 True
+校验错 False
+两次不同 True</pre><p><b>本机实测约 0.29 秒。</b>同一串密码两次哈希结果不同（盐随机），但校验都能通过（盐存在结果里，被取出来重算了一遍）。<b>你的机器上这个数字会在 0.1~0.4 秒之间，随 CPU 变。</b></p><div class="ok"><b>「登录慢 0.3 秒」是功能，不是性能问题。</b>哪天领导说「登录太慢，把这部分优化掉」，你要能解释：这个慢是用来对抗暴力破解的，<b>能调的只有「慢多少」，不能调成「不慢」</b>。</div><h3>注册接口</h3><div class="codebox run dev" data-run="routers/auth.py"><button class="copy">复制</button><pre>class RegisterIn(BaseModel):
+    name: str = Field(min_length=1, max_length=20)
+    phone: str = Field(pattern=r"^1[3-9]\d{9}$")   # 11 位手机号
+    password: str = Field(min_length=6, max_length=32)
+
+
+@router.post("/register", status_code=201)
+def register(data: RegisterIn, db: Session = Depends(get_db)):
+    exists = db.scalar(select(Reader).where(Reader.phone == data.phone))
+    if exists:
+        raise HTTPException(409, "这个手机号已经注册过了")
+    reader = Reader(name=data.name, phone=data.phone,
+                    password_hash=hash_password(data.password))
+    db.add(reader)
+    db.commit()
+    db.refresh(reader)
+    return {"id": reader.id, "name": reader.name}</pre></div><p><b>注意响应里没有 password 字段，一个都没有。</b>不是「不返回」，是<b>根本不该有</b>——连 <code class="inline">password_hash</code> 都不该出现在任何响应里。这就是 D039 学 <code class="inline">response_model</code> 的用处：声明了哪些字段，就只有哪些。</p><div class="warn"><b>不要把 <code class="inline">password_hash</code> 加进 <code class="inline">ReaderOut</code> 模型。</b>哪怕你觉得「反正也是哈希」。一旦它出现在响应里，就等于把「离线爆破」的原料送给对方。<b>惯例是：任何带 password 字样的字段，永远不进响应模型。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>JWT：登录发一张签到卡，接口只认卡</h2>
+<p>注册完了，接下来是登录。登录成功要返回一个东西，让后续请求证明「我是我」——这个东西就是 <b>token</b>。</p><h3>为什么不能用「记住用户 id」这种土办法</h3><p>最土的做法是登录后返回 <code class="inline">{"reader_id": 3}</code>，之后请求都带上 <code class="inline">?reader_id=3</code>。<b>问题：任何人都能改成 4、5、6。</b>服务端没有任何办法分辨「这个 id 是他自己的，还是他编的」。</p><p>要么服务端存一份「谁登录了」（session），要么<b>让凭证本身防伪</b>。JWT 走的是第二条：<b>用密钥签个名，改一个字签名就对不上</b>。</p><h3>JWT 长什么样</h3><p>三段，用点隔开：</p><div class="codebox"><button class="copy">复制</button><pre>eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzIiwiZXhwIjoxNzk5OTk5OTk5fQ.9xQ...
+└────────── header ──────────┘ └────────── payload ──────────┘ └─ 签名 ─┘</pre></div><p>前两段只是 <b>base64url 编码</b>，不是加密——<b>任何人拿到都能解开看内容</b>：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -c "
+import base64, json
+p = 'eyJzdWIiOiIzIiwiZXhwIjoxNzk5OTk5OTk5fQ'
+p += '=' * (-len(p) % 4)
+print(json.loads(base64.urlsafe_b64decode(p)))
+"</pre></div><pre class="out">{'sub': '3', 'exp': 1799999999}</pre><p><code class="inline">sub</code> 是 subject（这个 token 属于谁），<code class="inline">exp</code> 是过期时间戳。<b>所以绝不能往 payload 里放密码、手机号这类东西。</b>它防的是「篡改」，不是「偷看」。</p><h3>签发：登录成功时给一张卡</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -m pip install pyjwt</pre></div><div class="codebox run dev" data-run="security.py"><button class="copy">复制</button><pre># security.py 追加
+import jwt
+from datetime import datetime, timedelta, timezone
+
+SECRET = "换成你自己的随机串，别提交到 git"   # 生产环境从环境变量读
+ALGO = "HS256"
+TOKEN_HOURS = 2
+
+
+def create_token(reader_id: int) -&gt; str:
+    payload = {
+        "sub": str(reader_id),
+        "exp": datetime.now(timezone.utc) + timedelta(hours=TOKEN_HOURS),
+    }
+    return jwt.encode(payload, SECRET, algorithm=ALGO)</pre></div><p><b>三个细节：</b>① <code class="inline">sub</code> 必须是字符串（JWT 规范要求），传 int 会被某些库拒绝；② <code class="inline">exp</code> 用 UTC 时间，写 <code class="inline">datetime.now()</code>（本地时间）会差 8 小时，token 立刻过期；③ <code class="inline">SECRET</code> 不能提交到 git——拿到它的人可以伪造任何人的 token。</p><div class="codebox run dev" data-run="routers/auth.py"><button class="copy">复制</button><pre># routers/auth.py
+class LoginIn(BaseModel):
+    phone: str
+    password: str
+
+
+@router.post("/login")
+def login(data: LoginIn, db: Session = Depends(get_db)):
+    reader = db.scalar(select(Reader).where(Reader.phone == data.phone))
+    # 注意：用户不存在和密码错误，返回同一句话
+    if reader is None or not verify_password(data.password,
+                                             reader.password_hash):
+        raise HTTPException(401, "手机号或密码不对")
+    return {"access_token": create_token(reader.id),
+            "token_type": "bearer"}</pre></div><p><b>「用户不存在」和「密码错误」故意返回同一句话</b>，状态码也一样是 401。如果分开返回「该用户不存在」，攻击者就能拿它<b>枚举出哪些手机号注册过</b>。这叫<b>用户枚举漏洞</b>，很常见。</p><h3>校验：把卡验一遍，再放行</h3><div class="codebox run dev" data-run="deps.py"><button class="copy">复制</button><pre># deps.py 追加
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+import jwt
+
+from db import SessionLocal
+from models import Reader
+from security import ALGO, SECRET
+
+bearer = HTTPBearer(auto_error=False)
+
+
+def get_current_reader(
+    cred: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+) -&gt; Reader:
+    if cred is None:
+        raise HTTPException(401, "缺少 token",
+                            headers={"WWW-Authenticate": "Bearer"})
+    try:
+        payload = jwt.decode(cred.credentials, SECRET, algorithms=[ALGO])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(401, "token 已过期，请重新登录")
+    except jwt.InvalidTokenError:
+        raise HTTPException(401, "token 无效")
+
+    reader = db.get(Reader, int(payload["sub"]))
+    if reader is None:
+        raise HTTPException(401, "这个用户已经不存在了")
+    return reader</pre></div><p><b><code class="inline">HTTPBearer</code> 不只是解析 header，它还干了一件事：让 <code class="inline">/docs</code> 里出现一个 Authorize 按钮。</b>点开填 token，之后所有请求自动带上——你什么都没做，Swagger 就支持鉴权了。</p><h3>锁住写接口</h3><div class="codebox run dev" data-run="routers/loans.py"><button class="copy">复制</button><pre>@router.post("/loans", status_code=201)
+def create_loan(
+    data: LoanIn,
+    reader: Reader = Depends(get_current_reader),   # ← 就这一行
+    db: Session = Depends(get_db),
+):
+    # 用 token 里的身份，不用请求里的 reader_id
+    try:
+        return borrow(reader.id, data.book_id)
+    except StockEmpty as e:
+        raise HTTPException(409, str(e))</pre></div><p><b>这一行带来两个变化，都很关键：</b></p><p>① <b>没有 token 就 401</b>，业务代码一个字没改。鉴权是「横切关注点」，不该混进 <code class="inline">borrow()</code> 里。② <b>借书人是谁，由 token 决定，不由请求体决定</b>。如果还从 <code class="inline">data.reader_id</code> 取，那 A 登录后可以传 B 的 id 帮 B 借书——<b>这叫越权（IDOR），是最高频的接口漏洞之一</b>。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 没带 token
+curl -s -w "\n%{http_code}\n" -X POST localhost:8000/loans \
+  -H "Content-Type: application/json" -d '{"book_id":1}'</pre></div><pre class="out">{"detail":"缺少 token"}
+401</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 先登录拿 token，再带着它借书
+TOKEN=$(curl -s -X POST localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"phone":"13800001111","password":"123456"}' | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+
+curl -s -w "\n%{http_code}\n" -X POST localhost:8000/loans \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"book_id":1}'</pre></div><pre class="out">{"loan_id":13,"book_id":1,"reader_id":3}
+201</pre><p><b><code class="inline">Authorization: Bearer &lt;token&gt;</code></b> 这个格式是 OAuth 定的，<code class="inline">Bearer</code> 后面必须有一个空格。<b>少空格、写成 <code class="inline">Token</code>、忘了前缀，都会 401</b>。</p><div class="note"><b>token 有效期为什么是 2 小时？</b>短了用户老是重新登录，长了被偷走的风险窗口大。真实项目会配「刷新 token」：access token 15 分钟，refresh token 7 天，前者过期就用后者换新的。<b>你今天先不用做，知道有这回事就行。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">9</span>CORS：curl 能通，浏览器不通</h2>
+<p>接口做完了，你写了个前端页面想调它，结果浏览器控制台红了一片：</p><div class="codebox"><button class="copy">复制</button><pre>Access to fetch at 'http://localhost:8000/books' from origin
+'http://localhost:3000' has been blocked by CORS policy:
+No 'Access-Control-Allow-Origin' header is present on the requested resource.</pre></div><p><b>最让人困惑的是：同样的接口，<code class="inline">curl</code> 明明是通的。</b>因为 CORS 不是服务端在拦，是<b>浏览器在拦</b>——请求其实发出去了，服务端也正常处理了，<b>只是浏览器看到响应里没有「允许」的头，就把结果丢了，不给你看</b>。</p><h3>同源策略：什么是「同一个源」</h3><table>
+<tr><th>页面地址</th><th>接口地址</th><th>同源？</th><th>原因</th></tr>
+<tr><td><code class="inline">http://localhost:3000</code></td><td><code class="inline">http://localhost:3000/api</code></td><td><b>是</b></td><td>协议、主机、端口全同</td></tr>
+<tr><td><code class="inline">http://localhost:3000</code></td><td><code class="inline">http://localhost:8000</code></td><td><b>否</b></td><td>端口不同</td></tr>
+<tr><td><code class="inline">https://a.com</code></td><td><code class="inline">http://a.com</code></td><td><b>否</b></td><td>协议不同</td></tr>
+<tr><td><code class="inline">http://a.com</code></td><td><code class="inline">http://api.a.com</code></td><td><b>否</b></td><td>主机不同（子域也算不同源）</td></tr>
+</table><p>所以<b>前后端分开跑（3000 和 8000）就必然跨域</b>。这不是 bug，是浏览器的安全边界：没有它，你随便打开一个恶意网站，它就能用你的登录态去请求你的银行。</p><h3>服务端加一个中间件</h3><div class="codebox run dev" data-run="api.py"><button class="copy">复制</button><pre># api.py
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)</pre></div><p>这就是 D040 学的中间件——只是这次用的是现成的。它在每个响应里加几个头：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -i -H "Origin: http://localhost:3000" localhost:8000/books | head -8</pre></div><pre class="out">HTTP/1.1 200 OK
+access-control-allow-origin: http://localhost:3000
+access-control-allow-credentials: true
+vary: Origin
+content-type: application/json</pre><p><b><code class="inline">access-control-allow-origin</code> 就是那把钥匙。</b>浏览器看到它和自己的源一致，才把响应交给你。</p><h3>两个必须知道的限制</h3><p><b>① <code class="inline">allow_origins=["*"]</code> 和 <code class="inline">allow_credentials=True</code> 不能同时用。</b>浏览器有明确规定：允许携带 cookie 时，<b>不允许用通配符</b>。写了也不会生效，还会让你以为配置错了。</p><p><b>② <code>OPTIONS</code> 预检。</b>带自定义头（比如 <code class="inline">Authorization</code>）或非简单方法的请求，浏览器会<b>先发一个 OPTIONS 问一句「我能这么干吗」</b>，得到允许才发真正的请求。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -i -X OPTIONS localhost:8000/loans \
+  -H "Origin: http://localhost:3000" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: authorization" | head -8</pre></div><pre class="out">HTTP/1.1 200 OK
+access-control-allow-origin: http://localhost:3000
+access-control-allow-methods: DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT
+access-control-allow-headers: authorization
+access-control-max-age: 600</pre><p><b><code class="inline">access-control-max-age: 600</code></b> 意思是「这个许可 10 分钟内有效，别每次都问」——省了一次往返。</p><div class="warn"><b>生产环境不要写 <code class="inline">allow_origins=["*"]</code>。</b>把真实的前端域名列出来。通配符等于告诉浏览器「任何网站都能读我的接口响应」，<b>配合用户登录态就成了 CSRF 的温床</b>。</div>
+</section>
+
+<section>
+  <h2><span class="n">10</span>五个坑</h2>
+
+<h3>坑一：<code>except Exception</code> 会把 HTTPException 变成 500</h3>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>@app.post("/loans", status_code=201)
+def create_loan(payload: LoanIn, db: Session = Depends(get_db)):
+    try:
+        if db.get(Book, payload.book_id) is None:
+            raise HTTPException(status_code=404, detail="书不存在")
+        return borrow(payload.reader_id, payload.book_id)
+    except Exception as e:                 # ← 太宽
+        raise HTTPException(status_code=500, detail=str(e))</pre></div>
+<div class="danger"><b>你亲手写的 404 会被自己这个 <code>except Exception</code> 抓住，然后变成 500。</b>因为 <code>HTTPException</code> 也是 <code>Exception</code> 的子类。<b>结果是：明明参数错了，却告诉调用方「服务器坏了」。</b><b>规则：<code>except</code> 要尽量窄，只抓你真正想处理的那种异常；真要兜底，就先把 <code>HTTPException</code> 单独 <code>except</code> 掉再原样 <code>raise</code>。</b></div>
+<h3>坑二：把 traceback 返回给调用方</h3>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>@app.exception_handler(Exception)
+async def all_errors(request: Request, exc: Exception):
+    import traceback
+    return JSONResponse(status_code=500, content={
+        "detail": traceback.format_exc()          # ← 危险
+    })</pre></div>
+<div class="danger"><b>这段代码会把完整的 traceback 发给每一个调用方</b>，里面<b>包含你的文件路径、代码行号、SQL 语句、甚至数据库结构</b>。<b>这是信息泄漏</b>——攻击者能据此构造更精确的攻击。<br><br><b>正确做法：响应体里只给一句笼统的提示，详细信息打在服务器日志里。</b><code>{"detail": "服务器内部错误"}</code> 就够了。</div>
+<h3>坑三：<code>response_model</code> 遇到 409 就不管了</h3>
+<div class="warn"><b><code>response_model</code> 只影响成功响应，不影响 <code>HTTPException</code> 的响应体。</b>错误响应永远是 <code>{"detail": "..."}</code> 这个形状（FastAPI 内置的 <code>HTTPException</code> 处理器负责）。<b>所以你不需要为错误响应定义模型</b>，但要<b>保持 <code>detail</code> 的格式统一</b>——前端才能统一处理。</div>
+<h3>坑四：借书接口不幂等</h3>
+<p>同一个请求发两次，会发生什么？</p>
+<div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -X POST ... -d '{"book_id": 2, "reader_id": 1}'   # 第一次
+curl -X POST ... -d '{"book_id": 2, "reader_id": 1}'   # 第二次</pre></div>
+<pre class="out">{"loan_id":1,"book_id":2,"reader_id":1}
+{"loan_id":2,"book_id":2,"reader_id":1}</pre>
+<div class="warn"><b>两次都成功，产生了两条借阅记录，库存扣了 2。</b>如果客户端因为网络超时<b>重试了一次</b>，用户就会发现自己借了两本同一本书。<b>这就是「不幂等」。</b><br><br><b>怎么解决？</b>常见做法是客户端带一个 <code>Idempotency-Key</code> 请求头，服务端记住这个 key 的结果，重复提交就返回上次的结果。<b>这周不做</b>，但你要知道：<b>凡是「重试会造成额外副作用」的写接口，上线前都要想清楚幂等性。</b></div>
+<h3>坑五：库存不足的信息里混着「不存在」</h3>
+<div class="warn"><b>这是 D035 留下的设计债，今天再确认一次。</b><code>StockEmpty</code> 的消息是「库存不足或不存在」，<b>而接口层已经先查过存在性了</b>，所以走到 409 时<b>必然是库存为 0</b>。<b>把这句话原样返回给调用方会让他困惑</b>——他明明看到书存在。<b>所以 409 的文案应该由接口层自己写</b>：<code>f"book_id={payload.book_id} 库存为 0"</code>。<b>业务层的异常文案 ≠ 接口层的错误文案。</b></div>
+
+</section>
+
+<section>
+  <h2><span class="n">11</span>八道练习</h2>
+<p>都在 <code class="inline">day41/</code> 下做。</p><details><summary>1. 给 Reader 表加 password_hash，给 8 位读者设同一个初始密码</summary><div class="codebox run sql" data-run="mysql 客户端 + Python"><button class="copy">复制</button><pre>ALTER TABLE reader ADD COLUMN password_hash VARCHAR(200) NOT NULL DEFAULT '';
+-- 然后在 Python 里批量更新
+for r in db.scalars(select(Reader)):
+    r.password_hash = hash_password("123456")
+db.commit()</pre></div><p>批量更新要用 Python 循环，<b>不能写一条 SQL 搞定</b>——因为每个用户的盐都得是随机的。</p></details><details><summary>2. 注册一个读者，确认响应里没有 password 相关字段</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -X POST localhost:8000/auth/register -H "Content-Type: application/json" \
+  -d '{"name":"测试","phone":"13900009999","password":"abc123"}'</pre></div><p>响应只有 <code class="inline">id</code> 和 <code class="inline">name</code>。<b>再查一次数据库，确认 password_hash 是「盐$哈希」格式，不是明文。</b></p></details><details><summary>3. 用同一个手机号注册两次，看返回什么</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -w "\n%{http_code}\n" -X POST localhost:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"测试2","phone":"13900009999","password":"abc123"}'</pre></div><p><b>应该是 409</b>。如果报 500，说明你没做存在性检查，直接撞了 <code class="inline">phone</code> 的唯一约束（1062）。</p></details><details><summary>4. 登录拿 token，把 payload 解出来看</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>TOKEN=$(curl -s -X POST localhost:8000/auth/login -H "Content-Type: application/json" \
+  -d '{"phone":"13800001111","password":"123456"}' | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+echo $TOKEN | cut -d. -f2 | base64 -d 2&gt;/dev/null; echo</pre></div><p>能看到 <code class="inline">{"sub":"3","exp":...}</code>。<b>base64 不是加密，这就是它可读的证据。</b></p></details><details><summary>5. 手动把 token 最后一个字符改掉，再请求</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>BAD="${TOKEN%?}x"
+curl -s -w "\n%{http_code}\n" localhost:8000/loans \
+  -H "Authorization: Bearer $BAD"</pre></div><p><b>401 + 「token 无效」</b>。改一个字符签名就对不上——这就是「防伪」两个字的意思。</p></details><details><summary>6. 把 TOKEN_HOURS 改成 0，重新登录，看接口返回什么</summary><div class="codebox run dev" data-run="security.py"><button class="copy">复制</button><pre>TOKEN_HOURS = 0      # security.py</pre></div><p>登录能成功（签发时不校验），但一请求接口就 <b>401 「token 已过期」</b>。注意要等 1 秒——exp 精确到秒，同一秒内可能还算有效。</p></details><details><summary>7. 配上 CORS，用 curl 模拟浏览器的预检请求</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -i -X OPTIONS localhost:8000/loans \
+  -H "Origin: http://localhost:3000" \
+  -H "Access-Control-Request-Method: POST" | head -6</pre></div><p>看到 <code class="inline">access-control-allow-origin</code> 就成了。<b>把 allow_origins 改成 ["http://localhost:9999"] 再试一次，这个头就消失了。</b></p></details><details><summary>8. 试着用别人的 token 借书（越权测试）</summary><p>用 A 的手机号登录拿 token，然后请求里传 B 的 <code class="inline">reader_id</code>：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -X POST localhost:8000/loans \
+  -H "Authorization: Bearer $TOKEN_A" \
+  -H "Content-Type: application/json" \
+  -d '{"reader_id": 4, "book_id": 1}'</pre></div><p><b>正确的结果是：借阅记录里的 reader_id 是 A 的（3），不是 4。</b>因为接口用的是 <code class="inline">reader.id</code> 而不是请求体里的值。如果这里真的按 4 借出去了，就是越权漏洞。</p></details>
+</section>
+
+<section>
+  <h2><span class="n">12</span>笔记与验收标准</h2>
+<h3>笔记模板：<code>day41-note.md</code></h3><div class="codebox"><button class="copy">复制</button><pre># D041 鉴权、CORS 与写接口
+
+## 写接口多出来的三件事
+状态码语义 / 错误码翻译 / 缓存一致性
+
+## 密码
+明文 ✗  MD5 ✗（彩虹表）
+加盐 + 慢哈希 ✓  PBKDF2 26 万轮，本机约 0.29 秒
+存 "盐$哈希"，校验用 hmac.compare_digest
+
+## JWT
+三段：header.payload.signature
+payload 只是 base64，不是加密，别放敏感信息
+sub 必须是字符串，exp 用 UTC
+SECRET 不能进 git
+
+## 鉴权依赖
+HTTPBearer + jwt.decode
+401 三种：没带 / 无效 / 过期
+身份从 token 取，不从请求体取（防越权）
+
+## CORS
+同源 = 协议 + 主机 + 端口全同
+浏览器拦的是响应，不是请求
+allow_origins=["*"] 不能配 allow_credentials=True
+OPTIONS 是预检
+
+## 踩过的坑
+1. ...</pre></div><h3>验收标准：五条全过</h3><ul class="task">
+<li>数据库里 <code class="inline">password_hash</code> 是「盐$哈希」格式，<b>看不到任何明文</b></li>
+<li>注册 → 登录 → 带 token 借书，三步全通；<b>不带 token 借书返回 401</b></li>
+<li>改掉 token 一个字符再请求，返回 401 而不是 500</li>
+<li>响应头里有 <code class="inline">access-control-allow-origin</code>，<code class="inline">OPTIONS</code> 预检返回 200</li>
+<li>能说清「为什么登录要慢」「为什么身份不能从请求体取」</li>
+</ul><div class="purple"><b>明天 D042：阶段项目上线。</b>这一周你写了接口、连了库、加了缓存、加了鉴权、打包了镜像、写了 compose——<b>但这些东西还散在几个目录里，没有一个能「一条命令跑起来」。</b><br><br>明天把它们拼成一个完整项目，用 <code class="inline">docker compose up -d</code> 起全栈，再写测试证明它真的能用。<b>这是第 6 周的最后一天，也是里程碑 1 的最后一块。</b></div>
+</section>
+
+<footer>
+  <p>明天 D042：阶段项目上线，一条命令起全栈。</p>
+  <p>第 6 周主线：Docker（3 天）→ FastAPI（3 天）→ 阶段项目上线（1 天）。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

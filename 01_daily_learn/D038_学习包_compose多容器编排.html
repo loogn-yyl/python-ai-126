@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D038 docker-compose 多容器编排 · Python AI 应用开发 126 天</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.docker::before{background:#e0f7fa;color:#00695c;border:1px solid #b2ebf2}
+  .codebox.run.yml::before{background:#fef9c3;color:#854d0e;border:1px solid #fef08a}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">第 6 周 · 星期三</div>
+  <h1>docker-compose：一个文件，三条命令变成一条</h1>
+  <p>Dockerfile 管一个镜像怎么造，compose 管一组容器怎么共处。今天把 MySQL、Redis 和你的应用装进同一个文件。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🧩 compose</span>    <span>📦 第 6 周 3/7</span>    <span>🔗 服务名即主机名</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>今天的时间分配</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:30</b><span>把昨天三条命令摊开，看清手工编排到底缺什么</span></div>
+<div class="tl"><b>0:30–1:20</b><span>compose 文件的结构：services / volumes / networks 三层</span></div>
+<div class="tl"><b>1:20–2:20</b><span>把 MySQL 和 Redis 写进去，up 起来，连上去</span></div>
+<div class="tl"><b>2:20–3:10</b><span>把你自己的应用也写进去，让「服务名」当主机名用</span></div>
+<div class="tl"><b>3:10–3:50</b><span>depends_on 为什么不够，healthcheck 怎么补</span></div>
+<div class="tl"><b>3:50–4:00</b><span>八道练习 + 笔记</span></div>
+</div><div class="note">今天是 Docker 三天的最后一天，也是<b>前两周成果的收口</b>：D035 的 database-service、D036 的两个容器、D037 的镜像，今天全部用一个文件管起来。<br><br><b>一条命令起全栈，一条命令全停。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>手工编排，缺的不是记忆，是「关系」</h2>
+<p>把昨天到今天你敲过的命令摊开：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 1. 起数据库
+docker run -d --name libdb -p 3307:3306 \
+  -e MYSQL_ROOT_PASSWORD=book1234 -e MYSQL_DATABASE=library_service \
+  -v libdb_data:/var/lib/mysql mysql:8.4
+
+# 2. 起缓存
+docker run -d --name libcache -p 6380:6379 \
+  redis:7-alpine
+
+# 3. 起应用（记得先等数据库起来）
+docker run -d --name libapp -p 8000:8000 \
+  -e DB_HOST=host.docker.internal -e DB_PORT=3307 \
+  -e REDIS_HOST=host.docker.internal -e REDIS_PORT=6380 \
+  library-service:1.0</pre></div><p>三条命令，你抄在一个 shell 脚本里也能用。但有三件事脚本管不了：</p><table>
+<tr><th>问题</th><th>脚本能做到吗</th></tr>
+<tr><td>第三条必须在第一条<b>就绪之后</b>跑（不是启动之后）</td><td>不能，脚本只会 sleep 几秒碰运气</td></tr>
+<tr><td>应用要连的地址，从一个 <code class="inline">host.docker.internal</code> 变成「另一个容器」</td><td>不能，脚本里是硬编码</td></tr>
+<tr><td>三个容器要在一个<b>共享的网络</b>里互相看得见</td><td>不能，默认各自孤立</td></tr>
+</table><p>这三件事的共同点是：<b>它们描述的是容器之间的「关系」，不是「命令」</b>。命令是过程式的，关系是声明式的。</p><p>compose 就是干这个的：<b>你声明「要有哪些服务、谁依赖谁、暴露哪些端口」，它负责按正确顺序、在正确的网络里把它们拉起来。</b></p><div class="ok"><b>一句话：Dockerfile 描述「一个镜像怎么造」，compose 描述「一组容器怎么共处」。</b>前者是单数，后者是复数。</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>一个文件，三层结构</h2>
+<p>在 <code class="inline">database-service/</code> 下新建 <code class="inline">compose.yaml</code>（新版本推荐这个名字，旧的 <code class="inline">docker-compose.yml</code> 也认）：</p><div class="codebox run yml" data-run="compose.yaml（骨架）"><button class="copy">复制</button><pre>services:
+  # 每个键就是一个「服务」，服务名会成为容器在网络里的主机名
+  db:
+    image: mysql:8.4
+    ...
+
+volumes:
+  # 顶层声明命名卷，下面服务里引用
+  db_data:
+
+networks:
+  # 不写也行，compose 会自动建一个默认网络
+  backend:</pre></div><table>
+<tr><th>顶层键</th><th>写什么</th><th>可以省略吗</th></tr>
+<tr><td><code class="inline">services</code></td><td>每个容器的配置，<b>必须有</b></td><td>不能</td></tr>
+<tr><td><code class="inline">volumes</code></td><td>命名卷的声明</td><td>能，如果你不用命名卷</td></tr>
+<tr><td><code class="inline">networks</code></td><td>自定义网络</td><td>能，默认会建一个</td></tr>
+<tr><td><code class="inline">version</code></td><td><b>不要写</b></td><td>能，而且应该省略</td></tr>
+</table><div class="warn"><b>网上大量老教程第一行是 <code class="inline">version: "3.8"</code>，现在别写。</b>Compose V2 已经不需要它，写了会打印 <code class="inline">the attribute `version` is obsolete</code> 的警告——虽然不影响运行，但说明那份教程是三年前的了。</div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>把 MySQL 和 Redis 写进去</h2>
+<p>先只写两个基础设施服务，把应用放一放。</p><div class="codebox run yml" data-run="compose.yaml"><button class="copy">复制</button><pre>services:
+  db:
+    image: mysql:8.4
+    container_name: libdb
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: book1234
+      MYSQL_DATABASE: library_service
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pbook1234"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  cache:
+    image: redis:7-alpine
+    container_name: libcache
+    ports:
+      - "6380:6379"
+
+volumes:
+  db_data:</pre></div><h3>几个写法上的注意</h3><table>
+<tr><th>写法</th><th>说明</th></tr>
+<tr><td><code class="inline">ports</code> 用引号</td><td><code class="inline">"3307:3306"</code>，不加引号在某些版本会被当六进制数解析</td></tr>
+<tr><td><code class="inline">environment</code> 两种形式</td><td>字典（<code class="inline">K: V</code>）或列表（<code class="inline">- K=V</code>），不能混</td></tr>
+<tr><td><code class="inline">container_name</code></td><td>可选。写了容器名就是固定的，不写会变成 <code class="inline">目录名-db-1</code></td></tr>
+<tr><td><code class="inline">db_data:/var/lib/mysql</code></td><td>短横线列表，等价于 <code class="inline">-v db_data:/var/lib/mysql</code></td></tr>
+<tr><td><b>缩进只能用空格</b></td><td>用了 Tab 直接报 <code class="inline">found character '\t' that cannot start any token</code></td></tr>
+</table><h3>up 起来</h3><p>先把昨天手工起的两个容器清掉，避免端口打架：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker rm -f libdb libcache 2&gt;/dev/null; true</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day35/database-service
+docker compose up -d</pre></div><pre class="out">[+] Running 3/3
+ ✔ Network database-service_default  Created
+ ✔ Container libdb                   Started
+ ✔ Container libcache               Started</pre><p>三行输出里第一行最容易忽略：<b>它自己建了一个网络</b>，名字是 <code class="inline">目录名_default</code>。两个容器都接进了这个网络，所以它们互相能用服务名访问——这是后面最关键的一点。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose ps</pre></div><pre class="out">NAME       IMAGE          COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+libdb      mysql:8.4      "docker-entrypoint.s…"   db        10 seconds ago   Up 9 seconds (healthy)    0.0.0.0:3307-&gt;3306/tcp
+libcache   redis:7-alpine "docker-entrypoint.s…"   cache     10 seconds ago   Up 9 seconds               0.0.0.0:6380-&gt;6379/tcp</pre><p><b>注意 <code class="inline">SERVICE</code> 这一列</b>——它显示的是 compose 里的服务名（db / cache），不是容器名。很多命令两个名字都能用，但混着用容易晕，建议<b>统一用服务名</b>。</p><h3>常用五条</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose up -d        # 起（后台）
+docker compose ps           # 看状态
+docker compose logs -f db   # 盯某个服务的日志
+docker compose stop         # 停，容器还在
+docker compose down         # 停并删除容器和网络（卷保留）</pre></div><div class="danger"><b><code class="inline">docker compose down -v</code> 会连卷一起删。</b>那个 <code class="inline">-v</code> 就是 <code class="inline">docker volume rm</code>，数据库的数据<b>不可恢复</b>。<br><br>日常重建用 <code class="inline">down</code>（不带 -v），只有「我要彻底从零开始」时才加 <code class="inline">-v</code>。</div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>把应用也写进去，服务名当主机名</h2>
+<p>现在加第三个服务：你自己的应用。它不用 <code class="inline">image</code>，用 <code class="inline">build</code>——因为镜像是本地构建的。</p><div class="codebox run yml" data-run="compose.yaml（追加 app）"><button class="copy">复制</button><pre>  app:
+    build: .
+    container_name: libapp
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_PASS: book1234
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started</pre></div><p><b><code class="inline">DB_HOST: db</code> 这一行是今天的核心。</b>不是 <code class="inline">127.0.0.1</code>，不是 <code class="inline">host.docker.internal</code>，而是<b>服务名</b>。</p><p>为什么能行？因为 compose 给这个网络配了内置 DNS：每个服务名都会解析成那个容器的 IP。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose exec app getent hosts db</pre></div><pre class="out">172.19.0.2      db</pre><p>在 Mac 上 <code class="inline">getent</code> 不存在（那是 Linux 的），所以上面这条要在<b>容器里</b>跑——<code class="inline">compose exec app</code> 就是「进 app 这个容器执行」。</p><h3>三种地址，各有各的用法</h3><table>
+<tr><th>写在代码里的地址</th><th>谁解析它</th><th>什么时候用</th></tr>
+<tr><td><code class="inline">127.0.0.1</code></td><td>容器自己</td><td>容器里还有别的服务时才用；<b>连宿主是错的</b></td></tr>
+<tr><td><code class="inline">host.docker.internal</code></td><td>Docker 提供的特殊域名</td><td>连<b>宿主</b>上的服务（昨天用过）</td></tr>
+<tr><td><code class="inline">db</code>（服务名）</td><td>compose 的内置 DNS</td><td><b>连另一个容器</b>，首选</td></tr>
+</table><p>所以昨天的 <code class="inline">host.docker.internal:3307</code> 今天要改成 <code class="inline">db:3306</code>——<b>端口也变了</b>，因为容器之间是直接通信，不经过宿主的 3307 那层映射。</p><div class="warn"><b>这是最容易错的一处：</b><code class="inline">3307</code> 是「宿主端口」，只在宿主机上访问时用。容器到容器走的是容器内部端口 <code class="inline">3306</code>，跟 <code class="inline">ports</code> 里写什么都没关系。</div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>环境变量：别把密码写进 yaml</h2>
+<p>上面那份 yaml 里，密码是明文。要提交到 Git 就很尴尬——即使仓库是私有的，也很容易被截图、被分享。</p><h3>做法一：env_file</h3><div class="codebox run dev" data-run=".env"><button class="copy">复制</button><pre># .env（这个文件要进 .gitignore）
+MYSQL_ROOT_PASSWORD=book1234
+DB_PASSWORD=book1234</pre></div><div class="codebox run yml" data-run="compose.yaml 片段"><button class="copy">复制</button><pre>  db:
+    env_file: .env
+    environment:
+      MYSQL_DATABASE: library_service</pre></div><p><code class="inline">env_file</code> 会把文件里的键值全部注入容器环境。<b>注意它和 compose 文件同目录</b>，写相对路径时相对的是 compose 文件，不是你当前在哪。</p><h3>做法二：变量替换</h3><p>compose 文件里可以用 <code class="inline">${变量名}</code>，它从<b>同一个目录下的 .env</b> 或<b>当前 shell 的环境变量</b>里取值：</p><div class="codebox run yml" data-run="compose.yaml 片段"><button class="copy">复制</button><pre>    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?必须在 .env 里设置 DB_PASSWORD}</pre></div><p>那个 <code class="inline">:?错误信息</code> 是「如果没设就报错退出」，比悄悄用空密码强得多。<b>这种写法叫 fail fast，值得养成习惯。</b></p><h3>还有第三种：什么都不写</h3><p>容器启动时需要的环境变量，也可以<b>在运行时</b>给：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose run --rm -e DB_PASS=xxx app show</pre></div><p>适合一次性命令。<b>常驻服务还是写进 env_file</b>，不然每次都要带一长串。</p><div class="note"><b>还有一个容易踩的：<code class="inline">.env</code> 里的值不要加引号。</b><code class="inline">DB_PASSWORD="book1234"</code> 在 compose 的变量替换里<b>引号会被当成值的一部分</b>，密码就多了两个引号。直接写 <code class="inline">DB_PASSWORD=book1234</code>。</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span><code>depends_on</code> 为什么不够</h2>
+<p>很多人第一次写 compose 会这么写：</p><div class="codebox"><button class="copy">复制</button><pre>    depends_on:
+      - db
+      - cache</pre></div><p>然后 <code class="inline">up</code> 起来，应用报错退出：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose logs app</pre></div><pre class="out">sqlalchemy.exc.OperationalError: (pymysql.err.OperationalError)
+(2003, "Can't connect to MySQL server on 'db:3306' ([Errno 111] Connection refused)")</pre><p><b>明明 depends_on 了，为什么还连不上？</b></p><p>因为 <code class="inline">depends_on: [db]</code> 的意思是「<b>等 db 这个容器启动</b>」，不是「等 MySQL 准备好接受连接」。MySQL 容器从「启动」到「能连」中间有 10~30 秒，而你的 Python 应用启动只要 2 秒——<b>它跑得太快了</b>。</p><h3>加 healthcheck + condition</h3><div class="codebox"><button class="copy">复制</button><pre>    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started</pre></div><p><code class="inline">service_healthy</code> 的意思是「等 db 的健康检查通过」，而健康检查就是上面 <code class="inline">healthcheck</code> 那段里定义的 <code class="inline">mysqladmin ping</code>。<br><br><b>两个要配套写</b>：只在 depends_on 里写 condition 而目标服务没有 healthcheck，compose 会报 <code class="inline">dependency failed to start: container is unhealthy</code> 或者干脆一直等。</p><p>验证一下顺序真的生效了：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose down
+docker compose up -d
+docker compose logs --timestamps db app | head -20</pre></div><p>时间戳上能看到 <b>app 的第一行日志晚于 db 的 ready for connections</b>。这就是 condition 干的事。</p><h3>healthcheck 怎么写</h3><table>
+<tr><th>字段</th><th>含义</th><th>建议值</th></tr>
+<tr><td><code class="inline">test</code></td><td>检查命令，返回 0 算健康</td><td>用镜像自带的客户端（mysqladmin / redis-cli）</td></tr>
+<tr><td><code class="inline">interval</code></td><td>多久查一次</td><td><code class="inline">5s</code></td></tr>
+<tr><td><code class="inline">timeout</code></td><td>单次超时</td><td><code class="inline">3s</code></td></tr>
+<tr><td><code class="inline">retries</code></td><td>连续失败几次算 unhealthy</td><td><code class="inline">10</code></td></tr>
+<tr><td><code class="inline">start_period</code></td><td>启动宽限期，这期间失败不算</td><td><code class="inline">30s</code>（慢服务很有用）</td></tr>
+</table><div class="note"><b><code class="inline">redis</code> 的健康检查比 MySQL 简单得多：</b><br><code class="inline">test: ["CMD", "redis-cli", "ping"]</code><br>因为它一起来就能响应。所以上面写 <code class="inline">service_started</code> 也够，<b>但写了 healthcheck 更严谨</b>——重启的时候能挡住「起来了但还没好」那几秒。</div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>五个坑</h2>
+<h3>坑一：<code>depends_on</code> 写成列表，等不到就绪</h3><p>前面讲过。<b>自查：<code class="inline">docker compose up</code> 之后 <code class="inline">docker compose ps</code>，如果 app 是 Exited 而 db 还在 starting，就是这个坑。</b></p><h3>坑二：改了 Dockerfile，<code>compose up</code> 没重建镜像</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose up -d</pre></div><p><code class="inline">up</code> 发现镜像已存在就直接用，<b>不会自动 rebuild</b>。改了代码要：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose up -d --build</pre></div><p>或者 <code class="inline">docker compose build app</code> 再 <code class="inline">up</code>。<b>这一步忘了，你会对着旧行为调试半小时。</b></p><h3>坑三：容器之间还写 <code>127.0.0.1</code></h3><div class="codebox run yml" data-run="compose.yaml 片段"><button class="copy">复制</button><pre>DB_HOST: 127.0.0.1</pre></div><p>容器里的 127.0.0.1 是它自己，那里没有 MySQL。报错是 <code class="inline">Connection refused</code>，很容易误判成「数据库没起来」。<b>看到 refused 先确认 <code class="inline">DB_HOST</code> 写的是什么。</b></p><h3>坑四：端口 <code>3306:3306</code> 起不来</h3><div class="codebox run yml" data-run="compose.yaml 片段"><button class="copy">复制</button><pre>    ports:
+      - "3306:3306"</pre></div><pre class="out">Error response from daemon: Bind for 0.0.0.0:3306 failed: port is already allocated</pre><p>你 Mac 上 Homebrew 那个 MySQL 占着 3306。<b>而且不只是「换端口」——如果 app 也在这个网络里，它压根不需要你映射宿主端口</b>。把 <code class="inline">ports</code> 删掉，容器之间照样通，只有你想从 Mac 上用客户端连的时候才需要映射。</p><p>这是个可以立刻验证的优化：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose down
+# 把 db 的 ports 那两行注释掉
+docker compose up -d
+docker compose exec app python -c "import socket; print(socket.create_connection(('db', 3306)))"</pre></div><p>能连上。<b>少暴露一个端口，少一份风险。</b></p><h3>坑五：<code>down -v</code> 之后数据没了，以为 compose 有 bug</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose down -v
+docker compose up -d
+docker compose exec db mysql -uroot -pbook1234 -e "SHOW TABLES" library_service</pre></div><pre class="out">ERROR 1049 (42000): Unknown database 'library_service'</pre><p>卷被删了，MySQL 重新初始化，连库都没了（因为这次没写 <code class="inline">MYSQL_DATABASE</code>）。<b><code class="inline">-v</code> 就是字面意义上的删卷</b>，不是「重新加载」。</p>
+</section>
+
+<section>
+  <h2><span class="n">8</span>八道练习</h2>
+<p>全部在 <code class="inline">database-service/</code> 目录下做。</p><details><summary>1. 写出只有 db 和 cache 的 compose.yaml，up 起来，确认两个容器在同一网络</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose up -d
+docker compose ps
+docker network inspect database-service_default | grep -A3 libdb</pre></div><p><code class="inline">network inspect</code> 能看到两个容器都挂在这个网络下。</p></details><details><summary>2. 进 db 容器，ping 一下 cache 这个主机名</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose exec db bash -c "getent hosts cache"</pre></div><p>能解析出 IP，说明 compose 的 DNS 在工作。<b>这一步是「服务名当主机名」的证据。</b></p></details><details><summary>3. 加上 app 服务（build: .），但先不写 depends_on，看它报什么错</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose up -d
+docker compose logs app | tail -5</pre></div><p>应该看到 <code class="inline">Connection refused</code> 或者 <code class="inline">Can't connect to MySQL server</code>——<b>这就是「启动 ≠ 就绪」的现场。</b></p></details><details><summary>4. 补上 healthcheck 和 condition: service_healthy，验证顺序正确</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose down
+docker compose up -d
+docker compose logs --timestamps db app | head -20</pre></div><p>时间戳证明 app 的日志晚于 db 的 ready。</p></details><details><summary>5. 把密码挪到 .env，确认 compose 里不再有明文</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>echo "DB_PASSWORD=book1234" &gt; .env
+grep -n "PASSWORD" compose.yaml</pre></div><p>应该只剩 <code class="inline">${DB_PASSWORD}</code> 这种引用，没有明文。<b>记得把 .env 加进 .gitignore</b>。</p></details><details><summary>6. 用 <code>docker compose exec</code> 在 app 里跑一次 show，不重新起容器</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose exec app python main.py show</pre></div><p><code class="inline">exec</code> 是「在这个已经在跑的容器里执行」，不会新建容器，也不会停掉原来的。</p></details><details><summary>7. 删掉 db 的 ports 映射，证明容器之间照样能连</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 注释掉 ports 那两行
+docker compose up -d
+docker compose exec app python main.py show</pre></div><p>能跑通就说明：<b>端口映射只服务于「宿主访问」，容器互访不需要它</b>。</p></details><details><summary>8. 完整走一遍「改代码 → 重建 → 重启」的循环</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>echo "# v2" &gt;&gt; service.py
+docker compose up -d --build app
+docker compose logs --tail 5 app</pre></div><p><b>重点是 <code class="inline">--build</code></b>。去掉它再试一次，会发现改动没生效。</p></details>
+</section>
+
+<section>
+  <h2><span class="n">9</span>笔记与验收标准</h2>
+<h3>笔记模板：<code>day38-note.md</code></h3><div class="codebox"><button class="copy">复制</button><pre># D038 docker-compose
+
+## 三层结构
+services / volumes / networks
+不要写 version（V2 已废弃）
+
+## 五条命令
+up -d / ps / logs -f / stop / down
+down -v 会删卷（数据不可恢复）
+改了代码要 up -d --build
+
+## 三种地址
+127.0.0.1            容器自己（连宿主是错的）
+host.docker.internal 连宿主上的服务
+db（服务名）          连另一个容器，首选
+
+## 端口
+ports 只服务于「宿主访问」，容器互访不需要
+容器之间用容器内部端口（3306 / 6379），不是 3307 / 6380
+
+## depends_on 不够
+depends_on: [db] 只等「启动」，不等「就绪」
+要配 healthcheck + condition: service_healthy
+
+## 踩过的坑
+1. ...</pre></div><h3>验收标准：五条全过</h3><ul class="task">
+<li><code class="inline">docker compose up -d</code> 一条命令能起 db / cache / app 三个容器，<code class="inline">ps</code> 里全部 Up</li>
+<li>app 里的配置写的是 <code class="inline">DB_HOST=db</code>、<code class="inline">REDIS_HOST=cache</code>，<b>没有任何 127.0.0.1</b></li>
+<li><code class="inline">compose logs --timestamps</code> 中 app 的首行晚于 db 的 ready（condition 生效）</li>
+<li><code class="inline">compose down</code> 再 <code class="inline">up</code> 后数据还在（没加 -v）</li>
+<li>笔记里写清 <code class="inline">depends_on</code> 为什么不够，以及三种地址各什么时候用</li>
+</ul><div class="purple"><b>Docker 三天到此结束。</b>回头看这三天做了什么：<br>D036 认出「容器 = 镜像 + 一条命令」；<br>D037 把代码写成 Dockerfile，学会挂卷保住数据；<br>D038 用一个文件管住三个容器。<br><br><b>明天 D039 回到 Python：FastAPI 入门。</b>你会发现 D035 那些 <code class="inline">show</code> / <code class="inline">borrow</code> 命令，明天会变成一个个 HTTP 接口——而它们跑在容器里，靠的就是今天这份 compose。</div>
+</section>
+
+<footer>
+  <p>明天 D039：FastAPI 入门，把命令行变成接口。</p>
+  <p>第 6 周主线：Docker（3 天）→ FastAPI（3 天）→ 阶段项目上线（1 天）。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

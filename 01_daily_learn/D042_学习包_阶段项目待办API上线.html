@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D042 阶段项目：待办事项 API 上线 · Python AI 应用开发 126 天</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.docker::before{background:#e0f7fa;color:#00695c;border:1px solid #b2ebf2}
+  .codebox.run.yml::before{background:#fef9c3;color:#854d0e;border:1px solid #fef08a}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">第 6 周 · 星期日</div>
+  <h1>阶段项目：待办事项 API，一条命令起全栈</h1>
+  <p>前六天学的六样东西，今天必须拼成一个别人 clone 下来就能跑的项目。拼不起来的地方，就是没学会的地方。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🏁 第 6 周 7/7</span>    <span>🐳 compose 起全栈</span>    <span>📖 Swagger</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>今天的时间分配</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:40</b><span>把需求写成接口清单：先定契约，再写代码</span></div>
+<div class="tl"><b>0:40–1:30</b><span>建表、配置、认证：注册 / 登录 / 拿 token</span></div>
+<div class="tl"><b>1:30–2:20</b><span>待办四个动作：增、查、改、删，只看自己的</span></div>
+<div class="tl"><b>2:20–3:00</b><span>main.py 装中间件，Dockerfile 打包，compose 起全栈</span></div>
+<div class="tl"><b>3:00–3:40</b><span>验证六步：从 /health 一路 curl 到删除</span></div>
+<div class="tl"><b>3:40–4:00</b><span>Swagger 截图 + 20 题自测 + 八道练习</span></div>
+</div><div class="note"><b>今天不教新语法，一个都没有。</b>今天只做一件事：把这一周学的六样东西拼成一个别人 clone 下来就能跑的项目。<br><br><table>
+<tr><th>天</th><th>学的东西</th><th>在今天用在哪</th></tr>
+<tr><td>D036</td><td>容器、镜像、端口映射</td><td>起 MySQL 容器，把 3306 映射成 3308</td></tr>
+<tr><td>D037</td><td>Dockerfile、分层缓存</td><td>把 app 打成镜像</td></tr>
+<tr><td>D038</td><td>compose、healthcheck、depends_on</td><td>一条命令起 db + app</td></tr>
+<tr><td>D039</td><td>路由、Pydantic、响应模型</td><td>所有接口的形状</td></tr>
+<tr><td>D040</td><td>APIRouter 分层、中间件、全局异常</td><td>routers/ 与 main.py</td></tr>
+<tr><td>D041</td><td>PBKDF2、JWT、CORS、写接口</td><td>/auth 三个接口 + 越权防护</td></tr>
+</table><b>这六样单独看都会，拼起来会漏。</b>漏的地方就是今天真正要学的东西。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>先定契约：八个接口，一张表说清</h2>
+<p>写代码之前先把接口清单列出来。原因很实在：<b>清单是接口层和数据库层之间唯一的合同</b>，两边都可以照着它各写各的，谁也不用等谁。</p><table>
+<tr><th>方法</th><th>路径</th><th>干什么</th><th>要 token</th><th>成功码</th></tr>
+<tr><td>POST</td><td><code class="inline">/auth/register</code></td><td>注册一个新用户</td><td>否</td><td>201</td></tr>
+<tr><td>POST</td><td><code class="inline">/auth/login</code></td><td>用用户名密码换 token</td><td>否</td><td>200</td></tr>
+<tr><td>GET</td><td><code class="inline">/auth/me</code></td><td>我是谁（验证 token 有效）</td><td><b>是</b></td><td>200</td></tr>
+<tr><td>GET</td><td><code class="inline">/todos</code></td><td>我的待办列表（可过滤、分页）</td><td><b>是</b></td><td>200</td></tr>
+<tr><td>POST</td><td><code class="inline">/todos</code></td><td>新建一条待办</td><td><b>是</b></td><td>201</td></tr>
+<tr><td>PATCH</td><td><code class="inline">/todos/{id}</code></td><td>改一部分（标题 / 完成 / 优先级）</td><td><b>是</b></td><td>200</td></tr>
+<tr><td>DELETE</td><td><code class="inline">/todos/{id}</code></td><td>删一条</td><td><b>是</b></td><td>204</td></tr>
+<tr><td>GET</td><td><code class="inline">/health</code></td><td>容器活着吗（给 compose 看的）</td><td>否</td><td>200</td></tr>
+</table><div class="warn"><b>三条铁律，从第一行代码起就不能破：</b><br><br><b>① 每个请求只能看见自己的数据。</b>别人的待办 id 你猜到了也改不了——这一条没做到，泄露的不是一条待办，是整个库。<br><b>② 密码永远不出现在任何响应里。</b>连哈希值也不行，哈希能被离线爆破，而且你根本没理由给它。<br><b>③ 错误一律用状态码表达。</b>不要 <code class="inline">200 + {"ok": false}</code>——那样所有监控、网关、前端拦截器全都瞎了。</div><h3>为什么 <code>/health</code> 也要算一个接口</h3><p>因为它不是给人看的，是给 compose 的 <code class="inline">healthcheck</code> 看的。<b>D038 讲过 depends_on 只等「启动」不等「就绪」</b>，而 <code class="inline">/health</code> 就是「就绪」这个词的可执行定义：<b>能返回 200，就代表进程活着、路由注册成功了。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>目录结构：一个文件只干一件事</h2>
+<div class="tree">day42/
+└── todo-api/
+    ├── .dockerignore
+    ├── .env                  ← 本地才有，不进 git
+    ├── .env.example          ← 进 git，只有键没有值
+    ├── Dockerfile
+    ├── compose.yaml
+    ├── requirements.txt
+    ├── sql/
+    │   └── 01_schema.sql     ← 建库建表
+    └── app/
+        ├── __init__.py
+        ├── config.py         ← 只读环境变量，不含逻辑
+        ├── db.py             ← 引擎 + 会话工厂 + Base
+        ├── models.py         ← 两张表的 ORM 定义
+        ├── schemas.py        ← 进出接口的数据形状
+        ├── security.py       ← 哈希 + JWT，纯函数
+        ├── deps.py           ← get_db / get_current_user
+        ├── middleware.py     ← 请求日志
+        ├── main.py           ← 组装：中间件 + 路由 + 异常
+        └── routers/
+            ├── __init__.py   ← 少这个 import 直接报错
+            ├── auth.py
+            └── todos.py</div><table>
+<tr><th>文件</th><th>只负责</th><th>不该出现的东西</th></tr>
+<tr><td><code class="inline">config.py</code></td><td>把环境变量读成 Python 变量</td><td>业务逻辑、数据库连接</td></tr>
+<tr><td><code class="inline">db.py</code></td><td>创建引擎和会话工厂</td><td>任何 SQL、任何查询</td></tr>
+<tr><td><code class="inline">models.py</code></td><td>表结构</td><td>密码哈希、JWT、HTTP 异常</td></tr>
+<tr><td><code class="inline">schemas.py</code></td><td>接口的数据形状与校验规则</td><td>数据库会话</td></tr>
+<tr><td><code class="inline">security.py</code></td><td>哈希与签 token 的纯函数</td><td><code class="inline">Request</code> / <code class="inline">Response</code></td></tr>
+<tr><td><code class="inline">deps.py</code></td><td>FastAPI 依赖：给谁一个东西</td><td>具体业务查询</td></tr>
+<tr><td><code class="inline">routers/*.py</code></td><td>一个资源的所有接口</td><td>建表、建引擎</td></tr>
+<tr><td><code class="inline">main.py</code></td><td>把上面这些装到一起</td><td>任何业务逻辑</td></tr>
+</table><div class="ok"><b>这张表的用法：</b>写代码时如果发现「我得跨两个文件才能完成一件事」，说明你想干的事本来就不属于这一个文件。<br><br><b>最常破的规矩</b>是在 <code class="inline">routers/todos.py</code> 里手写 <code class="inline">create_engine</code>——那就是 D040 开头那个烂版本的复发。</div><h3>建表：一段 SQL，写进 sql/01_schema.sql</h3><div class="codebox run sql" data-run="sql/01_schema.sql · 新建"><button class="copy">复制</button><pre>CREATE DATABASE IF NOT EXISTS todo_service
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_0900_ai_ci;
+
+USE todo_service;
+
+CREATE TABLE IF NOT EXISTS users (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  username      VARCHAR(32)  NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_username (username)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS todos (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT UNSIGNED NOT NULL,
+  title      VARCHAR(200) NOT NULL,
+  done       BOOLEAN      NOT NULL DEFAULT FALSE,
+  priority   TINYINT      NOT NULL DEFAULT 2,
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                          ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_todos_user FOREIGN KEY (user_id)
+      REFERENCES users(id) ON DELETE CASCADE,
+  KEY idx_user_done_created (user_id, done, created_at)
+) ENGINE=InnoDB;</pre></div><p>四处细节，每一处都对应前面某一天：</p><ul>
+<li><code class="inline">BOOLEAN</code> 在 MySQL 里就是 <code class="inline">TINYINT(1)</code> 的别名，写 <code class="inline">TINYINT(1)</code> 从 MySQL 8.0.17 起会被提示「整数类型的显示宽度已废弃」——<code class="inline">BOOLEAN</code> 是它的等价别名，写别名更不容易踩这条。</li>
+<li><code class="inline">ON DELETE CASCADE</code>：删用户时他的待办跟着删，不然外键会拦住删除（1451）——这是 <b>D031 那个外键报错的反方向用法</b>。</li>
+<li><code class="inline">idx_user_done_created</code> 是给「我的未完成待办，按时间倒序」这条查询配的：<b>三列的顺序不能换</b>，等值条件（user_id、done）在前，排序键（created_at）在后，这就是 D032 讲的「最左前缀 + 索引顺序」。</li>
+<li><code class="inline">password_hash</code> 给 255 长度，因为 D041 的格式是「32 位盐 + $ + 64 位哈希」共 97 个字符，留余量是为了以后换算法（比如换成 argon2）。</li>
+</ul>
+</section>
+
+<section>
+  <h2><span class="n">3</span>配置：密码不能写在代码里</h2>
+<p>前几天的项目里你写的是这一行，硬编码在文件中间：</p><div class="codebox run off" data-run="不运行 · 前几天的写法"><button class="copy">复制</button><pre>DB_URL = "mysql+pymysql://root:book1234@127.0.0.1:3307/library_service?charset=utf8mb4"</pre></div><div class="danger"><b>这行代码有三个致命的后果，一个比一个严重：</b><br><br><b>① 密码进了 git，就永久留在 git 里。</b>你以为后面改成环境变量就干净了？<code class="inline">git log -p</code> 照样能翻出来。仓库一旦是公开的（比如 GitHub Pages 那个），等于把库直接送人。<br><b>② 镜像里带着密码。</b>D037 讲过镜像分层——<code class="inline">COPY app/ .</code> 那一层会被永久保存在镜像里，推到 Docker Hub 就是公开的。<b>删掉代码再 build 一次也没用，旧层还在。</b><br><b>③ 换环境就得改代码。</b>本地是 3307、容器里是 3306，同一份代码在两处跑不了——这也是「本地能跑、上线就挂」最常见的原因。</div><h3>改法：config.py 只做一件事，把环境变量读成变量</h3><div class="codebox run dev" data-run="app/config.py · 新建"><button class="copy">复制</button><pre># config.py
+import os
+
+DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
+DB_PORT = os.getenv("DB_PORT", "3306")
+DB_USER = os.getenv("DB_USER", "todo")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+DB_NAME = os.getenv("DB_NAME", "todo_service")
+
+DB_URL = (
+    f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}"
+    f"@{DB_HOST}:{DB_PORT}/{DB_NAME}?charset=utf8mb4"
+)
+
+JWT_SECRET = os.getenv("JWT_SECRET", "")
+JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "120"))
+
+# 启动就炸，不要等到第一个请求才 500
+if not JWT_SECRET:
+    raise RuntimeError(
+        "JWT_SECRET 没设置。生成一个：python -c "
+        "\"import secrets;print(secrets.token_hex(32))\""
+    )
+if len(JWT_SECRET) &lt; 32:
+    raise RuntimeError("JWT_SECRET 太短，至少 32 个字符")</pre></div><div class="ok"><b>最后那两行是今天第一个设计决定：配置缺失要在启动时就炸。</b><br><br>如果只写 <code class="inline">JWT_SECRET = os.getenv("JWT_SECRET", "dev")</code>，你上线时忘了配，服务照样起来、接口照样能调，<b>但所有 token 都是用 "dev" 签的——任何人都能伪造。</b>这种错不会报错，只会某天被人打进来。<br><br><b>延迟失败比立即失败贵得多。</b></div><h3>.env 与 .env.example：一个不进 git，一个进</h3><div class="codebox run off" data-run=".env.example · 新建，进 git"><button class="copy">复制</button><pre># .env.example —— 进 git，只有键名，值全是占位符
+MYSQL_ROOT_PASSWORD=change-me-root
+DB_NAME=todo_service
+DB_USER=todo
+DB_PASSWORD=change-me-todo
+JWT_SECRET=change-me-run-the-command-below</pre></div><p>自己本地用的 <code class="inline">.env</code> 是真值的版本，<b>必须写进 <code class="inline">.gitignore</code></b>。生成一个真 JWT_SECRET：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -c "import secrets; print(secrets.token_hex(32))"</pre></div><p><b>跑一次，把它粘进 <code class="inline">.env</code> 的 JWT_SECRET。</b>输出是 64 位十六进制——这个值每台机器、每个环境都该不一样，<b>而且绝对不能贴给别人看。</b></p><details><summary>为什么 .env.example 要进 git？不是多此一举吗</summary><div class="note"><b>因为它是「这个项目需要哪些配置」的唯一文档。</b><br><br>别人 clone 下来，看到 <code class="inline">.env.example</code> 就知道要准备四个东西；没有它，只能去读 <code class="inline">config.py</code> 里每个 <code class="inline">os.getenv</code> 一个个数——<b>而且很容易漏掉那个有默认值的 <code class="inline">DB_NAME</code>。</b><br><br>真实项目还会在 README 里写「cp .env.example .env 然后改这三个值」，<b>这句话能省掉新人半小时。</b></div></details>
+</section>
+
+<section>
+  <h2><span class="n">4</span>认证三件套：注册、登录、我是谁</h2>
+<p>D041 你已经写过哈希和 JWT，今天是把它们从「演示」变成「能交付」：<b>加输入校验、加错误码、加防枚举。</b></p><div class="codebox run dev" data-run="app/security.py · 新建"><button class="copy">复制</button><pre># security.py —— 全是纯函数，不碰数据库、不碰 HTTP
+import hashlib
+import hmac
+import os
+from datetime import datetime, timedelta, timezone
+
+import jwt
+
+from config import JWT_EXPIRE_MINUTES, JWT_SECRET
+
+PBKDF2_ROUNDS = 260_000
+
+
+def hash_password(pwd: str) -&gt; str:
+    salt = os.urandom(16)
+    dk = hashlib.pbkdf2_hmac("sha256", pwd.encode(), salt, PBKDF2_ROUNDS)
+    return f"{salt.hex()}${dk.hex()}"
+
+
+def verify_password(pwd: str, stored: str) -&gt; bool:
+    try:
+        salt_hex, hash_hex = stored.split("$", 1)
+    except ValueError:          # 库里的值格式不对，当校验失败处理
+        return False
+    dk = hashlib.pbkdf2_hmac(
+        "sha256", pwd.encode(), bytes.fromhex(salt_hex), PBKDF2_ROUNDS
+    )
+    return hmac.compare_digest(dk.hex(), hash_hex)
+
+
+def create_token(user_id: int) -&gt; str:
+    now = datetime.now(timezone.utc)          # 必须 UTC，不能用 now()
+    payload = {
+        "sub": str(user_id),                  # 必须是字符串
+        "iat": now,
+        "exp": now + timedelta(minutes=JWT_EXPIRE_MINUTES),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
+
+
+def decode_token(token: str) -&gt; dict:
+    # algorithms 必须显式给：不给的话老版本 PyJWT 会信任 header 里的 alg，
+    # 攻击者把 alg 改成 none 就能绕过签名（算法混淆攻击）
+    return jwt.decode(token, JWT_SECRET, algorithms=["HS256"])</pre></div><p><code class="inline">verify_password</code> 里那个 <code class="inline">try/except ValueError</code> 看着多余，其实是必须的：<b>库里可能存着老格式的值</b>（历史数据、手工改过的行），<code class="inline">split</code> 不出两段就抛 <code class="inline">ValueError</code>，<b>500 就出去了。而「库里这行坏了」这种事，用户该看到的是「密码错误」，不是堆栈。</b></p><h3>注册：撞重名要用 IntegrityError 兜，不能先 select 再 insert</h3><div class="codebox run dev" data-run="app/routers/auth.py · 新建"><button class="copy">复制</button><pre># routers/auth.py
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from config import JWT_EXPIRE_MINUTES
+from deps import get_current_user, get_db
+from models import User
+from schemas import LoginIn, RegisterIn, TokenOut, UserOut
+from security import create_token, hash_password, verify_password
+
+router = APIRouter(prefix="/auth", tags=["认证"])
+
+
+@router.post("/register", response_model=UserOut, status_code=201)
+def register(body: RegisterIn, db: Session = Depends(get_db)):
+    user = User(username=body.username,
+                password_hash=hash_password(body.password))
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:            # 1062 撞 uk_username
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "用户名已被占用")
+    db.refresh(user)                  # 拿回自增 id 和 created_at
+    return user
+
+
+@router.post("/login", response_model=TokenOut)
+def login(body: LoginIn, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.username == body.username))
+    # 用户不存在 and 密码不对 → 同一句话、同一个状态码
+    if user is None or not verify_password(body.password, user.password_hash):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "用户名或密码错误")
+    return TokenOut(access_token=create_token(user.id),
+                    expires_in=JWT_EXPIRE_MINUTES * 60)
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: User = Depends(get_current_user)):
+    return user</pre></div><div class="warn"><b>为什么不能「先 select 查重名、没有再 insert」？</b><br><br>因为这两个动作之间有个窗口。<b>两个请求同时注册 "alice"：都 select 到空、都 insert、第二个撞 1062 抛未捕获的异常 → 500。</b>你提前查了，但查的结果在两毫秒后就过期了。<br><br><b>正确做法是「直接插，撞了再翻译」</b>——数据库的唯一索引是唯一可靠的判据，和 D035 那条 <code class="inline">UPDATE ... WHERE stock &gt; 0</code> 是同一个道理：<b>把判断交给数据库，而不是交给你的 Python。</b></div><table>
+<tr><th>情况</th><th>状态码</th><th>响应体</th><th>为什么</th></tr>
+<tr><td>用户名重复</td><td>409</td><td><code class="inline">用户名已被占用</code></td><td>资源冲突，换个名字就能成功</td></tr>
+<tr><td>密码太短（< 8 位）</td><td>422</td><td>Pydantic 的详细错误</td><td>格式就不对，路由函数没被调用</td></tr>
+<tr><td>用户不存在</td><td>401</td><td><code class="inline">用户名或密码错误</code></td><td><b>和密码错一样</b>，不告诉对方哪个错了</td></tr>
+<tr><td>密码错</td><td>401</td><td><code class="inline">用户名或密码错误</code></td><td>同上</td></tr>
+<tr><td>没带 token 访问 /auth/me</td><td>401</td><td><code class="inline">缺少 Authorization</code></td><td>没凭证</td></tr>
+</table><p><b>最后两行是同一个数字、同一句话——这不是偷懒，是安全要求。</b>如果「用户不存在」返回 404、「密码错」返回 401，攻击者拿一个手机号列表跑一遍，就能筛出哪些号注册过你的站。这个手法叫<b>用户枚举</b>，成本比爆破密码低得多。</p>
+</section>
+
+<section>
+  <h2><span class="n">5</span>待办四个动作：一条铁律管住越权</h2>
+<p>先写 schema。注意 <code class="inline">TodoOut</code> 里<b>故意没有 <code class="inline">user_id</code></b>——返回给自己看的数据，不需要告诉客户端「这条属于用户 7」。这也是 D039 讲的 <code class="inline">response_model</code> 过滤字段的实际用法：<b>模型里没声明的字段，返回时被静默丢掉。</b></p><div class="codebox run dev" data-run="app/schemas.py · 新建"><button class="copy">复制</button><pre># schemas.py
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class RegisterIn(BaseModel):
+    username: str = Field(min_length=3, max_length=32,
+                          pattern=r"^[a-zA-Z0-9_]+$")
+    password: str = Field(min_length=8, max_length=64)
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    username: str
+    created_at: datetime
+    # 没有 password_hash —— 加进来就泄露了
+
+
+class TodoIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    priority: int = Field(default=2, ge=1, le=3)
+
+
+class TodoPatch(BaseModel):
+    # 三个字段全可空、全有默认值 → 允许只传一部分
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    done: bool | None = None
+    priority: int | None = Field(default=None, ge=1, le=3)
+
+
+class TodoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    title: str
+    done: bool
+    priority: int
+    created_at: datetime
+
+
+class TodoPage(BaseModel):
+    items: list[TodoOut]
+    total: int
+    limit: int
+    offset: int</pre></div><h3>路由：所有「拿待办」的地方都过同一个函数</h3><div class="codebox run dev" data-run="app/routers/todos.py · 新建"><button class="copy">复制</button><pre># routers/todos.py
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from deps import get_current_user, get_db
+from models import Todo, User
+from schemas import TodoIn, TodoOut, TodoPage, TodoPatch
+
+router = APIRouter(prefix="/todos", tags=["待办"])
+
+
+def _get_own_todo(todo_id: int, db: Session, user: User) -&gt; Todo:
+    """拿一条待办，且必须是我的。所有单条操作都走这里。"""
+    todo = db.get(Todo, todo_id)
+    # 不存在 和 不是我的 → 都返回 404
+    # 返回 403 就等于告诉对方「这个 id 存在，只是不给你改」
+    if todo is None or todo.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "待办不存在")
+    return todo
+
+
+@router.get("", response_model=TodoPage)
+def list_todos(
+    done: bool | None = Query(default=None, description="只看已完成/未完成"),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    cond = [Todo.user_id == user.id]
+    if done is not None:
+        cond.append(Todo.done == done)
+
+    total = db.scalar(select(func.count()).select_from(Todo).where(*cond))
+    rows = db.scalars(
+        select(Todo).where(*cond)
+        .order_by(Todo.created_at.desc(), Todo.id.desc())
+        .limit(limit).offset(offset)
+    ).all()
+    return TodoPage(items=rows, total=total, limit=limit, offset=offset)
+
+
+@router.post("", response_model=TodoOut, status_code=201)
+def create_todo(body: TodoIn, db: Session = Depends(get_db),
+                user: User = Depends(get_current_user)):
+    # user_id 从 token 来，不从 body 来
+    todo = Todo(**body.model_dump(), user_id=user.id)
+    db.add(todo)
+    db.commit()
+    db.refresh(todo)
+    return todo
+
+
+@router.patch("/{todo_id}", response_model=TodoOut)
+def patch_todo(todo_id: int, body: TodoPatch,
+               db: Session = Depends(get_db),
+               user: User = Depends(get_current_user)):
+    todo = _get_own_todo(todo_id, db, user)
+    # exclude_unset：只改「客户端真传了」的字段
+    for k, v in body.model_dump(exclude_unset=True).items():
+        setattr(todo, k, v)
+    db.commit()
+    db.refresh(todo)
+    return todo
+
+
+@router.delete("/{todo_id}", status_code=204)
+def delete_todo(todo_id: int, db: Session = Depends(get_db),
+                user: User = Depends(get_current_user)):
+    todo = _get_own_todo(todo_id, db, user)
+    db.delete(todo)
+    db.commit()</pre></div><div class="ok"><b>五处关键，每一处都是「不写也不会报错、但上线会出事」的那种：</b><br><br><b>① <code class="inline">user_id=user.id</code> 不从请求体取。</b>如果 <code class="inline">TodoIn</code> 里有 <code class="inline">user_id</code>，客户端传 <code class="inline">{"title":"x","user_id":3}</code> 就能往别人账下塞数据。<br><b>② 越权返回 404 而不是 403。</b>403 的意思是「我知道这东西存在，但你没权限」——这本身就是一条情报。404 什么都不说。<br><b>③ <code class="inline">exclude_unset=True</code>。</b>不加它，<code class="inline">{"done": true}</code> 这一条 PATCH 会把 <code class="inline">title</code> 覆盖成 <code class="inline">None</code>（然后 500），<b>因为模型里 title 的默认值就是 None，它「存在且为 None」。</b><br><b>④ <code class="inline">order_by(created_at.desc(), id.desc())</code> 加了第二排序键。</b>同一秒里建的两条待办，只按时间排顺序是不确定的——<b>翻页时可能出现同一条出现两次、另一条永远看不到。</b><br><b>⑤ <code class="inline">@router.get("")</code> 不是 <code class="inline">"/"</code>。</b>写 <code class="inline">"/"</code> 的话真正路径变成 <code class="inline">/todos/</code>，访问 <code class="inline">/todos</code> 会被 307 重定向——D040 那张斜杠对照表。</div><table>
+<tr><th>场景</th><th>状态码</th><th>谁产生的</th></tr>
+<tr><td><code class="inline">POST /todos</code> 不传 title</td><td>422</td><td>Pydantic，路由没进</td></tr>
+<tr><td><code class="inline">POST /todos</code> 不传 token</td><td>401</td><td>HTTPBearer 依赖</td></tr>
+<tr><td><code class="inline">GET /todos/999</code>（不存在）</td><td>404</td><td><code class="inline">_get_own_todo</code></td></tr>
+<tr><td><code class="inline">GET /todos/5</code>（是别人的）</td><td><b>404</b></td><td>同上，<b>不是 403</b></td></tr>
+<tr><td><code class="inline">DELETE /todos/5</code>（是别人的）</td><td><b>404</b></td><td>同上</td></tr>
+<tr><td>数据库连不上</td><td>500</td><td>全局异常处理器</td></tr>
+</table>
+</section>
+
+<section>
+  <h2><span class="n">6</span>main.py：把中间件、CORS、异常处理装进去</h2>
+<p>中间件 D040 写过，这里加一个小改进：<b>请求 id 从请求头继承</b>。真实项目前面往往还有一层 nginx 或网关，它已经生成了一个 id——你重新生成一个，两边日志就对不上了。</p><div class="codebox run dev" data-run="app/middleware.py · 新建"><button class="copy">复制</button><pre># middleware.py
+import logging
+import time
+import uuid
+
+from fastapi import Request
+
+logger = logging.getLogger("todo")
+
+
+async def request_log(request: Request, call_next):
+    rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:8]
+    start = time.perf_counter()
+    response = await call_next(request)          # 路由在这里执行
+    cost = (time.perf_counter() - start) * 1000
+    response.headers["X-Request-ID"] = rid
+    logger.info("%s %s -&gt; %d  %.1fms  rid=%s",
+                request.method, request.url.path,
+                response.status_code, cost, rid)
+    return response</pre></div><div class="codebox run dev" data-run="app/main.py · 新建"><button class="copy">复制</button><pre># main.py
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+
+from middleware import request_log
+from routers import auth, todos
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+
+app = FastAPI(
+    title="待办事项 API",
+    version="1.0.0",
+    description="第 6 周阶段项目：注册 / 登录 / 待办增删改查。",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],   # 别写 ["*"] 配 credentials
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.middleware("http")(request_log)
+
+app.include_router(auth.router)
+app.include_router(todos.router)
+
+
+@app.get("/health", tags=["运维"])
+def health():
+    return {"status": "ok"}
+
+
+@app.exception_handler(SQLAlchemyError)
+async def on_db_error(request: Request, exc: SQLAlchemyError):
+    logging.getLogger("todo").exception("数据库错误")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "服务端数据库错误，请稍后再试"},
+    )</pre></div><div class="warn"><b>全局异常处理器的意义不在「好看」，在于「不漏」。</b><br><br>不注册它，数据库断连时 FastAPI 抛的是 <code class="inline">OperationalError</code>，默认返回 500 + <b>完整堆栈路径、SQL 语句、驱动的报错原文</b>——里面有库名、表名、端口，甚至 SQL 片段。<b>这是免费送给攻击者的地图。</b><br><br>注册之后：日志里保留完整堆栈（给运维），响应里只有一句话（给用户）。<b>「日志详细、响应干净」是一条不能反的原则。</b></div><details><summary>中间件注册顺序：app.add_middleware 和 app.middleware 谁在外面</summary><div class="note"><b>都遵循洋葱模型：后注册的在外层。</b><br><br>上面这段代码里先 <code class="inline">add_middleware(CORS)</code>、后 <code class="inline">middleware("http")(request_log)</code>，所以执行顺序是 <b>request_log → CORS → 路由</b>。<br><br><b>这意味着 request_log 能记录到 CORS 中间件短路掉的请求</b>（比如 OPTIONS 预检被 CORS 直接答了，路由根本没跑），这一点对排查「前端说调不通、后端日志里一条都没有」特别有用。</div></details>
+</section>
+
+<section>
+  <h2><span class="n">7</span>打包：Dockerfile 与 .dockerignore</h2>
+<div class="codebox run docker" data-run="Dockerfile · 新建"><button class="copy">复制</button><pre>FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app/ .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]</pre></div><table>
+<tr><th>行</th><th>为什么这么写</th><th>写错的后果</th></tr>
+<tr><td><code class="inline">python:3.12-slim</code></td><td>slim 版约 130 MB，完整版 1 GB+</td><td>用 alpine 会踩 wheel 缺失，pip 现场编译</td></tr>
+<tr><td><code class="inline">PYTHONUNBUFFERED=1</code></td><td>日志立刻刷到 stdout，不进缓冲区</td><td><code class="inline">docker logs</code> 里什么都看不到</td></tr>
+<tr><td><code class="inline">COPY requirements.txt</code> 单独一行</td><td><b>利用分层缓存</b>：改源码只重建最后一层</td><td>每次改一行代码都要重装全部依赖</td></tr>
+<tr><td><code class="inline">--no-cache-dir</code></td><td>不把 wheel 缓存在镜像里</td><td>镜像白白胖很多 MB</td></tr>
+<tr><td><code class="inline">COPY app/ .</code></td><td>只拷源码，不拷 .env / .venv</td><td>密钥进镜像、镜像爆炸</td></tr>
+<tr><td><code class="inline">--host 0.0.0.0</code></td><td><b>绑所有网卡</b>，容器外才连得上</td><td>绑 127.0.0.1 时映射了端口也连不上</td></tr>
+<tr><td><code class="inline">["uvicorn", ...]</code> exec 形式</td><td>PID 1 是 uvicorn，<code class="inline">docker stop</code> 秒退</td><td>shell 形式等 10 秒超时被 kill -9</td></tr>
+<tr><td><b>没有 --reload</b></td><td>生产环境带 --reload 会监控文件、吃 CPU</td><td>进程重启期间请求直接失败</td></tr>
+</table><p><b>第 5 行和第 8 行的顺序是整张表里唯一「必须记住」的：</b><code class="inline">COPY requirements.txt</code> 在 <code class="inline">COPY app/</code> <b>之前</b>。D037 实测过：改一行源码，第二次构建从 40 秒降到 1.8 秒——<b>因为 pip install 那一层没变，直接用了缓存。</b></p><div class="codebox run off" data-run=".dockerignore · 新建"><button class="copy">复制</button><pre>.venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.git/
+*.db</pre></div><div class="danger"><b>漏写 <code class="inline">.venv/</code> 是今天最容易犯的错，而且不会报错。</b><br><br>D037 实测过：加上那一行之前镜像 1.21 GB，加上之后 198 MB。而且那些 <code class="inline">.venv/bin/*</code> 里写的是你 Mac 上的绝对路径，<b>进了 Linux 容器全部失效</b>——镜像看着能 build 成功，跑起来报一堆 <code class="inline">No such file or directory</code>。<br><br><b><code class="inline">.dockerignore</code> 不是 <code class="inline">.gitignore</code>，两个都要写，内容不一样。</b><code class="inline">.env</code> 在 git 里不能有（gitignore），在镜像里也不能有（dockerignore）；但 <code class="inline">requirements.txt</code> 两个都要有。</div><h3>requirements.txt：用 pip freeze 校准，别手写版本号</h3><div class="codebox run off" data-run="requirements.txt · 新建"><button class="copy">复制</button><pre>fastapi==0.115.6
+uvicorn[standard]==0.34.0
+SQLAlchemy==2.0.36
+PyMySQL==1.1.1
+cryptography==44.0.0
+PyJWT==2.10.1
+pydantic==2.10.4</pre></div><p>最省事的做法是在虚拟环境里装完、跑通，然后：</p><div class="codebox run mac" data-run="Mac 终端 · 在 .venv 里"><button class="copy">复制</button><pre>pip freeze &gt; requirements.txt</pre></div><p><b>再把明显无关的删掉</b>（你在 Mac 上为别的项目装的包会一起进去）。全部钉死版本号——<b>不钉的话，三个月后别人 build 出来的是另一套依赖，「我这能跑」就永远解释不清。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">8</span>compose：一条命令起全栈</h2>
+<div class="codebox run yml" data-run="compose.yaml · 新建"><button class="copy">复制</button><pre>services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?必须在 .env 里设置}
+      MYSQL_DATABASE: ${DB_NAME:-todo_service}
+      MYSQL_USER: ${DB_USER:-todo}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?必须在 .env 里设置}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "3308:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1",
+             "-uroot", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: ${DB_USER:-todo}
+      DB_PASSWORD: ${DB_PASSWORD:?必须在 .env 里设置}
+      DB_NAME: ${DB_NAME:-todo_service}
+      JWT_SECRET: ${JWT_SECRET:?必须在 .env 里设置}
+    ports:
+      - "8000:8000"
+
+volumes:
+  db_data:</pre></div><p>七处细节，都是 D036–D038 的直接应用：</p><ul>
+<li><b>宿主端口用 3308</b>，不是 3306（你 Mac 上的 Homebrew MySQL 占着），也不是 3307（D036 那个实验容器可能还没删）。<code class="inline">docker compose up</code> 报 <code class="inline">port is already allocated</code> 时，<b>先 <code class="inline">lsof -i :3308</code> 看看是谁。</b></li>
+<li><b><code class="inline">DB_HOST: db</code></b>——compose 里连另一个容器用<b>服务名</b>，不是 <code class="inline">127.0.0.1</code>（那指容器自己），也不是 <code class="inline">host.docker.internal</code>（那指 Mac 宿主）。</li>
+<li><b><code class="inline">DB_PORT: "3306"</code></b>——容器之间走内部端口，<b>不是映射出去的 3308</b>。这一条今天最容易搞错：<code class="inline">3308</code> 只是给「你从 Mac 上用客户端连」准备的。</li>
+<li><b><code class="inline">$$MYSQL_ROOT_PASSWORD</code></b> 的两个 <code class="inline">$</code>：compose 会先吃掉一层，剩下一个 <code class="inline">$</code> 交给容器里的 shell 展开。<b>写成一个 <code class="inline">$</code> 的话，compose 会去读你宿主机的同名变量，读到空。</b></li>
+<li><b><code class="inline">${MYSQL_ROOT_PASSWORD:?...}</code></b> 里的 <code class="inline">:?</code> 是「没设置就报错退出」。不写它，compose 会安静地把空字符串传给 MySQL，<b>而 MySQL 会拒绝空密码启动——报错在 db 里，你看不出来是配置漏了。</b></li>
+<li><b><code class="inline">condition: service_healthy</code></b> 配 <code class="inline">healthcheck</code>：D038 讲过 <code class="inline">depends_on</code> 只等「启动」不等「就绪」。MySQL 容器启动到能接受连接要十几秒，<b>只写 <code class="inline">depends_on: [db]</code> 的话 app 会先起来、然后连库失败、然后退出。</b></li>
+<li><b><code class="inline">./sql:/docker-entrypoint-initdb.d:ro</code></b>：MySQL 官方镜像的约定，首次启动时会按文件名顺序执行这个目录下的 <code class="inline">.sql</code>。<code class="inline">:ro</code> 是只读挂载，<b>容器里的进程改不了你的源文件。</b></li>
+</ul><div class="danger"><b><code class="inline">docker-entrypoint-initdb.d</code> 只在「数据目录是空的」时候执行。</b><br><br>所以你改了 <code class="inline">01_schema.sql</code> 里的表结构，<code class="inline">docker compose restart</code> 一百次也不会生效——<b>因为 <code class="inline">db_data</code> 卷里已经有数据了，脚本被跳过了。</b><br><br>要重跑只有两条路：<br>· <code class="inline">docker compose down -v</code> ——<b>连数据一起删</b>，这是 D038 警告过的那条命令；<br>· 或者手动连进去改：<code class="inline">docker compose exec db mysql -uroot -p</code>。<br><br><b>搞不清楚为什么表结构没变的时候，先 <code class="inline">docker volume ls</code> 看一眼卷还在不在。</b></div><h3>三个地址，一张表分清</h3><table>
+<tr><th>你从哪连</th><th>host 写什么</th><th>port 写什么</th></tr>
+<tr><td>Mac 上的 MySQL 客户端 / DataGrip</td><td><code class="inline">127.0.0.1</code></td><td><b>3308</b>（宿主端口）</td></tr>
+<tr><td>app 容器里连 db 容器（compose 网络）</td><td><code class="inline">db</code></td><td><b>3306</b>（容器内部端口）</td></tr>
+<tr><td>app 容器里连 Mac 上的 MySQL</td><td><code class="inline">host.docker.internal</code></td><td>3307</td></tr>
+</table><p><b>这三行今天至少会错一次。</b>错法的典型症状是：<code class="inline">docker compose ps</code> 显示两个容器都 <code class="inline">Up</code>，但 app 日志里一直 <code class="inline">Can't connect to MySQL server on '127.0.0.1:3306'</code>——<b>因为 <code class="inline">127.0.0.1</code> 在 app 容器里指的是 app 自己，而 app 容器里没有 MySQL。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">9</span>验证六步：从健康检查到删除</h2>
+<div class="note"><b>下面的输出都是「应该看到」，不是我跑出来的。</b>本机装不了 FastAPI 和 Docker，只能给你正确的形状——<b>重点看状态码和字段名，数字（id、时间）肯定和你不完全一样。</b></div><h3>第 1 步：起容器，看它是不是真的健康</h3><div class="codebox run mac" data-run="Mac 终端 · 在 todo-api/ 里"><button class="copy">复制</button><pre>docker compose up -d --build</pre></div><pre class="out">[+] Building 24.6s (10/10) FINISHED
+ =&gt; [1/5] FROM docker.io/library/python:3.12-slim
+ =&gt; [2/5] WORKDIR /app
+ =&gt; [3/5] COPY requirements.txt .
+ =&gt; [4/5] RUN pip install --no-cache-dir -r requirements.txt
+ =&gt; [5/5] COPY app/ .
+[+] Running 3/3
+ ✔ Network todo-api_default  Created
+ ✔ Container todo-api-db-1   Healthy
+ ✔ Container todo-api-app-1  Started</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker compose ps</pre></div><pre class="out">NAME              IMAGE            STATUS                    PORTS
+todo-api-app-1    todo-api-app     Up 12 seconds             0.0.0.0:8000-&gt;8000/tcp
+todo-api-db-1     mysql:8.4        Up 34 seconds (healthy)   0.0.0.0:3308-&gt;3306/tcp</pre><p><b>关键是 db 那行的 <code class="inline">(healthy)</code>。</b>如果显示 <code class="inline">(health: starting)</code>，app 会一直等在 <code class="inline">Created</code> 状态不肯启动——<b>这就是 <code class="inline">condition: service_healthy</code> 在起作用，别以为卡死了。</b></p><h3>第 2 步：健康检查</h3><div class="codebox run curl" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s localhost:8000/health</pre></div><pre class="out">{"status":"ok"}</pre><h3>第 3 步：注册一个用户</h3><div class="codebox run curl" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -X POST localhost:8000/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"alice12345"}'</pre></div><pre class="out">{"id":1,"username":"alice","created_at":"2026-12-09T10:12:33"}</pre><p><b>响应里没有 <code class="inline">password_hash</code></b>——不是巧合，是 <code class="inline">response_model=UserOut</code> 把没声明的字段滤掉了。<b>再注册一次同样的用户名，应该看到 409。</b></p><h3>第 4 步：换 token</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>TOKEN=$(curl -s -X POST localhost:8000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"alice12345"}' \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+
+echo "$TOKEN"</pre></div><pre class="out">（一长串字符，三段之间用点号连接，总共约 150 个字符）</pre><p><b>三段用 <code class="inline">.</code> 隔开，第一段里能看到 <code class="inline">HS256</code>——这是明文的 base64，随便找个 JWT 解码网站都能看到 <code class="inline">sub</code> 和 <code class="inline">exp</code>。</b>所以 token 里<b>不要放不该被看见的东西</b>（手机号、身份证、权限列表）。</p><h3>第 5 步：带 token 建一条待办</h3><div class="codebox run curl" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -X POST localhost:8000/todos \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"写完 D042 的阶段项目","priority":1}'</pre></div><pre class="out">{"id":1,"title":"写完 D042 的阶段项目","done":false,"priority":1,"created_at":"2026-12-09T10:14:02"}</pre><p>注意响应里<b>没有 <code class="inline">user_id</code></b>。然后<b>把 <code class="inline">-H "Authorization..."</code> 那行删掉再发一次</b>，应该看到：</p><pre class="out">{"detail":"缺少 Authorization: Bearer &lt;token&gt;"}</pre><h3>第 6 步：改、查、删</h3><div class="codebox run curl" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -X PATCH localhost:8000/todos/1 \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"done":true}'
+
+curl -s "localhost:8000/todos?done=true" -H "Authorization: Bearer $TOKEN"
+
+curl -s -o /dev/null -w "%{http_code}\n" -X DELETE localhost:8000/todos/1 \
+  -H "Authorization: Bearer $TOKEN"</pre></div><pre class="out">{"id":1,"title":"写完 D042 的阶段项目","done":true,"priority":1,...}
+{"items":[{"id":1,"title":"写完 D042 的阶段项目","done":true,...}],"total":1,"limit":20,"offset":0}
+204</pre><p><b>最后那个 <code class="inline">204</code> 是重点：</b><code class="inline">-w "%{http_code}"</code> 打出来的是 <code class="inline">204</code>，而且响应体是空——<b>204 不该有任何 body</b>。如果看到 <code class="inline">200</code> + <code class="inline">{"ok":true}</code>，说明状态码没设对。</p><details><summary>跑完这六步还是不通，按这个顺序查（别乱试）</summary><ol>
+<li><b><code class="inline">docker compose logs app --tail 50</code></b>——看 Python 的报错原文。这一步能解决七成问题。</li>
+<li><b><code class="inline">docker compose logs db --tail 30</code></b>——看 MySQL 是不是根本没起来（密码没配、卷权限不对）。</li>
+<li><b><code class="inline">docker compose exec db mysql -uroot -p -e "show tables"</code></b>——<b>表建了没有？</b>这一步是在查 <code class="inline">initdb</code> 有没有跑。</li>
+<li><b><code class="inline">docker compose exec app env | grep DB_</code></b>——<b>容器里拿到的是不是你 .env 里的值？</b></li>
+<li><b><code class="inline">curl -v</code></b> 替掉 <code class="inline">curl -s</code>——看状态码和响应头，别只看 body。</li>
+</ol><div class="note"><b>顺序不是随便排的：从「最靠近错误发生地」往外查。</b>先看 app 日志（错误就在这儿），再看 db（依赖），再查表（初始化），再查环境变量（配置），最后才查 HTTP 层。<b>反过来从上往下试，会在「是不是 CORS」上浪费一小时。</b></div></details>
+</section>
+
+<section>
+  <h2><span class="n">10</span>Swagger 与「上线」这两个字</h2>
+<p>接口文档不用写。<code class="inline">/docs</code> 就是文档，而且它<b>是从代码里长出来的</b>——你改了参数类型，文档跟着改，不会不同步。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>open http://localhost:8000/docs</pre></div><p>打开之后做三件事，这就是主线要的「Swagger 文档截图」：</p><ol>
+<li><b>截图一：整个页面。</b>八个接口按 <code class="inline">认证</code> / <code class="inline">待办</code> / <code class="inline">运维</code> 分了组——分组来自 D040 讲的 <code class="inline">tags</code>。</li>
+<li><b>截图二：<code class="inline">POST /auth/login</code> 的 Try it out。</b>点开、填 <code class="inline">alice / alice12345</code>、Execute，<b>屏幕上会出现真实的状态码 200 和响应体</b>——这是「接口真能用」最硬的证据。</li>
+<li><b>截图三：<code class="inline">GET /todos</code> 点右上角的锁图标。</b>在弹窗里粘 <code class="inline">Bearer &lt;token&gt;</code>，Authorize，再 Execute 就能拿到数据。<b>这个锁是 <code class="inline">HTTPBearer</code> 依赖自动画出来的，你一行文档都没写。</b></li>
+</ol><div class="note"><b>截图存到 <code class="inline">docs/swagger.png</code>，一起提交。</b>简历上一个能点开的链接，比十张截图有用；<b>但截图至少证明它存在过。</b></div><h3>「公网可访问」这一条，我今天没法替你验证</h3><div class="warn"><b>先说清楚：下面的内容是本机看不到结果的。</b>你 Mac 上的 <code class="inline">localhost:8000</code> <b>只有你自己能访问</b>，手机切 4G 打不开——它不算公网可访问。<br><br>所以这一节我<b>不给「输出示例」</b>，只给三条路和它们的代价。你选一条做完，再截图。</div><table>
+<tr><th>路子</th><th>要什么</th><th>代价 / 坑</th><th>适合现在吗</th></tr>
+<tr><td>云服务器 + 这套 compose</td><td>一台 2 核 2G 的 Linux（新用户有试用），一个公网 IP</td><td>D027 学过服务器；<b>要开放安全组 8000 端口</b>；用域名还要备案，<b>不备案就只能用 IP + 端口</b></td><td><b>最推荐</b>，一条 <code class="inline">scp</code> + 一条 compose</td></tr>
+<tr><td>内网穿透（cpolar / frp / ngrok）</td><td>一个账号，本机 keep 着</td><td>免费版域名随机、<b>会变</b>；<b>电脑关了就下线</b>；把本机端口暴露到公网有风险（你现在这套接口没做限流）</td><td>只想交个截图演示，<b>可以用，别拿去当作品集链接</b></td></tr>
+<tr><td>路由器端口转发</td><td>路由器的管理密码</td><td><b>你没有管理密码</b>（D027 那条已定），做不了</td><td>✗ 直接排除</td></tr>
+</table><p><b>为什么第三条要写出来：</b>因为它是「最直接想到的那条」，而你已经知道它走不通——<b>把走不通的路也记下来，下次就不会再花一小时去试。</b></p><p>走云服务器的话，上传和启动就三条命令：</p><div class="codebox run mac" data-run="Mac 终端 · 注意第 1 步不传 .env"><button class="copy">复制</button><pre># 1. 把整个项目传上去（-r 递归，注意不带 .env）
+rsync -av --exclude='.venv' --exclude='__pycache__' \
+  todo-api/ user@你的服务器IP:~/todo-api/
+
+# 2. 登录上去，在服务器上新建 .env（和你本机的不一样）
+ssh user@你的服务器IP
+cd ~/todo-api &amp;&amp; cp .env.example .env &amp;&amp; vi .env
+
+# 3. 起
+docker compose up -d --build</pre></div><div class="danger"><b>第 1 步那条 <code class="inline">--exclude</code> 不是可选的。</b><br><br><code class="inline">.env</code> 传上去 = 把库密码和 JWT_SECRET 明文放在别人的服务器上；<code class="inline">.venv</code> 传上去 = 几百 MB 的 Mac 二进制文件，<b>而且 <code class="inline">.venv/bin/python</code> 是个指向你 Mac 路径的符号链接，在服务器上完全无效。</b><br><br><b>服务器上重新 <code class="inline">cp .env.example .env</code> 再填</b>——这正是 <code class="inline">.env.example</code> 存在的意义：<b>它让「换个环境」变成「复制一份、改三个值」。</b></div><p>起好之后，把 <code class="inline">localhost:8000</code> 换掉再验证一遍六步：</p><div class="codebox run curl" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s http://你的服务器IP:8000/health</pre></div><p><b>如果 timeout，按这个顺序查（服务器上最常见的就是第一个）：</b></p><ol>
+<li><b>安全组 / 防火墙放行 8000 了吗</b>——云厂商默认只开 22 和 80，这一步漏了，服务再正常也访问不到。</li>
+<li><code class="inline">docker compose ps</code> 看端口是不是 <code class="inline">0.0.0.0:8000-&gt;8000</code>，如果是 <code class="inline">127.0.0.1:8000-&gt;8000</code> 那只有服务器自己能连。</li>
+<li><code class="inline">docker compose logs app --tail 30</code> 看有没有起来。</li>
+</ol><div class="ok"><b>做到这一步，你的项目才算「部署过」。</b>本地跑通只是「开发完」——<b>两者的差别就在这三个字：环境变量。</b>这也是为什么今天第 3 节要花整整一节讲配置。</div>
+</section>
+
+<section>
+  <h2><span class="n">11</span>第 6 周自测 20 题：答对 16 题算过关</h2>
+<div class="warn"><b>先盖住答案自己答一遍，再点开。</b>答不出的记下编号，回那一天重看那一节——<b>比从头再看一遍快十倍。</b><br><br><b>这 20 题全部出自 D036–D041，没有一道超纲。</b></div><details><summary>1. 镜像、容器、仓库，三个词的关系是什么？</summary><div class="note"><b>D036 那个类比：镜像像「类」，容器像「对象」，仓库像「GitHub」。</b><br><br>镜像是<b>只读的模板</b>，一个镜像可以起一百个容器；容器是镜像的<b>一个运行实例</b>，带自己的可写层。仓库（Registry）只是存镜像的地方。<br><br><b>一句话判据：<code class="inline">docker images</code> 列的是模板，<code class="inline">docker ps</code> 列的是正在跑的实例。</b></div></details><details><summary>2. <code>docker run</code> 之后容器立刻退出（<code>Exited (0)</code>），为什么？</summary><div class="note"><b>因为容器的「生命」等于它那条主进程的生命，主进程结束容器就结束。</b><br><br><code class="inline">docker run ubuntu</code> 起的是 <code class="inline">/bin/bash</code>，<b>没有终端连着它，bash 读不到任何输入，立刻正常退出</b>——退出码 0，所以是 <code class="inline">Exited (0)</code> 而不是报错。<br><br><b>同理 nginx 官方启动必须 <code class="inline">daemon off</code></b>：默认它会 fork 到后台然后前台进程退出，容器立刻死。<b>容器不是虚拟机，里面没有 systemd 帮你托管进程。</b></div></details><details><summary>3. <code>-p 3308:3306</code>，哪边是宿主端口？</summary><div class="note"><b>冒号左边是宿主（你 Mac）的端口，右边是容器内的端口。</b><br><br><b>记忆法：「外面 : 里面」。</b>所以 <code class="inline">-p 3308:3306</code> 的意思是「从 Mac 连 3308，转给容器的 3306」。<br><br><b>这解释了本项目里那个容易搞错的点：</b>app 容器连 db 容器时写的是 <code class="inline">db:3306</code>，<b>因为容器之间根本不用经过宿主的 3308。</b>3308 只是给你从 Mac 连准备的。</div></details><details><summary>4. Dockerfile 里的 <code>EXPOSE 8000</code> 有什么用？</summary><div class="note"><b>它只是文档，不负责映射端口。</b><code class="inline">EXPOSE</code> 只是往镜像的元数据里写一句「我这个服务听 8000」，<b>不写 <code class="inline">-p</code> 照样连不进去；写了 <code class="inline">EXPOSE</code> 但没有 <code class="inline">-p</code> 也一样连不进去。</b><br><br><b>它唯一的实际作用：</b>有人 <code class="inline">docker run -P</code>（大写 P）时，docker 会按 <code class="inline">EXPOSE</code> 声明自动映射到随机宿主端口。<b>平时用不到，但写上不会错，别人看你的 Dockerfile 也更容易懂。</b></div></details><details><summary>5. 容器里访问 <code>127.0.0.1:3306</code>，连的是谁？想连宿主的 MySQL 写什么？</summary><div class="note"><b><code class="inline">127.0.0.1</code> 在容器里指的是容器自己。</b>容器有自己的网络命名空间，<b>它的 localhost 不是你的 localhost。</b><br><br><b>连宿主：<code class="inline">host.docker.internal</code></b>（Docker Desktop 提供，Mac 上可用）。<b>连 compose 里另一个容器：用服务名</b>，比如 <code class="inline">db</code>。<br><br><b>今天这个错的典型症状：</b>app 日志里 <code class="inline">Can't connect to MySQL server on '127.0.0.1:3306'</code>，而 <code class="inline">docker compose ps</code> 显示 db 明明 healthy。</div></details><details><summary>6. <code>CMD</code> 的 exec 形式和 shell 形式，<code>docker stop</code> 时有区别吗？</summary><div class="note"><b>有区别，而且能看出来。</b><br><br><b>exec 形式</b> <code class="inline">CMD ["uvicorn", "main:app"]</code>：uvicorn 直接是 PID 1，<b>收到 SIGTERM 会优雅退出，<code class="inline">docker stop</code> 一两秒完成</b>。<br><b>shell 形式</b> <code class="inline">CMD uvicorn main:app</code>：实际是 <code class="inline">/bin/sh -c "uvicorn main:app"</code>，<b>PID 1 是 sh，它不转发信号</b>，uvicorn 收不到 SIGTERM，<b>10 秒后被 SIGKILL 硬杀</b>。<br><br><b>验法：</b><code class="inline">docker stop 容器</code> 计时。秒退的是 exec 形式，卡 10 秒的是 shell 形式。</div></details><details><summary>7. 为什么 <code>COPY requirements.txt</code> 要单独一行、放在 <code>COPY app/</code> 之前？</summary><div class="note"><b>为了吃到分层缓存。</b>每条 <code class="inline">RUN</code>/<code class="inline">COPY</code> 是一层，<b>某一层的输入没变，docker 就直接复用缓存，不重新执行。</b><br><br>写成 <code class="inline">COPY . .</code> 再 <code class="inline">RUN pip install</code>：你改一行 Python 代码 → 整个目录的校验值变了 → <b>pip install 那一层失效 → 全部依赖重装。</b><br><br>分开写：改源码只让 <code class="inline">COPY app/</code> 那层失效，<b>依赖层原样复用。D037 实测：40 秒 → 1.8 秒。</b></div></details><details><summary>8. <code>.dockerignore</code> 漏了 <code>.venv/</code> 会怎样？</summary><div class="note"><b>镜像从 198 MB 涨到 1.21 GB（D037 实测），而且跑起来报错。</b><br><br>因为 <code class="inline">.venv/bin/python</code> 这类文件里写的是<b>你 Mac 上的绝对路径</b>，拷进 Linux 容器后全部失效——<b>build 会成功，运行才报 <code class="inline">No such file or directory</code>，非常难查。</b><br><br><b>再强调一次：<code class="inline">.dockerignore</code> 和 <code class="inline">.gitignore</code> 是两份文件、两个用途，都要写。</b></div></details><details><summary>9. 数据卷 volume 和 bind mount 的区别？<code>docker compose down -v</code> 干了什么？</summary><div class="note"><b>两种挂法：</b><br>· <b>named volume</b> <code class="inline">db_data:/var/lib/mysql</code>——由 docker 管理，位置在 <code class="inline">/var/lib/docker/volumes/</code>，<b>适合放数据</b>；<br>· <b>bind mount</b> <code class="inline">./sql:/docker-entrypoint-initdb.d:ro</code>——把你 Mac 上的目录挂进去，<b>适合放配置和要改的文件</b>。<br><br><b><code class="inline">down -v</code> 里的 <code class="inline">-v</code> 是「连卷一起删」。</b>普通 <code class="inline">down</code> 只删容器和网络，卷留着；<b><code class="inline">down -v</code> 会把 <code class="inline">db_data</code> 删掉，数据库里的数据全部消失，不可恢复。</b></div></details><details><summary>10. 既然有 <code>depends_on</code>，为什么还要 <code>healthcheck</code>？</summary><div class="note"><b>因为 <code class="inline">depends_on</code> 只保证「容器启动了」，不保证「服务能用了」。</b><br><br>MySQL 容器从「进程起来」到「能接受连接」要十几秒（初始化数据目录、建用户、跑 init 脚本），<b>这段时间里 app 已经起来并尝试连接 → 连接失败 → 退出。</b><br><br>所以要 <code class="inline">healthcheck</code> 定义「什么叫就绪」（<code class="inline">mysqladmin ping</code> 返回 0），再写 <code class="inline">condition: service_healthy</code>，<b>app 就会等到 db 真的健康才启动。</b></div></details><details><summary>11. compose 里 app 连 db，host 和 port 分别写什么？为什么不是 3308？</summary><div class="note"><b><code class="inline">DB_HOST: db</code> + <code class="inline">DB_PORT: "3306"</code>。</b><br><br><b>host 用服务名</b>：compose 会给所有服务建一个网络，并把服务名解析成容器 IP（<code class="inline">getent hosts db</code> 能看到）。<br><b>port 用容器内部端口 3306</b>：<code class="inline">3308</code> 是宿主机上的映射，<b>容器之间通信根本不经过宿主机。</b><br><br><b>唯一用到 3308 的场景</b>是从你 Mac 上用 DataGrip 连进去看数据。</div></details><details><summary>12. <code>APIRouter(prefix="/todos")</code> 的根路径该写 <code>""</code> 还是 <code>"/"</code>？</summary><div class="note"><b>写 <code class="inline">""</code>。</b><br><br>写 <code class="inline">"/"</code> 时真实路径变成 <code class="inline">/todos/</code>，访问 <code class="inline">/todos</code> 会被 <b>307 重定向</b>到 <code class="inline">/todos/</code>。<br><br><b>307 本身不算错，但有两个麻烦：</b>① <code class="inline">curl</code> 默认不跟随重定向，你会看到空的响应体；② <b>有些客户端跟随时会把 POST 变成 GET</b>（307 规范上是保留方法和 body 的，但老客户端不一定）。<br><br><b>另外 <code class="inline">prefix</code> 结尾不能带斜杠</b>，写 <code class="inline">"/todos/"</code> 再加 <code class="inline">"/todos"</code> 的路径就变双斜杠了。</div></details><details><summary>13. 中间件为什么必须写 <code>async def</code>，而路由函数写 <code>def</code> 反而没事？</summary><div class="note"><b>因为中间件在事件循环里被直接 await，路由函数会被自动丢进线程池。</b><br><br>中间件写 <code class="inline">def</code>：FastAPI 无法 await 一个普通函数，<b>要么报错，要么得用 <code class="inline">run_in_threadpool</code> 手动包</b>，而且它要 <code class="inline">await call_next(request)</code>，普通 <code class="inline">def</code> 里根本不能 <code class="inline">await</code>。<br><br><b>路由写 <code class="inline">def</code> 是官方支持的</b>：FastAPI 检测到不是协程，就自动把它放到线程池里跑（D039 讲过），这是为了让你能放心用同步库（pymysql、同步 requests）。<br><br><b>一句话：中间件没得选，路由有的选。</b></div></details><details><summary>14. 洋葱模型：后注册的中间件在里层还是外层？</summary><div class="note"><b>在外层。</b><br><br><b><code class="inline">add_middleware</code> 是「后加的包在外面」</b>，所以最早加的在最里面、最后加的在最外面，请求穿过时<b>先碰到最后注册的</b>，响应回来时<b>最后离开它</b>。<br><br><b>今天这份 main.py 的顺序是：</b>先 <code class="inline">add_middleware(CORS)</code>，后 <code class="inline">middleware("http")(request_log)</code>，所以 <b>request_log 在外、CORS 在内</b>——<b>好处是 request_log 能记录到被 CORS 短路掉的 OPTIONS 预检请求。</b></div></details><details><summary>15. 一个请求里两处 <code>Depends(get_db)</code>，<code>get_db</code> 执行几次？</summary><div class="note"><b>一次。</b>FastAPI 在同一请求内对<b>同一个依赖函数</b>做缓存，第二处直接复用第一次的结果。<br><br><b>意义：</b><code class="inline">get_current_user</code> 内部用了 <code class="inline">Depends(get_db)</code>，路由里又写了一遍 <code class="inline">Depends(get_db)</code>——<b>两处拿到的是同一个 Session、同一个事务</b>，你不用额外传参。<br><br><b>但注意 <code class="inline">get_db</code> 和 <code class="inline">get_db2</code> 是两个依赖，会各调一次。</b>要强制不缓存可以 <code class="inline">Depends(get_db, use_cache=False)</code>。</div></details><details><summary>16. PBKDF2 为什么要 26 万轮？为什么存「盐$哈希」而不是只存哈希？</summary><div class="note"><b>两个答案对应两种攻击：</b><br><br><b>26 万轮 → 防「拖库后暴力破解」。</b>单次 SHA256 一秒能算几十亿次，26 万轮让它变成<b>每次尝试要几十毫秒</b>——D041 实测一次约 0.29 秒。<b>用户登录慢 0.3 秒无所谓，攻击者爆破慢 26 万倍是致命的。</b><br><br><b>加盐 → 防「彩虹表」和「批量撞库」。</b>不加盐时同一个密码哈希永远一样，<b>攻击者可以用预计算表一次查出几百万个密码</b>，而「张三和李四密码相同」也会直接暴露。<br><b>加了盐，每个用户的哈希都不同，彩虹表全部失效。</b><br><br><b>所以盐不用保密，它必须和哈希一起存</b>——这就是 <code class="inline">盐$哈希</code> 的格式。</div></details><details><summary>17. JWT 三段里哪段是「加密」的？<code>sub</code> 为什么必须是字符串？</summary><div class="note"><b>一段都没有加密。三段全是 base64url。</b><br><br>header 和 payload 只是编码，<b>任何人复制 token 去解码网站就能读到里面的内容</b>；第三段 signature 是 HMAC 签名，<b>它的作用不是保密，是防篡改</b>——改了 payload 一个字符，签名就对不上。<br><br><b>所以 token 里绝不能放密码、身份证、完整手机号。</b><br><br><b><code class="inline">sub</code> 必须是字符串：</b>JWT 规范（RFC 7519）里 <code class="inline">sub</code> 定义为 <code class="inline">StringOrURI</code>，<b>PyJWT 2.10 起对非字符串的 sub 会直接抛 InvalidSubjectError</b>。所以代码里写 <code class="inline">str(user_id)</code>，取出来再 <code class="inline">int()</code> 转回去。</div></details><details><summary>18. 「用户不存在」和「密码错误」，为什么必须返回同一句话？</summary><div class="note"><b>为了防「用户枚举」。</b><br><br>如果「用户不存在」返回 404、「密码错」返回 401，攻击者拿一份手机号 / 邮箱列表跑一遍登录接口，<b>就能零成本筛出「哪些号在你站上注册过」</b>——这叫用户枚举，成本比爆破密码低几个数量级，而且泄露的名单可以直接卖给钓鱼的人。<br><br><b>所以两者统一返回 401 + <code class="inline">用户名或密码错误</code>。</b>同一个道理：注册接口被撞重名时返回 409，<b>那个是没办法</b>（必须告诉用户换个名字），<b>所以注册通常要加验证码或限流来补这个洞。</b></div></details><details><summary>19. 为什么 <code>user_id</code> 从 token 取，而不是从请求体取？</summary><div class="note"><b>因为请求体是客户端说了算的，token 是你签发的。</b><br><br>如果 <code class="inline">TodoIn</code> 里有一个 <code class="inline">user_id</code> 字段，任何人发 <code class="inline">{"title":"x","user_id":3}</code> 就能往 3 号用户账下塞数据——<b>这是最常见的越权漏洞（IDOR）</b>。<br><br><b>正确做法：</b>身份只从 <code class="inline">get_current_user</code> 拿，查询时永远带上 <code class="inline">Todo.user_id == user.id</code>，<b>包括「按 id 查一条」——否则 <code class="inline">GET /todos/5</code> 就能看别人的待办。</b><br><br><b>再补一层：越权时返回 404 而不是 403</b>，因为 403 等于承认「这个 id 存在」。</div></details><details><summary>20. <code>allow_origins=["*"]</code> 配 <code>allow_credentials=True</code> 会怎样？</summary><div class="note"><b>浏览器会直接拒绝，请求根本发不出去。</b>控制台报的是那句经典的：<code class="inline">The value of the 'Access-Control-Allow-Origin' header in the response must not be the wildcard '*' when the request's credentials mode is 'include'</code>。<br><br><b>原因：</b>带 cookie 的跨域请求如果允许任意来源，等于允许任何网站冒充用户身份调你的接口——<b>这是规范明令禁止的。</b><br><br><b>所以只能二选一：</b>要么列出具体来源（本项目写 <code class="inline">http://localhost:5173</code>），要么不用 cookie 改用 <code class="inline">Authorization</code> 头（<b>本项目就是这条</b>，所以其实可以不要 credentials，但留着无害）。<br><br><b>再记一遍 D041 那句：CORS 是浏览器在拦，不是服务端在拦。<code class="inline">curl</code> 永远能通。</b></div></details>
+</section>
+
+<section>
+  <h2><span class="n">12</span>一次请求穿过了几个文件</h2>
+<p>这是第 6 周最重要的复习方式：<b>不要按天背，按一次请求走一遍。</b>下面这一趟是带着 token 发一条 <code class="inline">POST /todos</code>：</p><table>
+<tr><th>站</th><th>谁在处理</th><th>这一站出问题时，症状是什么</th></tr>
+<tr><td>1</td><td><code class="inline">curl</code> → <code class="inline">0.0.0.0:8000</code></td><td><b>连不上</b>：容器没起 / 端口没映射 / 安全组没开</td></tr>
+<tr><td>2</td><td>Docker 的端口映射 <code class="inline">8000:8000</code></td><td><b>connection refused</b>：容器里的 uvicorn 绑了 127.0.0.1</td></tr>
+<tr><td>3</td><td><code class="inline">main.py</code> 里注册的中间件</td><td><b>日志里没这条请求</b>：中间件顺序错了</td></tr>
+<tr><td>4</td><td><code class="inline">HTTPBearer</code> 依赖（在 <code class="inline">deps.py</code>）</td><td><b>401</b>：没带 / 格式不是 <code class="inline">Bearer xxx</code> / 过期</td></tr>
+<tr><td>5</td><td><code class="inline">decode_token</code>（在 <code class="inline">security.py</code>）</td><td><b>401 但 token 看起来是对的</b>：JWT_SECRET 换过 / alg 不对</td></tr>
+<tr><td>6</td><td>Pydantic 校验 <code class="inline">TodoIn</code></td><td><b>422</b>：title 为空 / priority 超范围</td></tr>
+<tr><td>7</td><td><code class="inline">routers/todos.py</code> 的 <code class="inline">create_todo</code></td><td><b>500</b>：SQLAlchemy 异常</td></tr>
+<tr><td>8</td><td><code class="inline">db.py</code> 的连接池 → pymysql → <code class="inline">db:3306</code></td><td><b>500 + OperationalError</b>：host 写错了 / db 没健康</td></tr>
+<tr><td>9</td><td>MySQL 的 <code class="inline">todos</code> 表</td><td><b>1146 表不存在</b>：init 脚本没跑（卷里有旧数据）</td></tr>
+<tr><td>10</td><td>原路返回，中间件记一行日志</td><td><b>响应头没有 X-Request-ID</b>：中间件没生效</td></tr>
+</table><div class="ok"><b>这张表的用法：出问题时先问「我现在站在第几站」。</b><br><br>看到 422 就知道不用查数据库（第 6 站就拦住了，<b>第 7 站之后一行代码都没跑</b>）；看到 401 就不用查 SQL。<b>按站定位，比「都试试」快十倍。</b></div><h3>七天各自负责哪一段</h3><table>
+<tr><th>天</th><th>负责的站</th><th>一句话</th></tr>
+<tr><td>D036</td><td>2</td><td>容器活着、端口通了，但里面还没有你的代码</td></tr>
+<tr><td>D037</td><td>2</td><td>你的代码进镜像了，<code class="inline">CMD</code> 决定它怎么跑</td></tr>
+<tr><td>D038</td><td>8</td><td><code class="inline">db</code> 这个名字能被解析、等到健康才连</td></tr>
+<tr><td>D039</td><td>6 / 7</td><td>请求的形状对不对比业务对不对先发生</td></tr>
+<tr><td>D040</td><td>3 / 7</td><td>横切关注点（日志、异常）不写在业务里</td></tr>
+<tr><td>D041</td><td>4 / 5</td><td>来人是谁、能不能碰这条数据</td></tr>
+<tr><td>D042</td><td>全部</td><td>把它们拼起来，并且让它换个环境也能跑</td></tr>
+</table>
+</section>
+
+<section>
+  <h2><span class="n">13</span>这周踩过的六个坑（都不是笔误）</h2>
+<p>下面六条<b>没有一条是「手滑打错字」</b>，全部是「理解错了一个机制」，所以换个项目还会再犯。</p><details><summary>坑 1：容器 <code>Up</code> 了，但接口 502 / 连不上</summary><div class="note"><b>先分清「容器活着」和「容器里的服务在监听」是两件事。</b><br><br>查的顺序：<br>① <code class="inline">docker logs 容器 --tail 30</code>——<b>容器里那个进程是不是崩了又重启（restart 策略会掩盖崩溃）</b>；<br>② <code class="inline">docker compose ps</code> 看端口那列是不是 <code class="inline">0.0.0.0:8000-&gt;8000</code>；<br>③ <code class="inline">docker exec -it 容器 sh -c "netstat -tlnp"</code> （或 <code class="inline">ss -tlnp</code>）——<b>看有没有在 0.0.0.0:8000 上监听</b>。<br><br><b>如果显示的是 <code class="inline">127.0.0.1:8000</code>，就是 <code class="inline">--host 0.0.0.0</code> 没写</b>——这是本周最高频的一个，因为本地开发时绑 127.0.0.1 完全正常，<b>一进容器就废。</b></div></details><details><summary>坑 2：两个容器都 <code>Up</code>，但 app 连不上库</summary><div class="note"><b>九成是地址写错了。三个地址只有一个是「容器里的 app 连 db 容器」：</b><br><br><code class="inline">127.0.0.1:3306</code> ✗（指 app 自己）<br><code class="inline">host.docker.internal:3307</code> ✗（指 Mac 宿主上的 MySQL）<br><code class="inline">127.0.0.1:3308</code> ✗（3308 是宿主端口，容器里没有）<br><b><code class="inline">db:3306</code> ✓（服务名 + 容器内部端口）</b><br><br><b>验法：</b><code class="inline">docker compose exec app getent hosts db</code> 能解析出 IP 就说明网络通了，<b>剩下的一定是应用配置的问题。</b></div></details><details><summary>坑 3：改了 <code>01_schema.sql</code>，重启一百次也没变</summary><div class="note"><b>因为 <code class="inline">docker-entrypoint-initdb.d</code> 只在数据目录为空时执行。</b>这是 MySQL 官方镜像的约定，<b>不是 bug</b>。<br><br>第一次 <code class="inline">up</code> 时卷 <code class="inline">db_data</code> 被创建并被初始化，之后每次启动都只做「挂上卷、启动 mysqld」，<b>脚本看都不看。</b><br><br><b>要重跑：<code class="inline">docker compose down -v</code></b>（数据一起删）<b>或者手动连进去改</b>。<b>真实项目里表结构变化靠「迁移脚本」管理，不靠 init 目录——这就是 Alembic 存在的原因，后面会用到。</b></div></details><details><summary>坑 4：<code>{"done": true}</code> 一条 PATCH，把 title 清空了</summary><div class="note"><b>因为 <code class="inline">TodoPatch</code> 里 <code class="inline">title</code> 的默认值是 <code class="inline">None</code>，而 <code class="inline">model_dump()</code> 会把「没传」和「传了 None」都当成 None。</b><br><br><b>不加 <code class="inline">exclude_unset=True</code> 的后果：</b>循环里 <code class="inline">setattr(todo, "title", None)</code> 被执行，而数据库里 <code class="inline">title</code> 是 <code class="inline">NOT NULL</code> → <b>500 + IntegrityError</b>。<br><br><b>记法：PATCH 一定要配 <code class="inline">exclude_unset</code>，PUT 才是全量替换——这两个语义不能混。</b></div></details><details><summary>坑 5：接口在 <code>/docs</code> 上试得好好的，前端一调就报 CORS</summary><div class="note"><b>因为 <code class="inline">/docs</code> 和你的接口是「同源」的</b>——都在 <code class="inline">localhost:8000</code>，浏览器根本不触发 CORS 检查。<br><br><b>前端跑在 <code class="inline">localhost:5173</code>（Vite 默认）</b>，端口不同 → 跨源 → <b>预检 OPTIONS 先走一趟</b>，<code class="inline">allow_origins</code> 里没有它就被拦。<br><br><b>三个检查点：</b>① 控制台报的是不是 CORS（不是 CORS 就别改 CORS 配置）；② 响应头里 <code class="inline">access-control-allow-origin</code> 是不是那个确切的值；③ <b><code class="inline">curl -v -X OPTIONS</code> 看预检的返回码</b>。<br><br><b>还有一件事：报错说「blocked by CORS policy」时，经常是服务端先 500 了，浏览器没拿到响应头，于是报 CORS。</b><b>先去 <code class="inline">docker compose logs app</code> 看有没有 500，别一头钻进 CORS。</b></div></details><details><summary>坑 6：token 明明是对的，一重启服务就全部 401</summary><div class="note"><b>因为 JWT_SECRET 变了。</b>最可能的两种：<br><br>① <code class="inline">compose.yaml</code> 里写了 <code class="inline">JWT_SECRET: ${JWT_SECRET}</code>，但 <code class="inline">.env</code> 里忘了配——<b>compose 传了空字符串进去，而 <code class="inline">config.py</code> 那个 <code class="inline">raise RuntimeError</code> 救了这一次</b>；<br>② 每次重启都重新生成一个 secret（比如写在 entrypoint 脚本里）<b>——旧 token 全废，用户全部被踢下线。</b><br><br><b>反过来说，这正是「改密码后要让 token 失效」的麻烦所在：JWT 是无状态的，你没法单独作废旧 token。</b>真要做「强制下线」，得再加一个黑名单（Redis 存 jti，TTL 设成 token 剩余时间）。</div><div class="warn"><b>顺便记一个反例：如果 JWT_SECRET 用的是 <code class="inline">.env</code> 里那个占位符 <code class="inline">change-me-...</code>，服务照样能跑、能登录、能签 token。</b><b>但任何人只要看过这个项目的代码，都能伪造出你的 token。</b>这种坑不会报错，只会某天出事。</div></details>
+</section>
+
+<section>
+  <h2><span class="n">14</span>八道练习 + 笔记 + 验收</h2>
+<div class="warn"><b>前四道是「加功能」，后四道是「改判断」。</b>后四道比前四道值钱——<b>它们没有标准答案，但每一道都会让你多看懂一个机制。</b></div><ol>
+<li><b><code class="inline">GET /todos/stats</code></b>：返回 <code class="inline">{"total": 8, "done": 3, "todo": 5}</code>。<br><b>要求用一条 SQL 算出来</b>（<code class="inline">sum(case when done then 1 else 0 end)</code> 或 <code class="inline">group by done</code>），<b>不要查三次 count。</b>想一下为什么——<b>三次查询之间数据可能变，你会返回 total=8 但 done=4、todo=5。</b></li>
+<li><b>加一个 <code class="inline">PUT /todos/{id}</code></b>：全量替换，<code class="inline">TodoPatch</code> 换成 <code class="inline">TodoIn</code>。<br>然后回答：<b>同一个请求体，PUT 和 PATCH 的结果差别在哪？为什么 PUT 必须是幂等的、PATCH 不必？</b></li>
+<li><b>给列表加 <code class="inline">q</code> 关键字搜索</b>：<code class="inline">WHERE title LIKE %q%</code>。<br><b>然后 <code class="inline">EXPLAIN</code> 一下这条查询</b>，看 <code class="inline">type</code> 是不是 <code class="inline">ALL</code>。<b>为什么 <code class="inline">idx_user_done_created</code> 对这个查询没用？</b>这一道在复现 D032 那个「索引失效」的经典场景。</li>
+<li><b>给 stats 加 Redis 缓存</b>：compose 里加一个 <code class="inline">cache</code> 服务（<code class="inline">redis:7-alpine</code>，宿主端口 <b>6381</b>）。<br><b>规则和 D035 一样：先提交数据库，再删缓存。</b>写完后自己检查一遍：<b>建待办之后，stats 是不是变了？</b>没变就是缓存没删对。</li>
+<li><b>写三个 pytest</b>：用 <code class="inline">TestClient</code> + 一个测试专用库（<code class="inline">test_todo_service</code>），覆盖：① 注册 → 登录 → 建待办全流程；② <b>用户 B 拿 A 的待办 id 去 GET / PATCH / DELETE，全部 404</b>；③ <b>不带 token 访问 <code class="inline">/todos</code> 返回 401</b>。<br><b>第二个测试是这套代码里唯一能防住越权的自动化保险</b>，以后改路由千万别删它。</li>
+<li><b>给 app 加 <code class="inline">--workers 2</code></b>，然后连续请求 10 次 <code class="inline">/health</code>，<b>观察 <code class="inline">docker compose logs app</code> 里的请求 id 和进程。</b><br><b>要回答的问题：如果第 4 道练习你用的是进程内 dict 做缓存，改成 2 个 worker 会怎样？</b><b>这正是「为什么缓存必须放 Redis 而不是放内存」的实证。</b></li>
+<li><b>加 <code class="inline">PUT /todos/{id}/done</code></b>（不带 body，直接把 done 设成 true）。<br><b>回答：为什么这个接口天然幂等，而 <code class="inline">POST /todos</code> 不是？</b><b>手机网络不好时，把 POST 重试三次会变成三条待办，把 PUT 重试三次还是一条</b>——这就是「幂等」这两个字在真实世界的价值。</li>
+<li><b>把 <code class="inline">limit/offset</code> 换成一个 <code class="inline">page</code> 参数</b>，再准备 5000 条假数据，<b>比较 <code class="inline">page=1</code> 和 <code class="inline">page=200</code> 的响应时间。</b><br><b>然后回答：翻到第 200 页慢，是数据库慢还是网络慢？如果要求「第 200 页也要 10ms」，该怎么设计接口？</b>（提示：游标，即上一页最后一条的 id。）</li>
+</ol><h3>今天的笔记模板</h3><div class="codebox run off" data-run="笔记 · 抄进 day42/README.md"><button class="copy">复制</button><pre># D042 阶段项目：待办 API
+
+## 项目结构
+config / db / models / schemas / security / deps / middleware / routers
+每个文件只干一件事 —— 写代码前先想「这段属于哪个文件」
+
+## 配置
+密码不进代码：环境变量 + .env（不进 git）+ .env.example（进 git）
+缺配置要在启动时 raise，不要延迟到第一个请求
+
+## 认证
+注册：直接 insert，撞 1062 翻译成 409（不要先 select 再 insert）
+登录：用户不存在和密码错 → 同一句 401（防用户枚举）
+鉴权：HTTPBearer → decode_token → 查 user；三种 401
+
+## 越权防护（今天最值钱的三行）
+user_id 从 token 取，不从 body 取
+所有单条操作都过 _get_own_todo()
+越权返回 404，不返回 403
+
+## 打包
+COPY requirements.txt 单独一行（分层缓存：40s → 1.8s）
+--host 0.0.0.0（绑 127.0.0.1 容器外连不上）
+CMD exec 形式（docker stop 秒退）
+不带 --reload
+
+## compose
+app 连 db：host=服务名 db，port=3306（不是 3308）
+depends_on + condition: service_healthy
+docker-entrypoint-initdb.d 只在空数据目录跑一次
+down -v 会删卷
+
+## 三个地址别搞混
+Mac 客户端 → 127.0.0.1:3308
+app 容器 → db:3306
+app 容器连 Mac → host.docker.internal:3307
+
+## 一次请求穿过的十站
+curl → 端口映射 → 中间件 → HTTPBearer → decode → Pydantic
+→ 路由 → 连接池 → MySQL → 原路返回
+（出问题先判断「站在第几站」）</pre></div><h3>验收标准：七条全过才算完成第 6 周</h3><ul class="task">
+<li><code class="inline">docker compose up -d --build</code> 一条命令起全栈，<b>两个容器都是 <code class="inline">Up</code>，db 是 <code class="inline">(healthy)</code></b></li>
+<li>六步验证全通：health → 注册 → 登录 → 建 → 改 → 删，<b>删除那步返回 204 而不是 200</b></li>
+<li><b>不带 token 访问 <code class="inline">/todos</code> 返回 401</b>；<b>拿 B 的 token 访问 A 的待办返回 404</b></li>
+<li><b>数据库里 <code class="inline">password_hash</code> 是「盐$哈希」格式，任何响应里都看不到它</b></li>
+<li><code class="inline">/docs</code> 能打开，三张截图存进 <code class="inline">docs/</code>（整页 / login 的 Try it out / 带锁的 GET /todos）</li>
+<li>仓库里有 <code class="inline">.env.example</code>、<code class="inline">.dockerignore</code>，<b>没有 <code class="inline">.env</code></b>；<code class="inline">git log -p</code> 里搜不到任何密码</li>
+<li><b>能对着白板讲清「一次 POST /todos 穿过了哪十站」</b>——这是这一周唯一必须「能讲」的东西</li>
+</ul><div class="ok"><b>七条里第 7 条最重要。</b>前六条证明它「能跑」，第 7 条证明它「长在你脑子里」。<b>面试问「你做过什么项目」时，能讲清一次请求的完整链路，比说十个技术名词有用得多。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">15</span>明天：换了赛道，但底座还是这个</h2>
+<p>第 6 周结束了。<b>从 D043 开始是阶段三：NumPy / Pandas 与低代码 AI 应用。</b>表面上跟你今天做的东西没关系——一个是 Web 服务，一个是数据分析。</p><p><b>但底座是同一个。</b>你在 D036–D042 学到的东西，在接下来每一周都会用到：</p><table>
+<tr><th>今天学的</th><th>后面用在哪</th></tr>
+<tr><td>Docker / compose</td><td>阶段三要跑 Jupyter，阶段四要跑向量库（Milvus / FAISS 服务），<b>全是一个 compose 起</b></td></tr>
+<tr><td>环境变量与 .env</td><td>大模型 API Key、向量库连接串，<b>全是同一套做法</b></td></tr>
+<tr><td>分层目录</td><td>RAG 项目的 <code class="inline">loader / splitter / retriever / chain</code>，<b>思路一模一样</b></td></tr>
+<tr><td>中间件与请求 id</td><td>调大模型的链路很长，<b>没有请求 id 根本没法排查</b></td></tr>
+<tr><td>接口测试</td><td>AI 的输出不确定，<b>测试只能测「结构」和「边界」，思路今天已经练过</b></td></tr>
+</table><div class="purple"><b>明天 D043：Jupyter Notebook + NumPy 起步。</b><br><br>要装一个新环境，还要学一个全新的交互方式（单元格、内核、重启）。<b>不装 Docker，直接装在 Mac 上</b>——这次是本地工具，不需要隔离。<br><br>还有一个好消息：<b>NumPy 那套「数组批量运算比 for 循环快一百倍」的实证，你会亲手跑出来。</b></div>
+</section><div class="note"><b>今天最后十分钟，做一件事就够：把项目推到 GitHub。</b><br><br><code class="inline">git add -A && git commit -m "第 6 周阶段项目：待办事项 API" && git push</code><br><br><b>然后回到 GitHub 页面上，确认 <code class="inline">.env</code> 没有被提交上去。</b>这一步别省——<b>你手里已经攒了一堆能跑的目录，但只有推上去的才算作品。</b></div>
+
+<footer>
+  <p>第 6 周完成。明天 D043：Jupyter + NumPy，换赛道但同一个底座。</p>
+  <p>第 6 周主线：Docker（3 天）→ FastAPI（3 天）→ 阶段项目上线（1 天）。</p>
+  <p>D049 是里程碑检查：三个作品要能拿出来——CLI 工具、这个 API、Coze/Dify 机器人。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

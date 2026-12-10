@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D036 Docker 原理与容器 · Python AI 应用开发 126 天</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.docker::before{background:#e0f7fa;color:#00695c;border:1px solid #b2ebf2}
+  .codebox.run.yml::before{background:#fef9c3;color:#854d0e;border:1px solid #fef08a}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">第 6 周 · 星期一</div>
+  <h1>Docker 原理与容器：把「在我机器上能跑」变成「在哪都能跑」</h1>
+  <p>D027 你用过一次 docker run，今天把它拆到每一段都说得清，然后用它把 MySQL 和 Redis 装进容器。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🐳 Docker</span>    <span>📦 第 6 周 1/7</span>    <span>🖥 Mac + OrbStack</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>今天的时间分配</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:10</b><span>开工前先确认 OrbStack 活着——管家没上班，后面全是白忙</span></div>
+<div class="tl"><b>0:10–0:50</b><span>把 D027 那条 <code class="inline">docker run</code> 拆开，搞清楚镜像和容器各是什么</span></div>
+<div class="tl"><b>0:50–1:50</b><span>六条命令管住容器的命，在 D027 起过的 nginx 上练一遍</span></div>
+<div class="tl"><b>1:50–3:00</b><span>起一个真的 MySQL 容器和一个 Redis 容器，把 D035 的服务连上去</span></div>
+<div class="tl"><b>3:00–3:40</b><span>亲手删掉容器，看数据怎么没的——这是明天的引子</span></div>
+<div class="tl"><b>3:40–4:00</b><span>八道练习 + 笔记</span></div>
+</div><div class="note"><b>今天不是从零学 Docker。</b>D027 你已经用容器跑过一次 nginx，那条命令里的 <code class="inline">-d</code>、<code class="inline">-p</code>、<code class="inline">-v</code> 你都敲过。<br><br>今天要做的是<b>把它从「照着抄」变成「知道每一段在干什么」</b>，然后用它把 D029 装在 Mac 上的 MySQL 换成一个可以随时删掉重来的版本。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>开工前：先确认 OrbStack 活着</h2>
+<p><b>在 Mac 上，Docker 不是原生的。</b>它跑在一个 Linux 虚拟机里——容器共享的是 <b>Linux 内核</b>，而 macOS 的内核不是 Linux，这是硬限制，绕不过去。OrbStack 就是这个虚拟机的管家：它负责把虚拟机拉起来，再在里面跑 Docker 的守护进程（daemon）。</p><p>所以 <code class="inline">docker</code> 这条命令本身只是<b>客户端</b>，它自己不干活，只负责把指令递给 daemon。管家没上班，客户端就找不到人。你今晚第一脚踩到的就是这个，原文实测如下：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker ps</pre></div><pre class="out act">failed to connect to the docker API at unix:///Users/loogn/.orbstack/run/docker.sock;
+check if the path is correct and if the daemon is running:
+dial unix /Users/loogn/.orbstack/run/docker.sock: connect: no such file or directory</pre><h3>那个 .sock 文件是什么</h3><p>注意报错里的路径：<code class="inline">unix:///Users/loogn/.orbstack/run/docker.sock</code>。这是一个<b>文件</b>，不是端口号。Unix socket 是同一台机器上两个进程说话的一种方式，走的是文件系统而不是网卡。</p><table>
+<tr><th>对比项</th><th>TCP 端口</th><th>Unix socket</th></tr>
+<tr><td>长什么样</td><td><code class="inline">127.0.0.1:3306</code></td><td><code class="inline">/Users/.../docker.sock</code></td></tr>
+<tr><td>用来看的命令</td><td><code class="inline">lsof -iTCP:3306</code></td><td><code class="inline">ls -l 那个路径</code></td></tr>
+<tr><td>文件不在时</td><td>连接被拒绝</td><td><b>no such file or directory</b></td></tr>
+<tr><td>谁在听</td><td>mysqld 之类的服务进程</td><td>Docker daemon</td></tr>
+</table><p>所以 <code class="inline">no such file or directory</code> 这句话的真实含义是：<b>电话线根本不存在，因为对面没有人架电话线。</b>不是配置错了，不是命令写错了，纯粹是 daemon 没启动。</p><h3>三种连不上，分清是哪一种</h3><p>以后看到 Docker 连不上，先看报错里的关键词，别急着重装：</p><table>
+<tr><th>报错关键词</th><th>含义</th><th>怎么办</th></tr>
+<tr><td><code class="inline">no such file or directory</code></td><td>socket 文件不存在 → daemon 没启动</td><td>启动 OrbStack（下面就是）</td></tr>
+<tr><td><code class="inline">permission denied</code></td><td>socket 在，但你没权限</td><td>把用户加进 <code class="inline">docker</code> 组，或检查 socket 属主</td></tr>
+<tr><td><code class="inline">Cannot connect to the Docker daemon</code></td><td>更笼统的说法，多半也是没启动</td><td>同上，先启动再看</td></tr>
+</table><p>你这次是第一种，最好办——把 App 打开就行。</p><h3>启动它</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>open -a OrbStack</pre></div><div class="warn"><b>是 <code class="inline">-a</code>，不是 <code class="inline">-e</code>。</b>这两个参数意思完全不同：<code class="inline">open -a OrbStack</code> 是「用名为 OrbStack 的应用打开」，也就是启动它；<code class="inline">open -e 某文件</code> 是「用文本编辑器打开这个文件」。你今晚敲成 <code class="inline">-e</code>，系统就去让「文本编辑」打开一个 .app 文件夹，于是弹出「文本编辑无法打开」的警告框。<br><br>名字不认的时候，直接给路径也行：<code class="inline">open /Applications/OrbStack.app</code>。</div><p>启动后<b>不会有窗口弹出来</b>，别以为失败了。OrbStack 是菜单栏应用，它只会在屏幕右上角多一个小图标。判断有没有起来，看进程。</p><h3>三条命令验证</h3><p>等十秒左右（虚拟机启动要时间），再跑下面三条。这三条都是你今晚的实测输出：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>pgrep -fl OrbStack</pre></div><pre class="out act">88454 /Applications/OrbStack.app/Contents/MacOS/OrbStack
+88457 /Applications/OrbStack.app/Contents/Frameworks/OrbStack Helper.app/Contents/MacOS/OrbStack Helper vmgr -build-id macho:f05617e057d83e1c951ceb158b6406f3 -handoff</pre><p><b>两个进程，不是重复启动。</b>第二个的名字是 <code class="inline">OrbStack Helper</code>（后面还有一长串 <code class="inline">-build-id</code> 参数），它才是真正管虚拟机的那一个，<code class="inline">vmgr</code> 就是 VM manager。<br><br>顺便说清 <code class="inline">-fl</code> 和 <code class="inline">-x</code> 的区别：<code class="inline">-x</code> 要求进程名<b>完全相等</b>，所以 <code class="inline">pgrep -x OrbStack</code> 只看得到第一个，Helper 那个会被漏掉，你会误判成「只起了一个进程」。<code class="inline">-f</code> 是匹配完整命令行，<code class="inline">-l</code> 是连名字一起打印——查「这东西到底在不在」，永远用 <code class="inline">-fl</code>。<br><br>下面两条同样是实测输出。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker context ls</pre></div><pre class="out act">NAME         DESCRIPTION                               DOCKER ENDPOINT                                 ERROR
+default      Current DOCKER_HOST based configuration   unix:///var/run/docker.sock
+orbstack *   OrbStack                                  unix:///Users/loogn/.orbstack/run/docker.sock</pre><p>上面这张表是你机器上的实测结果。星号那一行是<b>当前在用哪个 runtime</b>，你这台是 <code class="inline">orbstack *</code>，指向就是前面那个 .sock 路径。<br><br><b>重点看 ERROR 这一列——它是空的。</b>空的意思是「CLI 认为这个配置合法」，问题纯粹在「对面没人接」。如果这里出现 <code class="inline">error during connect</code>，那才是配置本身有问题，要另找原因。这个区别能省你很多时间。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker ps</pre></div><pre class="out act">CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES</pre><p>只有一行表头、下面什么都没有，说明<b>通了</b>。容器数量是零，因为你还没开始建。如果这一步又报 socket 不存在，回去看进程起来没有，或者再等十秒。</p><div class="ok"><b>一句话判据：<code class="inline">docker ps</code> 能打出表头 = 环境就绪。</b>报 <code class="inline">no such file or directory</code> = OrbStack 没启动，先 <code class="inline">open -a OrbStack</code>，别去改配置。</div><p>最后一件事，一劳永逸：打开 OrbStack 的 Settings，勾上 <b>Start at login</b>。这样开机它自己就在，以后不会再因为「忘了开」而卡住。（不勾的话，重启 Mac 后第一次 <code class="inline">docker ps</code> 必定失败一次。）</p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>D027 那条命令，今天把它拆干净</h2>
+<p>先把它原样请回来。这是 D027 第 1 节你敲过的那条：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name web -p 8080:80 \
+  -v ~/site:/usr/share/nginx/html:ro \
+  nginx:alpine</pre></div><p>当时是靠解释一句一句读下来的。今天换个切法：<b>按 docker 命令的语法结构切</b>。所有 <code class="inline">docker</code> 命令都是同一个形状：</p><div class="codebox"><button class="copy">复制</button><pre>docker  &lt;动词&gt;  &lt;选项们&gt;  &lt;镜像名&gt;  [容器里要跑的命令]</pre></div><table>
+<tr><th>这一段</th><th>在命令里是哪一截</th><th>作用</th></tr>
+<tr><td>动词</td><td><code class="inline">run</code></td><td>「拿一个镜像，开一个容器」</td></tr>
+<tr><td>选项</td><td><code class="inline">-d</code></td><td>后台跑，不占住你的终端</td></tr>
+<tr><td>选项</td><td><code class="inline">--name web</code></td><td>给容器起名，不起名会随机给一个</td></tr>
+<tr><td>选项</td><td><code class="inline">-p 8080:80</code></td><td>把宿主机 8080 接到容器 80</td></tr>
+<tr><td>选项</td><td><code class="inline">-v ~/site:...:ro</code></td><td>把本地目录挂进容器</td></tr>
+<tr><td>镜像</td><td><code class="inline">.../nginx:alpine</code></td><td>要用的模板，含仓库前缀和标签</td></tr>
+<tr><td>容器里跑的命令</td><td><b>没写</b></td><td>用镜像自带的默认命令</td></tr>
+</table><h3>最后那一截为什么可以省</h3><p>上面这条命令<b>其实少写了一截</b>。完整形态是这样的：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name web -p 8080:80 \
+  -v ~/site:/usr/share/nginx/html:ro \
+  nginx:alpine \
+  nginx -g "daemon off;"</pre></div><p>最后那半截 <code class="inline">nginx -g "daemon off;"</code> 是「容器一起来就跑这条命令」。nginx 镜像在打包的时候已经把这句话写进了自己的默认值（叫 <code class="inline">CMD</code>），所以你可以不写。<br><br><b>为什么不写 <code class="inline">daemon off</code> 就不行？</b>nginx 默认会把自己变成后台进程，然后前台那条命令就结束了。而<b>容器只要「前台那条命令」结束，容器就退出</b>——它不是虚拟机，没有别的东西撑着它活着。这一点是理解容器的钥匙，下一节展开。</p><div class="ok"><b>一句话记法：容器 = 一个镜像 + 前台跑着的一条命令。</b>命令结束，容器结束。</div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>镜像、容器、仓库：三个词各指什么</h2>
+<p>这三个词天天一起出现，很多人用了半年还分不清。用你熟的东西类比：</p><table>
+<tr><th>概念</th><th>英文</th><th>是什么</th><th>类比</th></tr>
+<tr><td><b>镜像</b></td><td>image</td><td>一个只读的模板，里面是文件系统 + 启动命令</td><td>类（class）</td></tr>
+<tr><td><b>容器</b></td><td>container</td><td>镜像跑起来的一个实例，多了一层可写层</td><td>对象（实例）</td></tr>
+<tr><td><b>仓库</b></td><td>registry</td><td>存镜像的地方，按 名字:标签 取</td><td>GitHub</td></tr>
+</table><p>所以 <code class="inline">nginx:alpine</code> 里的 <code class="inline">nginx</code> 是<b>镜像名</b>，<code class="inline">alpine</code> 是<b>标签</b>（同一镜像的不同版本，alpine 版基于 Alpine Linux，体积小很多）。前面还藏着一截 <code class="inline">docker.io/library/</code>，那是<b>仓库地址</b>，不写 Docker 会自动补全——也就是默认去 Docker Hub 官方拉。平时写 <code class="inline">nginx:alpine</code> 就够，那一截不用写。</p><div class="note"><b>拉不动的时候，可以临时给镜像加个站前缀。</b>格式是 <code class="inline">镜像站域名/library/镜像名:标签</code>，前半截只换「去哪儿取」，镜像本身没变：</div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker pull docker.m.daocloud.io/library/mysql:8.4</pre></div><p>代价是 <code class="inline">docker images</code> 里名字会带着这个域名，想用短名得再 <code class="inline">docker tag</code> 起个别名。<br><br><b>镜像站会失效</b>——2024 年后国内公共源大量关停，今天能用明天可能就 502。所以：<b>默认直连，卡住了才加前缀</b>，别把它当常态写进每条命令。</p><h3>镜像为什么会「分层」</h3><p>镜像不是一个整块，是一层一层叠起来的。每一层对应 Dockerfile 里的一条指令（明天会写），层与层之间只读、可复用。</p><div class="codebox"><button class="copy">复制</button><pre>nginx:alpine 的层（从下往上）   ① alpine 基础系统
+─────                           ② apk add nginx
+                                ③ COPY 配置文件和默认页面
+                                ④ CMD ["nginx", "-g", "daemon off;"]</pre></div><p>好处是<b>省空间、省下载</b>：你机器上已经有 alpine 那层了，再拉一个基于 alpine 的镜像，只下载上面几层。<code class="inline">docker images</code> 里显示的 SIZE 是<b>这一层自己占的</b>，不是加起来的总和。</p><h3>容器不是「小虚拟机」</h3><p>虚拟机里跑着一个完整的操作系统，有自己的内核、自己的 init 进程（systemd）。容器<b>共享宿主机的内核</b>，里面只有你要跑的那个进程。</p><p>D027 你已经亲手验证过这件事了：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec web systemctl status nginx</pre></div><pre class="out">OCI runtime exec failed: exec failed: unable to start container process:
+exec: "systemctl": executable file not found in $PATH: unknown</pre><p>不是 systemctl 坏了，是<b>容器里根本没有 systemd</b>。一个容器只跑一个前台进程，用不着 init 系统。你进容器看到 PID 1 是 <code class="inline">nginx: master process</code>，就是因为它就是那个「前台命令」。</p><div class="note"><b>这条推论后面天天用：</b>容器里<b>不能</b>用 <code class="inline">systemctl start mysql</code> 启动服务，也不能 <code class="inline">service xxx start</code>。要么镜像的 CMD 直接就是那个服务，要么你自己在前台把它跑起来。D035 那个项目明天要打进镜像，就得记住这条。</div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>六条命令管住一个容器的命</h2>
+<p>D027 你只用了 <code class="inline">run</code> 和 <code class="inline">exec</code>。今天补上另外几条，凑成一套能日常用的。下面 <code class="inline">logs</code>、<code class="inline">stop</code>、<code class="inline">exec</code> 三段的输出是 Mac 上真跑出来的，照原样贴。</p><h3>① 看：ps 和 ps -a</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker ps</pre></div><pre class="out">CONTAINER ID   IMAGE          COMMAND                  CREATED         STATUS         PORTS                                     NAMES
+a1b79f41b1e0   nginx:alpine   "/docker-entrypoint.…"   2 minutes ago   Up 2 minutes   0.0.0.0:8080-&gt;80/tcp, [::]:8080-&gt;80/tcp   web</pre><p>注意 PORTS 那列有<b>两段</b>：<code class="inline">0.0.0.0:8080</code> 是 IPv4，<code class="inline">[::]:8080</code> 是 IPv6。这跟 D027 里 <code class="inline">ss -lnt</code> 看到的两行是同一件事——<b>双栈要两条都占住</b>，手机、平板通过局域网 IP 才连得上。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker ps -a</pre></div><pre class="out">CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS                       PORTS                                     NAMES
+a1b79f41b1e0   nginx:alpine   "/docker-entrypoint.…"   4 minutes ago    Up 4 minutes                 0.0.0.0:8080-&gt;80/tcp, [::]:8080-&gt;80/tcp   web
+9f8e7d6c5b4a   hello-world    "/hello"                 3 days ago       Exited (0) 3 days ago                                                  hopeful_hopper</pre><p>第二条是<b>示意</b>——你现在只有 web 一个容器，等跑完练习 7（故意起一个会失败的 MySQL）这里就会多出一条 <code class="inline">Exited</code> 的。<br><br><b>两个差在哪：</b><code class="inline">ps</code> 只列运行中的，<code class="inline">ps -a</code> 连退出的也列。<br><br>「我的容器不见了」九成是<b>它已经退出了</b>，用 <code class="inline">ps</code> 看不到，用 <code class="inline">ps -a</code> 就能看到 <code class="inline">Exited</code>。STATUS 那列的 <code class="inline">(0)</code> 是退出码：<b>0 表示正常结束，137 多半是被杀掉的</b>。</p><h3>② 查死因：logs</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker logs web
+docker logs --tail 50 web
+docker logs -f web</pre></div><p>下面是 Mac 上实测的输出，中间 8 个 worker 的重复行省略了：</p><pre class="out act">/docker-entrypoint.sh: Configuration complete; ready for start up
+2026/12/10 09:11:58 [notice] 1#1: using the "epoll" event method
+2026/12/10 09:11:58 [notice] 1#1: nginx/1.31.11
+2026/12/10 09:11:58 [notice] 1#1: built by gcc 15.2.0 (Alpine 15.2.0)
+2026/12/10 09:11:58 [notice] 1#1: OS: Linux 7.2.12-orbstack-00394-gbecdd6130068
+2026/12/10 09:11:58 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 20480:1048576
+2026/12/10 09:11:58 [notice] 1#1: start worker processes
+2026/12/10 09:11:58 [notice] 1#1: start worker process 29
+2026/12/10 09:11:58 [notice] 1#1: start worker process 30
+...
+192.168.215.1 - - [10/Dec/2026:09:14:50 +0000] "HEAD / HTTP/1.1" 200 0 "-" "curl/8.7.1" "-"</pre><p>这段日志里有三个信息值得停一下：</p><table>
+<tr><th>这一行</th><th>说明什么</th></tr>
+<tr><td><code class="inline">1#1:</code></td><td>前面的 <code class="inline">1</code> 是 <b>PID</b>——nginx 的 master 进程就是容器里的 1 号进程，也就是那个「前台命令」</td></tr>
+<tr><td><code class="inline">OS: Linux 7.2.12-orbstack-...</code></td><td>容器看到的<b>内核是 OrbStack 的 Linux</b>，不是 macOS。这就是「共享内核」的铁证</td></tr>
+<tr><td><code class="inline">192.168.215.1</code></td><td>访问日志里这个 IP 是 <b>Docker 网桥的网关</b>，也就是「宿主机在容器眼里的地址」</td></tr>
+</table><p><code class="inline">-f</code> 是 follow，像 <code class="inline">tail -f</code> 一样盯着输出，<code class="inline">Ctrl-C</code> 退出（只退出「看」，不影响容器）。<code class="inline">--tail 50</code> 是「只要最后 50 行」，日志太长时用它。</p><h3>③ 停和再启动：stop / start</h3><p>实测输出就两行，都是容器名：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker stop web
+docker start web</pre></div><pre class="out act">web
+web</pre><p>成功时不说话，只回显容器名。<br><br><code class="inline">start</code> 是「把原来那个容器再跑一次」，不是重新创建一个。<b>容器里的改动会留着</b>（只要没删容器），但这也意味着上次写坏的东西还在——所以要「干净重来」得删掉重建。</p><h3>④ 删：rm 和 rmi</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker rm web
+docker rm -f web
+docker rmi nginx:alpine</pre></div><p><code class="inline">rm</code> 删容器（镜像还在），<code class="inline">rmi</code> 删镜像。<br><br>运行中的容器不能直接 <code class="inline">rm</code>，会报 <code class="inline">You cannot remove a running container</code>——先 <code class="inline">stop</code>，或者 <code class="inline">rm -f</code> 强制。</p><h3>⑤ 进容器：exec -it</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it web sh
+docker exec -it web sh -c 'nginx -v'</pre></div><p>实测输出长这样：</p><pre class="out act">/ #                          ← 这是容器里的提示符，敲 exit 就出来
+nginx version: nginx/1.31.11</pre><p>第一行 <code class="inline">/ #</code> 是 <b>Alpine 的 root 提示符</b>——你已经在容器里面了，<code class="inline">pwd</code> 会是 <code class="inline">/</code>。第二行是 <code class="inline">sh -c</code> 的用法：<b>不进去，只跑一条命令就返回</b>，适合脚本和 CI。<br><br><code class="inline">-i</code> 保持标准输入打开，<code class="inline">-t</code> 分配一个终端。两个都要，少一个就没有交互。</p><p><b>怎么出来，有两种，区别很大：</b></p><table>
+<tr><th>操作</th><th>发生什么</th><th>容器还在跑吗</th></tr>
+<tr><td>输入 <code class="inline">exit</code></td><td>退出这个 shell 进程</td><td>在，只要主进程没退</td></tr>
+<tr><td>按 <code class="inline">Ctrl-P</code> 再 <code class="inline">Ctrl-Q</code></td><td>断开终端（detach）</td><td>在</td></tr>
+<tr><td>在容器里 <code class="inline">kill 1</code></td><td>杀掉 PID 1</td><td><b>没了</b></td></tr>
+</table><div class="warn"><b>最容易搞混的一点：</b><code class="inline">exit</code> 退出的是你<b>exec 进去的那个 shell</b>，不是容器的主进程。所以 <code class="inline">exec -it</code> 进去再 <code class="inline">exit</code>，nginx 照样在跑。<br><br>但如果容器的<b>主进程</b>（PID 1）退出了，容器就结束了——这时候你 exec 也进不去了。</div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>端口映射：3306 上会有两个服务</h2>
+<p>D027 你用的是 <code class="inline">-p 8080:80</code>，当时说过「左边宿主、右边容器」。今天要起 MySQL，这一脚得踩准——<b>你 Mac 的 3306 上已经有一个 MySQL 在听了</b>。</p><p>D029 你装的是 Homebrew 版 MySQL，它绑的是 <code class="inline">127.0.0.1:3306</code>。先看现在的状态（下面是你机器上的实测输出，后两行是起了容器之后才出现的）：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>lsof -nP -iTCP:3306 -sTCP:LISTEN</pre></div><pre class="out act">COMMAND     PID  USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+mysqld    44887 loogn   21u  IPv4 0x2a09fcfc010feba6      0t0  TCP 127.0.0.1:3306 (LISTEN)
+OrbStack  88457 loogn  128u  IPv4 0xf1db438c851dab01      0t0  TCP *:3306 (LISTEN)
+OrbStack  88457 loogn  130u  IPv6 0x4f4d11ab9eab9a20      0t0  TCP *:3306 (LISTEN)</pre><p><b>两个服务同时在 3306 上听着。</b>mysqld 绑在 <code class="inline">127.0.0.1</code>（只接本机），OrbStack 绑在 <code class="inline">*</code>（所有地址，含 IPv4 和 IPv6）。</p><div class="warn"><b>这里更正一个常见误解。</b>标准 Docker on Linux 上，<code class="inline">-p 3306:3306</code> 确实会报 <code class="inline">port is already allocated</code> 然后起不来。但 <b>OrbStack 的端口转发走它自己的网络层</b>，它真的把容器起起来了——终端返回了一串容器 ID，这就是证据。<br><br><b>所以「起不来」不是问题，「起来了却连错库」才是。</b></div><h3>敲 127.0.0.1:3306，到底连的是谁</h3><p>容器起来了不等于你连得到它。MySQL 一接上就会先报自己的版本号，不用密码、不用客户端，用 Python 读前 200 个字节就能问出来（下面是实测）：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python3 -c "import socket,re; s=socket.create_connection(('127.0.0.1',3306),3); d=s.recv(200); m=re.search(rb'(\d+\.\d+\.\d+)',d); print('127.0.0.1:3306 -&gt;', m.group(1).decode() if m else d[:40])"</pre></div><pre class="out act">127.0.0.1:3306 -&gt; 26.10.0</pre><p><b>返回 26.10.0——是 Homebrew 那一版，不是容器里的 8.4。</b>原因只有一条：<b>最具体的绑定优先</b>。你连 <code class="inline">127.0.0.1</code>，显式绑在这个地址上的 mysqld 胜出，绑在 <code class="inline">0.0.0.0</code>（lsof 里的 <code class="inline">*</code>）那个靠边站。<br><br>但用<b>网卡 IP</b> 连就不一样了：mysqld 没在那个地址上听，只剩 OrbStack 的 <code class="inline">*:3306</code>，自然转到容器。先查 IP：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>ipconfig getifaddr en0</pre></div><pre class="out act">192.168.10.114</pre><p>把上面探测命令里的 <code class="inline">127.0.0.1</code> 换成这个 IP 再跑一次。两条命令的实测结果放一起看：</p><table>
+<tr><th>探测地址</th><th>握手包报出的版本</th><th>实际接客的是</th></tr>
+<tr><td><code class="inline">127.0.0.1:3306</code></td><td><code class="inline">26.10.0</code></td><td>Homebrew mysqld</td></tr>
+<tr><td><code class="inline">192.168.10.114:3306</code></td><td><code class="inline">8.4.13</code></td><td>容器 libdb</td></tr>
+</table><pre class="out act">192.168.10.114:3306 -&gt; 8.4.13</pre><p><b>同一个端口，两个地址，两套 MySQL。</b>这不是 Docker 坏了，正是「最具体绑定优先」在起作用——回环地址有人显式等着，网卡地址没人等，所以落到通配的 OrbStack 上。</p><p><b>这才是 3307 的真正理由。</b>不是为了避开启动失败（OrbStack 上根本不会失败），而是让 <code class="inline">127.0.0.1:3307</code> <b>只有一个人接</b>，不再有「连的是本机版还是容器版」这种歧义。<br><br>歧义有多坑？D035 那套代码连的是 <code class="inline">127.0.0.1:3306</code>。要是你以为容器已经接管了 3306，跑出来的数据其实全写进了 Homebrew 那套库——<b>不报错，只是写错了地方</b>。</p><h3>最稳的验证：绕过端口映射</h3><p>想知道容器里的 MySQL 本身好不好，别走端口，直接进去：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it libdb mysql -uroot -pbook1234 -e "SELECT VERSION(), @@port;"</pre></div><pre class="out">+-----------+-------+
+| VERSION() | @@port |
++-----------+-------+
+| 8.4.13    |  3306  |
++-----------+-------+</pre><h3>那为什么容器里的 MySQL 一定要用 3306</h3><p>因为那是<b>镜像内部</b>的事：MySQL 服务在容器里监听 3306，这是镜像作者的设定，你不用改。你能改的是<b>把它接到宿主的哪个端口</b>。</p><div class="codebox"><button class="copy">复制</button><pre>宿主（你的 Mac）   127.0.0.1:3307  ──────→  3306
+容器（libdb）</pre></div><p>所以左边写 3307，右边保持 3306：</p><div class="codebox"><button class="copy">复制</button><pre>-p 3307:3306</pre></div><p>之后你连的时候写 <code class="inline">127.0.0.1:3307</code>，数据实际落在容器里的 3306——而且这个端口上不会有第二个服务抢答。</p><div class="note"><b>为什么不干脆把 Homebrew 的 MySQL 停掉、用 3306？</b>可以，但没必要。两个 MySQL 同时跑、各占一个端口，正好让你随时对比「本机版」和「容器版」，而且 D029–D035 那套数据还在本机那份里，停掉反而找不到数据了。<br><br><b>后面所有容器都遵守这条：宿主端口避开已有服务。</b>MySQL 用 3307，Redis 用 6380。</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>起一个 MySQL 容器，并连上去</h2>
+<p>现在真正动手。一条命令，四个参数：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name libdb \
+  -p 3307:3306 \
+  -e MYSQL_ROOT_PASSWORD=book1234 \
+  -e MYSQL_DATABASE=library_service \
+  mysql:8.4</pre></div><table>
+<tr><th>参数</th><th>作用</th></tr>
+<tr><td><code class="inline">-d</code></td><td>后台运行</td></tr>
+<tr><td><code class="inline">--name libdb</code></td><td>容器叫 libdb，后面 exec 要用这个名字</td></tr>
+<tr><td><code class="inline">-p 3307:3306</code></td><td>宿主 3307 → 容器 3306</td></tr>
+<tr><td><code class="inline">-e MYSQL_ROOT_PASSWORD=...</code></td><td>设 root 密码，<b>不设容器会直接退出</b></td></tr>
+<tr><td><code class="inline">-e MYSQL_DATABASE=...</code></td><td>启动时顺手建一个库</td></tr>
+</table><h3>第一步：确认它真的起来了</h3><p>MySQL 不是「一启动就能连」的。它要先初始化数据目录、建系统表，第一次启动通常要 <b>10~30 秒</b>。这期间 <code class="inline">ps</code> 显示的是 <code class="inline">Up 5 seconds</code>，但你还连不上。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker ps --filter name=libdb</pre></div><pre class="out">CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS                    PORTS                    NAMES
+7c1e9a2b3d40   mysql:8.4      "docker-entrypoint.s…"   12 seconds ago   Up 11 seconds (healthy)   0.0.0.0:3307-&gt;3306/tcp   libdb</pre><p><code class="inline">(healthy)</code> 是 docker 自己做的健康检查——MySQL 官方镜像内置了一条「用 mysqladmin ping 探一下」的检查。它显示 healthy，才说明可以连了。</p><p>如果 STATUS 里是 <code class="inline">(health: starting)</code>，再等几秒。如果显示 <code class="inline">Exited</code>，直接看日志：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker logs --tail 30 libdb</pre></div><h3>第二步：连进去</h3><p><b>下面是实测</b>——这条命令在这台 Mac 上真跑过，版本号是直接读出来的，不用猜：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it libdb mysql -uroot -pbook1234 -e "SELECT VERSION();"</pre></div><pre class="out act">mysql: [Warning] Using a password on the command line interface can be insecure.
++-----------+
+| VERSION() |
++-----------+
+| 8.4.13    |
++-----------+</pre><p>那个 <code class="inline">[Warning]</code> 不是错误，是提醒你「密码写在命令行上会被 ps 看到」。本地学无所谓，生产环境要用 <code class="inline">mysql -p</code> 交互输入。</p><p>想看更全的信息，进交互模式。<b>下面是实测</b>——注意这里只有四个系统库：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>docker exec -it libdb mysql -uroot -pbook1234
+-- 进去之后
+SHOW DATABASES;
+exit</pre></div><pre class="out act">Enter password:
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 10
+Server version: 8.4.13 MySQL Community Server - GPL
+...
+mysql&gt; SHOW DATABASES;
++--------------------+
+| Database           |
++--------------------+
+| information_schema |
+| mysql              |
+| performance_schema |
+| sys                |
++--------------------+
+4 rows in set (0.01 sec)
+
+mysql&gt; exit
+Bye</pre><p>你可能会问：<code class="inline">library_service</code> 哪去了？<b>因为你起 libdb 时没带 <code class="inline">-e MYSQL_DATABASE=library_service</code></b>——第一步那条命令里有这个参数，它会让 MySQL 在初始化时自动建一个空库。<b>这个参数其实必须带</b>：SQLAlchemy 的 <code class="inline">create_all()</code> 只负责建表，<b>不负责建库</b>——库不存在时 seed 会报 <code class="inline">1049 Unknown database 'library_service'</code>。所以现在只有四个系统库不是「正常」而是<b>缺了一个库</b>，先手动补上：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>CREATE DATABASE library_service CHARACTER SET utf8mb4;</pre></div><pre class="out act">Query OK, 1 row affected (0.01 sec)</pre><p>补完这一句再往下走，seed 就能建表了。</p><h3>第三步：把 D035 的服务连到容器上</h3><p>D035 那个 <code class="inline">database-service</code> 现在连的是本机 3306。改成 3307 就能连到容器——<b>代码一行不用改，改环境变量就行</b>，前提是它在读环境变量（D035 的 <code class="inline">config.py</code> 就是这么写的）。</p><p><b>先激活虚拟环境，这一步不能省。</b>D035 那四个包（pymysql / SQLAlchemy / cryptography / redis）装在 <code class="inline">.venv</code> 里，系统 Python 一个都没有。不激活就跑，会报 <code class="inline">ModuleNotFoundError: No module named &#39;sqlalchemy&#39;</code>。<b>看提示符判断</b>：激活后行首会多出 <code class="inline">(.venv)</code>，没看到就是没激活。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day35/database-service
+source .venv/bin/activate
+DB_HOST=127.0.0.1 DB_PORT=3307 DB_PASS=book1234 python main.py seed</pre></div><p>如果 <code class="inline">source</code> 报 <code class="inline">No such file or directory</code>，说明 D035 那个 venv 不在这台机器上。补建一次，四个包从 <code class="inline">requirements.txt</code> 装：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt</pre></div><pre class="out">重建完成：6 家出版社 / 12 本书 / 8 位读者</pre><p>看到这行，说明 D035 的代码<b>没改一个字</b>就跑在容器里的 MySQL 上了。这就是「配置和代码分开」的回报。</p><div class="ok"><b>今天最重要的一次验证，就是这一行输出。</b>如果它报 <code class="inline">Can't connect to MySQL server</code>，按这个顺序查：① <code class="inline">docker ps</code> 看 libdb 是不是 Up；② 端口是不是 3307 而不是 3306；③ 密码是不是 <code class="inline">book1234</code>；④ <code class="inline">docker logs libdb</code> 里有没有报错。<br><br>如果报的是 <code class="inline">ModuleNotFoundError</code>，<b>跟数据库无关</b>——是虚拟环境没激活，回到这段开头看第二条命令。<br><br>如果报 <code class="inline">UnicodeEncodeError: &#39;latin-1&#39; codec can&#39;t encode characters in position 0-3</code>，是<b>环境变量名写错了</b>：代码读的是 <code class="inline">DB_PASS</code>，写成 <code class="inline">DB_PASSWORD</code> 就不生效，于是用了 <code class="inline">config.py</code> 里的默认值 <code class="inline">"你的密码"</code>——五个中文字符，pymysql 用 latin-1 编码不了。<b>报错里的 position 0-3 就是「默认值含中文」的指纹。</b><br><br>如果报 <code class="inline">1049 (Unknown database 'library_service')</code>，是<b>认证已经过了</b>（账号密码都对），只是<b>库还没建</b>——SQLAlchemy 只建表、不建库。回到第二步末尾执行 <code class="inline">CREATE DATABASE library_service CHARACTER SET utf8mb4;</code> 再重跑 seed 即可。<b>这三种报错按「连接 → 认证 → 库」的顺序排，一次只解决一个。</b></div><h3>换个库名是故意的</h3><p>容器里建的是 <code class="inline">library_service</code>，和本机那份同名。<b>但它们互不影响</b>——一个在容器的可写层里，一个在你 Mac 的磁盘上。这就是容器的隔离性：同一个库名，两套数据。</p>
+</section>
+
+<section>
+  <h2><span class="n">7</span>顺手起一个 Redis，为明天铺路</h2>
+<p>一样的套路，只是端口和镜像换一下。你 Mac 上的 Redis 占着 6379，所以宿主用 6380：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name libcache \
+  -p 6380:6379 \
+  redis:7-alpine</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it libcache redis-cli ping</pre></div><pre class="out">PONG</pre><p>Redis 没有「初始化 30 秒」这回事，几乎立刻就能连。它的镜像默认命令就是 <code class="inline">redis-server</code>，前台跑着，所以容器一直在。</p><p>验证一下它真的能用：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it libcache redis-cli SET demo hello
+docker exec -it libcache redis-cli GET demo</pre></div><pre class="out">OK
+"hello"</pre><p><b>注意 <code class="inline">OK</code> 和 <code class="inline">"hello"</code> 的引号</b>——这是 redis-cli 的原样输出，字符串会带引号。D034 你已经见过一次了。</p><h3>为什么现在要起它</h3><p>明天 D037 要把 D035 的服务打进镜像，后天 D038 要用一个文件同时起 MySQL、Redis 和应用。<b>今天这两个容器是手工起的，明天你就知道手工起有多烦</b>——三个容器三条长命令，忘了哪条就得翻历史。</p><div class="note">现在先记住这两个名字：<code class="inline">libdb</code> 和 <code class="inline">libcache</code>。明天打镜像、后天写 compose，都用得上。</div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>容器一删，数据就没了</h2>
+<p>这一节是明天的引子，也是新手最容易吃亏的地方。做个实验，<b>别在有任何有用数据的容器上做</b>。</p><p>先往容器里的库写一张表：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it libdb mysql -uroot -pbook1234 library_service \
+  -e "CREATE TABLE t_demo(id INT PRIMARY KEY, note VARCHAR(20)); INSERT INTO t_demo VALUES(1, 'hello');"</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it libdb mysql -uroot -pbook1234 library_service \
+  -e "SELECT * FROM t_demo;"</pre></div><pre class="out">+----+-------+
+| id | note  |
++----+-------+
+|  1 | hello |
++----+-------+</pre><p>表在。现在把容器删掉，再用同样的命令起一个新的：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker rm -f libdb
+
+docker run -d --name libdb -p 3307:3306 \
+  -e MYSQL_ROOT_PASSWORD=book1234 \
+  -e MYSQL_DATABASE=library_service \
+  mysql:8.4</pre></div><p>等它 healthy，再查同一张表：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it libdb mysql -uroot -pbook1234 library_service \
+  -e "SELECT * FROM t_demo;"</pre></div><pre class="out">ERROR 1146 (42S02): Table 'library_service.t_demo' doesn't exist</pre><p><b>表没了。</b>不是被谁删了，是从一开始就没存在过——你写的那张表在<b>旧容器的可写层</b>里，容器一删，那层就没了。新容器是从镜像重新开出来的，镜像里当然没有 <code class="inline">t_demo</code>。</p><h3>所以容器天生是「用完就扔」的</h3><p>这不是缺陷，是设计。容器被当成<b>一次性的执行环境</b>：镜像保证「每次开出来都是一样的」，你写的任何东西都不该指望它留到下一次。</p><p>那数据放哪？两条路：</p><table>
+<tr><th>做法</th><th>数据在哪</th><th>删容器后</th></tr>
+<tr><td>什么都不做</td><td>容器可写层</td><td><b>没了</b></td></tr>
+<tr><td><code class="inline">-v 卷名:/var/lib/mysql</code></td><td>宿主机上的一个卷</td><td>还在</td></tr>
+<tr><td><code class="inline">-v 本地目录:/var/lib/mysql</code></td><td>你指定的本地目录</td><td>还在</td></tr>
+</table><p>第二条、第三条就是<b>数据卷</b>，明天正式讲。D027 你其实已经用过第三种（<code class="inline">-v ~/site:/usr/share/nginx/html</code>），只是当时挂的是网站文件，这次挂的是数据库文件。</p><div class="danger"><b>今天起给自己立一条规矩：只要容器里有你不想丢的数据，就必须挂卷。</b>数据库、上传的文件、日志，全都算。<br><br>反过来说，<b>学习阶段故意不挂卷反而更干净</b>——删了重建，每次都是从零开始，不会带着上一次的脏数据。你现在就是学习阶段，所以这两个容器先这么用着。</div>
+</section>
+
+<section>
+  <h2><span class="n">9</span>五个坑</h2>
+<h3>坑一：<code>-d</code> 之后不看 logs，容器「起不来」却不知道原因</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name libdb2 -p 3308:3306 \
+  mysql:8.4</pre></div><pre class="out">a3f2e1d0c9b8...</pre><p>命令返回了一个容器 ID，看起来成功了。但 <code class="inline">docker ps</code> 里没有它：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker ps --filter name=libdb2
+docker ps -a --filter name=libdb2</pre></div><pre class="out"># 第一条无输出
+CONTAINER ID   IMAGE        STATUS                     NAMES
+a3f2e1d0c9b8   mysql:8.4    Exited (1) 20 seconds ago   libdb2</pre><p>原因就在日志里：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker logs libdb2</pre></div><pre class="out">error: database is uninitialized and password option is not specified
+  You need to specify one of the following as an environment variable:
+  - MYSQL_ROOT_PASSWORD
+  - MYSQL_ALLOW_EMPTY_PASSWORD
+  - MYSQL_RANDOM_ROOT_PASSWORD</pre><p><b>没设 root 密码，镜像自己拒绝启动。</b>这个报错说得非常清楚，但你如果不看 logs，就只能看到「容器不见了」。</p><div class="warn"><b>排查顺序固定成三步：</b>① <code class="inline">docker ps -a</code> 看状态；② <code class="inline">docker logs</code> 看原因；③ 再动手改。<b>跳过第 ② 步直接改，通常改错地方。</b></div><h3>坑二：<code>exec</code> 少了 <code>-it</code></h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec libdb mysql -uroot -pbook1234</pre></div><pre class="out">the input device is not a TTY</pre><p>交互式命令必须带 <code class="inline">-it</code>。反过来，<b>非交互</b>的命令（比如带 <code class="inline">-e "SQL"</code> 的）不加也能跑，加了反而可能因为终端差异出怪问题。判断标准：<b>要不要你敲东西进去</b>。</p><h3>坑三：以为 <code>docker stop</code> 等于删掉</h3><p><code class="inline">stop</code> 只是停了，容器还在（<code class="inline">ps -a</code> 里能看到 <code class="inline">Exited</code>），占着名字、占着磁盘。攒上十几个退出的容器，<code class="inline">docker ps -a</code> 就变成一屏垃圾。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 只看已退出的
+docker ps -a --filter status=exited</pre></div><p>清理要显式做：<code class="inline">docker rm 容器名</code>。<b>没有「自动清理」这回事</b>，除非 run 的时候加了 <code class="inline">--rm</code>（容器退出即删，适合一次性的命令）。</p><h3>坑四：镜像拉不动，以为网络坏了</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker pull mysql:8.4</pre></div><pre class="out">Error response from daemon: Get "https://registry-1.docker.io/v2/":
+net/http: request canceled while waiting for connection
+(Client.Timeout exceeded while awaiting headers)</pre><p><code class="inline">registry-1.docker.io</code> 是 Docker Hub。国内网络时通时不通，表现是「卡住」或者超时。</p><p><b>第一步是重试，不是换源。</b>Docker 的层按 digest 存，已经下完的层会跳过，只重下没完成的那几层——重跑同一条命令不是从头再来。MySQL 这种 600MB 的镜像，经常是「十层下完九层，最后一层超时」，再跑一次就过了。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker pull mysql:8.4</pre></div><p><b>重试三次还不行，再换镜像站前缀</b>（第 3 节那个 note）。记法：<code class="inline">pull 卡住 = 先重试，再换前缀</code>，不是重装 Docker。</p><h3>坑五：<code>rm</code> 报「容器正在运行」</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker rm libdb</pre></div><pre class="out">Error response from daemon: You cannot remove a running container
+7c1e9a2b3d40...: stop the container before attempting removal or force remove</pre><p>两条路：<code class="inline">docker stop libdb &amp;&amp; docker rm libdb</code>，或者 <code class="inline">docker rm -f libdb</code>。报错信息里其实把两条路都写出来了——<b>Docker 的报错普遍比 MySQL 友好</b>，值得读。</p>
+</section>
+
+<section>
+  <h2><span class="n">10</span>八道练习</h2>
+<p>全部在终端里做，<b>不要只看答案</b>。做完把命令和输出记进笔记。</p><details><summary>1. 用一条命令列出「所有已退出的容器」，只要名字和状态两列</summary><p>提示：<code class="inline">--filter</code> + <code class="inline">--format</code>。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker ps -a --filter status=exited \
+  --format "table {{.Names}}\t{{.Status}}"</pre></div><p><code class="inline">--format</code> 用的是 Go 模板语法，<code class="inline">{{.Names}}</code> 就是容器名那一列。<b>这个技巧在「容器太多、ps 输出太宽」时特别有用。</b></p></details><details><summary>2. 起一个 nginx 容器，把容器里的 80 映射到宿主 8090，并验证能访问</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name web2 -p 8090:80 \
+  nginx:alpine
+curl -I http://localhost:8090</pre></div><p>看到 <code class="inline">HTTP/1.1 200 OK</code> 就成了。</p></details><details><summary>3. 让 web2 的首页换成你自己写的内容，不许删容器重建</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker exec -it web2 sh -c \
+  'echo "&lt;h1&gt;改了&lt;/h1&gt;" &gt; /usr/share/nginx/html/index.html'
+curl http://localhost:8090</pre></div><p><b>这题的意义：</b>容器是「可写的」，你 exec 进去改文件会生效（但没挂卷，删容器就没了）。D027 用的是 <code class="inline">-v</code> 挂载，那是另一条路——改本地文件，容器里立刻看到。</p></details><details><summary>4. 停掉 web2，确认它还在；再启动，确认页面还在</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker stop web2
+docker ps -a --filter name=web2
+docker start web2
+curl http://localhost:8090</pre></div><p>停掉后 <code class="inline">ps -a</code> 显示 <code class="inline">Exited (0)</code>；启动后页面还是「改了」——<b>因为容器没删，可写层还在</b>。</p></details><details><summary>5. 删掉 web2 和它的镜像，然后统计磁盘上还剩几个镜像</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker rm -f web2
+docker rmi nginx:alpine
+docker images | wc -l</pre></div><p>注意 <code class="inline">rmi</code> 可能报「镜像被别的容器引用」——说明还有别的容器基于它，先删容器。</p></details><details><summary>6. 查 libdb 的端口映射，用 inspect 而不是 ps</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker inspect --format "{{.NetworkSettings.Ports}}" libdb</pre></div><pre class="out">map[3306/tcp:[{0.0.0.0 3307}]]</pre><p>读法：<b>容器里的 3306/tcp 接到了 0.0.0.0 的 3307</b>。<code class="inline">inspect</code> 是 Docker 的「全量详情」，<code class="inline">ps</code> 只是它的摘要。</p></details><details><summary>7. 起一个 MySQL 容器，故意不设密码，用 logs 找出原因</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name broken -p 3309:3306 \
+  mysql:8.4
+docker ps -a --filter name=broken
+docker logs broken</pre></div><p>就是坑一那个场景。<b>把这三条命令背下来</b>：ps -a → logs → 再动手。</p></details><details><summary>8. 把 D035 的服务连到容器，跑一次完整的五个命令</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day35/database-service
+source .venv/bin/activate
+DB_HOST=127.0.0.1 DB_PORT=3307 DB_PASS=book1234 python main.py seed
+DB_HOST=127.0.0.1 DB_PORT=3307 DB_PASS=book1234 python main.py borrow 3 1
+DB_HOST=127.0.0.1 DB_PORT=3307 DB_PASS=book1234 python main.py hot</pre></div><p>五条命令的输出应该和 D035 一模一样——<b>除了它现在跑在容器里</b>。这就是今天要的最终效果。</p></details>
+</section>
+
+<section>
+  <h2><span class="n">11</span>笔记与验收标准</h2>
+<h3>笔记模板：新建 <code>day36-note.md</code></h3><div class="codebox"><button class="copy">复制</button><pre># D036 Docker 原理与容器
+
+## 一条命令的形状
+docker &lt;动词&gt; &lt;选项&gt; &lt;镜像&gt; [容器里跑的命令]
+- 容器 = 镜像 + 前台跑着的一条命令，命令结束容器结束
+- 所以 nginx 必须 daemon off
+
+## 三个词
+| 词 | 是什么 | 类比 |
+| --- | --- | --- |
+| 镜像 | 只读模板，分层 | 类 |
+| 容器 | 镜像 + 可写层 + 一个进程 | 对象 |
+| 仓库 | 存镜像的地方 | GitHub |
+
+## 六条命令
+ps / ps -a / logs -f / stop / start / rm / rmi / exec -it
+
+## 端口映射
+-p 宿主端口:容器端口
+本机 3306 被 Homebrew MySQL 占 → 容器用 3307
+本机 6379 被 Redis 占 → 容器用 6380
+
+## 今天的两个容器
+libdb    → 127.0.0.1:3307，root/book1234，库 library_service
+libcache → 127.0.0.1:6380
+
+## 踩过的坑
+1. 没设 MYSQL_ROOT_PASSWORD，容器直接 Exited(1)
+2. ...
+
+## 必须记住的一句
+容器一删，可写层就没了。要留数据，必须挂卷。</pre></div><h3>验收标准：四条全过才算完成</h3><ul class="task">
+<li><code class="inline">docker ps</code> 里能看到 <b>libdb</b> 与 <b>libcache</b> 两个 Up 状态的容器</li>
+<li><code class="inline">docker exec -it libdb mysql -uroot -pbook1234 -e "SELECT VERSION();"</code> 能返回版本号</li>
+<li>D035 的 <code class="inline">main.py seed</code> 能通过 <b>3307</b> 连上容器里的库，打印「重建完成」</li>
+<li>笔记里写清「容器删了数据就没了」以及端口为什么用 3307/6380</li>
+</ul><div class="purple"><b>明天 D037：Dockerfile 与数据卷。</b>今天这两个容器是手工起的，三条长命令，忘一个参数就重敲。明天把「怎么起」写进一个文件，用 <code class="inline">docker build</code> 变成镜像，再把数据库的数据用卷挂出来——<b>删了容器数据也不会丢</b>。</div>
+</section>
+
+<footer>
+  <p>明天 D037：Dockerfile、多阶段构建、数据卷。</p>
+  <p>第 6 周主线：Docker（3 天）→ FastAPI（3 天）→ 阶段项目上线（1 天）。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

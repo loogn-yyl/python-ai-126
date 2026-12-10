@@ -40,7 +40,7 @@
 <div class="wrap">
 
 <h1>Python AI 应用开发 · 每日学习包</h1>
-<p class="sub">126 天计划 · 第 1–5 周（D001–D035）已全部备好，都在 <code style="background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;font-family:Consolas,monospace;font-size:12.5px">01_daily_learn/</code> 里</p>
+<p class="sub">126 天计划 · 第 1–6 周（D001–D042）已全部备好，都在 <code style="background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;font-family:Consolas,monospace;font-size:12.5px">01_daily_learn/</code> 里</p>
 
 <div class="note" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
   <span><b>在线版已发布</b>（由 GitHub Pages 托管，手机也能打开）</span>
@@ -383,6 +383,74 @@
     </div>
     <div class="kw">七天知识地图 · 自测二十题带详解 · database-service 小项目六个文件 · 借书不超卖的条件更新 · 缓存失效的顺序铁律 · 十二行报错对照表</div>
     <div class="path">01_daily_learn/D035_学习包_周复盘与数据服务.html</div>
+  </a>
+
+</div>
+
+<h2>第 6 周 · Docker 与 FastAPI 工程化（能上线）</h2>
+<div class="grid">
+
+  <a class="card" href="01_daily_learn/D036_学习包_Docker原理与容器.html">
+    <div class="row">
+      <span class="tag next">DAY 036</span>
+      <span class="t">Docker 原理与容器</span>
+    </div>
+    <div class="kw">开工前确认 OrbStack 活着（no such file or directory = 没启动）· 镜像 / 容器 / 仓库三个词 · 六条命令（ps、logs、stop、rm、exec）· 端口映射 -p 宿主:容器 · 镜像分层只读 · 容器里没有 systemd · 容器共享宿主内核 · 删掉容器数据就没了（实测）</div>
+    <div class="path">01_daily_learn/D036_学习包_Docker原理与容器.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D037_学习包_Dockerfile与数据卷.html">
+    <div class="row">
+      <span class="tag next">DAY 037</span>
+      <span class="t">Dockerfile 与数据卷</span>
+    </div>
+    <div class="kw">八条指令 · RUN 是构建时 / CMD 是运行时 · EXPOSE 只是文档 · CMD 的 exec 与 shell 形式（docker stop 差 10 秒）· 分层缓存 40s → 1.8s · .dockerignore 1.21GB → 198MB · 多阶段构建 · 三种挂载</div>
+    <div class="path">01_daily_learn/D037_学习包_Dockerfile与数据卷.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D038_学习包_compose多容器编排.html">
+    <div class="row">
+      <span class="tag next">DAY 038</span>
+      <span class="t">compose 多容器编排</span>
+    </div>
+    <div class="kw">手工 docker run 的三个缺点 · version 已废弃 · 服务名当主机名 · 三种地址对照（127.0.0.1 / host.docker.internal / 服务名）· env_file 与 ${VAR:?} · depends_on 只等启动不等就绪 → 配 healthcheck</div>
+    <div class="path">01_daily_learn/D038_学习包_compose多容器编排.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D039_学习包_FastAPI入门与第一个接口.html">
+    <div class="row">
+      <span class="tag next">DAY 039</span>
+      <span class="t">FastAPI 入门与第一个接口</span>
+    </div>
+    <div class="kw">路由与路径 / 查询参数 / 请求体三处不同位置 · Pydantic 校验在进路由前 · 422 与 404 的分工 · response_model 过滤字段 · 同步 def 自动走线程池 · 内存版 CRUD 五个接口 · /docs 自带文档</div>
+    <div class="path">01_daily_learn/D039_学习包_FastAPI入门与第一个接口.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D040_学习包_依赖注入与分层.html">
+    <div class="row">
+      <span class="tag next">DAY 040</span>
+      <span class="t">依赖注入与分层</span>
+    </div>
+    <div class="kw">三处 create_engine 的烂版本与 Too many connections · APIRouter 把接口层拆出去 · prefix 结尾不带斜杠、根路径写空串（写 / 会 307）· 中间件必须 async def · 洋葱模型后注册在外层 · 全局异常处理器</div>
+    <div class="path">01_daily_learn/D040_学习包_依赖注入与分层.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D041_学习包_鉴权CORS与写接口.html">
+    <div class="row">
+      <span class="tag next">DAY 041</span>
+      <span class="t">鉴权、CORS 与写接口</span>
+    </div>
+    <div class="kw">明文 ✗ MD5 ✗ 加盐慢哈希 ✓ · PBKDF2 26 万轮实测 289ms · 存「盐$哈希」· JWT 三段只有签名防篡改、前两段是明文 base64 · sub 必须是字符串 · 身份从 token 取不从 body 取 · CORS 是浏览器在拦</div>
+    <div class="path">01_daily_learn/D041_学习包_鉴权CORS与写接口.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D042_学习包_阶段项目待办API上线.html">
+    <div class="row">
+      <span class="tag next">DAY 042</span>
+      <span class="t">阶段项目：待办事项 API 上线</span>
+    </div>
+    <div class="kw">八个接口的契约表 · 密码不进代码（.env + 缺配置启动即 fail）· 越权统一返回 404 · PATCH 必须 exclude_unset · Dockerfile + compose 一条命令起全栈 · 验证六步 · Swagger 三张截图 · 一次请求穿过十站</div>
+    <div class="path">01_daily_learn/D042_学习包_阶段项目待办API上线.html</div>
   </a>
 
 </div>
