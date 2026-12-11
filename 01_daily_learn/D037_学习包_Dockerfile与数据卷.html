@@ -321,7 +321,14 @@ DB_HOST=127.0.0.1 DB_PORT=3307 DB_PASS=book1234 python main.py seed</pre></div>
 <b>这两种错误要分清：<code class="inline">exec: ... not found</code> = 根本没进到程序里；<code class="inline">usage: ...</code> = 进了程序但参数不对。</b></div>
 <p>想让参数能「接在后面」，把最后一行从 <code class="inline">CMD</code> 换成 <code class="inline">ENTRYPOINT</code>：</p>
 <div class="codebox run dev" data-run="Dockerfile"><button class="copy">复制</button><pre>ENTRYPOINT ["python", "main.py"]</pre></div>
-<p>改完要重新 <code class="inline">docker build</code>。之后 <code class="inline">library-service:0.1 show 1</code> 就等于 <code class="inline">python main.py show 1</code>，<code class="inline">borrow 3 1</code> 也能直接接在镜像名后面。<b>代价是这套启动命令从此不好覆盖</b>——这就是第 2 节表里「<code class="inline">CMD</code> 可被覆盖、<code class="inline">ENTRYPOINT</code> 不易被覆盖」的实际含义。本项目继续用 <code class="inline">CMD</code>，命令写全就行。</p><p><b><code class="inline">host.docker.internal</code> 是这里的关键。</b>容器里的 <code class="inline">127.0.0.1</code> 指的是<b>容器自己</b>，不是你的 Mac。要连宿主上的服务，用这个特殊域名（Docker Desktop / OrbStack 都支持）。</p><p>如果连的是<b>另一个容器</b>（比如 libdb），就不写这个，写容器名——明天讲 compose 时会展开。</p><div class="ok"><b>这一步成功，意味着你的项目已经「可以搬走」了。</b>换一台装了 Docker 的机器，只要有这个镜像，就能跑起来，不需要装 Python、不需要 pip install。</div>
+<p>改完要重新 <code class="inline">docker build</code>。之后 <code class="inline">library-service:0.1 show 1</code> 就等于 <code class="inline">python main.py show 1</code>，<code class="inline">borrow 3 1</code> 也能直接接在镜像名后面。<b>代价是这套启动命令从此不好覆盖</b>——这就是第 2 节表里「<code class="inline">CMD</code> 可被覆盖、<code class="inline">ENTRYPOINT</code> 不易被覆盖」的实际含义。本项目继续用 <code class="inline">CMD</code>，命令写全就行。</p>
+<div class="warn"><b>换成 <code class="inline">ENTRYPOINT</code> 之后，临时调试会变别扭。</b>因为参数是<b>接在后面</b>的：<br>
+<code class="inline">docker run --rm 镜像 python -c "print(1)"</code> 会被拼成 <code class="inline">python main.py python -c "print(1)"</code>——<code class="inline">main.py</code> 收到一堆它不认识的参数。<br>
+要临时绕过 <code class="inline">ENTRYPOINT</code>，用 <code class="inline">--entrypoint</code>：</div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm --entrypoint python 镜像 -c "print(1)"
+docker run --rm --entrypoint ls 镜像 -a /app
+docker run --rm --entrypoint cat 镜像 /app/config.py</pre></div>
+<p><b>这就是「<code class="inline">ENTRYPOINT</code> 不易被覆盖」的代价：方便了正经传参，麻烦了临时调试。</b>练习 6、7 都靠它——<code class="inline">--entrypoint</code> 一加，镜像里的启动命令就完全让位。</p><p><b><code class="inline">host.docker.internal</code> 是这里的关键。</b>容器里的 <code class="inline">127.0.0.1</code> 指的是<b>容器自己</b>，不是你的 Mac。要连宿主上的服务，用这个特殊域名（Docker Desktop / OrbStack 都支持）。</p><p>如果连的是<b>另一个容器</b>（比如 libdb），就不写这个，写容器名——明天讲 compose 时会展开。</p><div class="ok"><b>这一步成功，意味着你的项目已经「可以搬走」了。</b>换一台装了 Docker 的机器，只要有这个镜像，就能跑起来，不需要装 Python、不需要 pip install。</div>
 
 <h3>构建卡在 <code class="inline">load metadata</code>，先分清是哪一层</h3>
 <p>第一次 <code class="inline">docker build</code> 很可能直接红。两种常见形态，<b>都不是你 Dockerfile 写错了</b>：</p>
@@ -545,12 +552,37 @@ docker build -t t:2 . | tail -5</pre></div><p>第二次应该是秒级，且多�
 time docker stop stoptest</pre></div><p><b>这题要对比着做</b>：把 CMD 改成 shell 形式再跑一次，看是不是 10 秒。</p></details><details><summary>5. 起一个挂命名卷的 MySQL，验证删容器后数据还在</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker volume create test_data
 docker run -d --name vtest -p 3310:3306 \
   -e MYSQL_ROOT_PASSWORD=x -v test_data:/var/lib/mysql \
-  mysql:8.4</pre></div><p>建表 → <code class="inline">docker rm -f vtest</code> → 重新 run → 查表。数据和 D036 那次的结果正好相反。</p></details><details><summary>6. 用绑定挂载把本地的 config.py 塞进容器，改一次看生效</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm -v $(pwd)/config.py:/app/config.py:ro \
-  -e DB_PORT=1 library-service:0.4 python main.py show 1</pre></div><p>应该连不上——因为 <code class="inline">-e DB_PORT=1</code> 被挂进去的配置覆盖了？<b>不一定</b>，取决于 config.py 是否读环境变量。这题的意义就是让你亲手验证「挂载和环境变量谁优先」。</p></details><details><summary>7. 验证 .env 没有被复制进镜像</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm library-service:0.4 ls -a /app</pre></div><p><b>如果列出的内容里有 .env，说明 .dockerignore 漏了。</b>没有就对了。这是每次交付前都该跑一遍的自查。</p></details><details><summary>8. 把整个 D035 项目打成镜像，用 host.docker.internal 连宿主 MySQL 跑通 show</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:1.0 .
+  mysql:8.4</pre></div><p>建表 → <code class="inline">docker rm -f vtest</code> → 重新 run → 查表。数据和 D036 那次的结果正好相反。</p></details><details><summary>6. 用绑定挂载把本地的 config.py 塞进容器，验证「挂载和环境变量谁优先」</summary><p><b>别用 <code class="inline">show</code> 去试</b>——它会真的去连库，报一堆连接错误，反而看不清变量来自哪里。只打印配置，三步对比：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># A. 镜像里自带的配置（不挂载）
+docker run --rm --entrypoint python library-service:0.4 \
+  -c "import config; print('DB_PORT=', config.DB_PORT)"
+
+# B. 挂载本地 config.py（内容一样，应该和 A 相同）
+docker run --rm --entrypoint python -v $(pwd)/config.py:/app/config.py:ro \
+  library-service:0.4 -c "import config; print('DB_PORT=', config.DB_PORT)"
+
+# C. 挂载 + 环境变量，看谁赢
+docker run --rm --entrypoint python -v $(pwd)/config.py:/app/config.py:ro \
+  -e DB_PORT=1 library-service:0.4 \
+  -c "import config; print('DB_PORT=', config.DB_PORT)"</pre></div>
+<pre class="out">DB_PORT= 3306
+DB_PORT= 3306
+DB_PORT= 1</pre>
+<p><b>环境变量赢。</b>因为 <code class="inline">config.py</code> 写的是 <code class="inline">os.getenv("DB_PORT", 3306)</code>——<b>先读环境变量，没有才用默认值</b>。挂载进去的那份文件只决定「默认值是多少」，盖不掉已存在的环境变量。</p>
+<p>想彻底证实，就改挂载文件里的默认值：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cp config.py /tmp/config_demo.py
+echo 'DB_PORT = 9999' &gt;&gt; /tmp/config_demo.py
+docker run --rm --entrypoint python -v /tmp/config_demo.py:/app/config.py:ro \
+  library-service:0.4 -c "import config; print(config.DB_PORT)"</pre></div>
+<pre class="out">9999</pre>
+<div class="note" style="font-size:13.5px"><b>三个数各归各的：</b>不挂载得 <code class="inline">3306</code>（镜像里的默认值）→ 挂一份默认值 9999 的文件、不给 <code class="inline">-e</code>，得 <code class="inline">9999</code> → 再给 <code class="inline">-e DB_PORT=1</code>，得 <code class="inline">1</code>。<b>优先级：环境变量 &gt; 挂载文件里的默认值。</b>所以「挂载 vs 环境变量」没有统一答案，<b>取决于代码怎么读</b>——先看 <code class="inline">config.py</code> 这一行再下结论。</div>
+<div class="warn"><b>为什么这里写 <code class="inline">--entrypoint python</code>，而不是直接 <code class="inline">python -c "..."</code>？</b><br>
+<code class="inline">library-service:0.4</code> 的 <code class="inline">CMD</code> 是 <code class="inline">["python","main.py"]</code>，直接写 <code class="inline">python -c "..."</code> 会把它<b>整体替换</b>掉，所以能跑；<b>但换成用 <code class="inline">ENTRYPOINT</code> 构建的镜像就不行</b>——参数是<b>接在后面</b>的，会变成 <code class="inline">python main.py python -c "..."</code>。<br>
+<code class="inline">--entrypoint</code> <b>对两种镜像都成立</b>，所以教材统一用它。</div></details><details><summary>7. 验证 .env 没有被复制进镜像</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm library-service:0.4 ls -a /app</pre></div><p><b>如果列出的内容里有 .env，说明 .dockerignore 漏了。</b>没有就对了。这是每次交付前都该跑一遍的自查。</p></details><details><summary>8. 把整个 D035 项目打成镜像，用 host.docker.internal 连宿主 MySQL 跑通 show</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:1.0 .
 docker run --rm -e DB_HOST=host.docker.internal -e DB_PORT=3306 \
   -e DB_PASS=你的本机密码 \
   -e REDIS_URL=redis://host.docker.internal:6379/0 \
-  library-service:1.0 python main.py show 1</pre></div><p>这次连的是 Mac 上 Homebrew 那个 MySQL（3306），不是容器。<b>两种连法都试过，你就理解「网络命名空间」这件事了。</b></p></details>
+  library-service:1.0 python main.py show 1</pre></div><p>这次连的是 Mac 上 Homebrew 那个 MySQL（3306），不是容器——练习 5 起的 libdb 占的是宿主 <code class="inline">3307</code>（<code class="inline">-p 3307:3306</code>）。<b>两套实例里都有 <code class="inline">library_service</code>，端口才是身份证</b>；两种连法都试过，你就理解「网络命名空间」这件事了。</p></details>
 </section>
 
 <section>

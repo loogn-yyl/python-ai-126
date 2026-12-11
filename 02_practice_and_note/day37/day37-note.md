@@ -32,6 +32,7 @@ FROM / WORKDIR / COPY / RUN / ENV / EXPOSE / CMD / ENTRYPOINT
 ## 容器里连宿主
 - `host.docker.internal:端口`；容器里的 127.0.0.1 指容器自己
 - 实测：MySQL `-e DB_HOST=host.docker.internal -e DB_PORT=3306`；Redis `-e REDIS_URL=redis://host.docker.internal:6379/0`
+- 3306 = 宿主 Homebrew 那个 MySQL（库是手建的）；3307 = libdb 容器（`-p 3307:3306`）。两套实例里都有 `library_service`，看端口才知道连的是谁
 - 报错对照：`Unknown database` = 连上了但库不存在；`Connection refused` = 服务/端口不通（Redis 忘传 REDIS_URL 就是 111）
 
 ## pits 总结
@@ -54,12 +55,3 @@ FROM / WORKDIR / COPY / RUN / ENV / EXPOSE / CMD / ENTRYPOINT
 - [x] /app 无 .env、无 .venv
 - [x] 删容器重建后 t_demo 仍在
 - [x] 笔记写清 exec/shell 区别 + 数据库必须挂卷的原因
-
-## 踩坑总结
-| # | 坑 | 复现出的证据 | 根因 | 修法 |
-| --- | --- | --- | --- | --- |
-| 1 | COPY . . 在依赖前 | bad 改一行→2.729s；good →0.468s | 上下文变了，后面所有层（含装依赖）全失效 | 依赖清单先 COPY，源码最后 COPY |
-| 2 | 容器里监听 127.0.0.1 | 宿主 56/reset、0.0.0.0→200、容器内 200 | 127.0.0.1 指容器自己，-p 转的是容器 IP | --host 0.0.0.0 |
-| 3 | .dockerignore 漏 .env | v1 cat 出密码；v2 无 | 构建上下文是 .gitignore 之外的另一个视野 | 构建前排除 + 重建 + 交付前 ls -a /app 自查 |
-| 4 | 没 rebuild / 旧标签 | 改码后仍 v1；老 tag 永远是旧快照 | 镜像不可变，tag 只是指针 | 新 tag 递增，run 写清 tag |
-| 5 | shell 形式 CMD | 0.114s/0 vs 10.174s/137 | PID1 是 sh，信号收不到也转不了 | exec 形式，或 sh -c "exec ..." | 

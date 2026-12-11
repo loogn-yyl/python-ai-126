@@ -143,7 +143,7 @@ SELECT * FROM t_demo;"
 
 # 2) 删掉容器
 docker rm -f libdb
-docker volume ls | grep libdb_date
+docker volume ls | grep libdb_data
 docker ps -a --filter name=libdb
 
 # 3) 用完全相同的参数重建
@@ -240,6 +240,7 @@ cat: /app/.env: No such file or directory
 ```
 
 8. 把整个 D035 项目打成镜像，用 host.docker.internal 连宿主 MySQL 跑通 show
+（本节所有 `3306` 都是宿主 Homebrew MySQL，库是本节那条 CREATE DATABASE 手建的；练习 5 的 libdb 占宿主 `3307`，里面也有一份 `library_service`——两套实例，看端口认人）
 - 确认宿主服务在跑：
 ```
 mysqladmin ping -h 127.0.0.1 -P 3306 -uroot -p
