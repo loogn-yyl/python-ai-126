@@ -147,7 +147,7 @@ docker run -d --name libcache -p 6380:6379 \
 # 3. 起应用（记得先等数据库起来）
 docker run -d --name libapp -p 8000:8000 \
   -e DB_HOST=host.docker.internal -e DB_PORT=3307 \
-  -e REDIS_HOST=host.docker.internal -e REDIS_PORT=6380 \
+  -e REDIS_URL=redis://host.docker.internal:6380/0 \
   library-service:1.0</pre></div><p>三条命令，你抄在一个 shell 脚本里也能用。但有三件事脚本管不了：</p><table>
 <tr><th>问题</th><th>脚本能做到吗</th></tr>
 <tr><td>第三条必须在第一条<b>就绪之后</b>跑（不是启动之后）</td><td>不能，脚本只会 sleep 几秒碰运气</td></tr>
@@ -236,8 +236,7 @@ docker compose down         # 停并删除容器和网络（卷保留）</pre></
       DB_HOST: db
       DB_PORT: "3306"
       DB_PASS: book1234
-      REDIS_HOST: cache
-      REDIS_PORT: "6379"
+      REDIS_URL: redis://cache:6379/0
     depends_on:
       db:
         condition: service_healthy
@@ -337,7 +336,7 @@ depends_on: [db] 只等「启动」，不等「就绪」
 ## 踩过的坑
 1. ...</pre></div><h3>验收标准：五条全过</h3><ul class="task">
 <li><code class="inline">docker compose up -d</code> 一条命令能起 db / cache / app 三个容器，<code class="inline">ps</code> 里全部 Up</li>
-<li>app 里的配置写的是 <code class="inline">DB_HOST=db</code>、<code class="inline">REDIS_HOST=cache</code>，<b>没有任何 127.0.0.1</b></li>
+<li>app 里的配置写的是 <code class="inline">DB_HOST=db</code>、<code class="inline">REDIS_URL=redis://cache:6379/0</code>，<b>没有任何 127.0.0.1</b></li>
 <li><code class="inline">compose logs --timestamps</code> 中 app 的首行晚于 db 的 ready（condition 生效）</li>
 <li><code class="inline">compose down</code> 再 <code class="inline">up</code> 后数据还在（没加 -v）</li>
 <li>笔记里写清 <code class="inline">depends_on</code> 为什么不够，以及三种地址各什么时候用</li>

@@ -192,8 +192,7 @@ WORKDIR /app
 
 # 先只复制依赖清单，再装依赖——这一步是为了让缓存命中（下一节讲）
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-      -i https://pypi.tuna.tsinghua.edu.cn/simple
+RUN pip install --no-cache-dir -r requirements.txt
 
 # 依赖装完，再复制源码
 COPY . .
@@ -205,22 +204,222 @@ CMD ["python", "main.py"]</pre></div><h3>逐行说清为什么这么写</h3><tab
 <tr><td><code class="inline">python:3.12-slim</code></td><td>不带 slim 的完整版约 1 GB，slim 约 130 MB。你不需要编译器</td></tr>
 <tr><td><code class="inline">PYTHONUNBUFFERED=1</code></td><td>不加的话 print 会攒着，<code class="inline">docker logs</code> 半天没输出</td></tr>
 <tr><td><code class="inline">COPY requirements.txt .</code></td><td><b>只复制一个文件</b>，后面改代码不会让这层失效</td></tr>
-<tr><td><code class="inline">-i 清华源</code></td><td>不加的话 pip 走国外，慢到以为卡死</td></tr>
+
 <tr><td><code class="inline">--no-cache-dir</code></td><td>不缓存 wheel，镜像小几十 MB</td></tr>
 <tr><td><code class="inline">COPY . .</code></td><td>放在依赖之后，源码改动才只重建这一层</td></tr>
-</table><h3>构建</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:0.1 .</pre></div><pre class="out">[+] Building 42.7s (10/10) FINISHED
- =&gt; [1/5] FROM docker.io/library/python:3.12-slim
- =&gt; [2/5] WORKDIR /app
- =&gt; [3/5] COPY requirements.txt .
- =&gt; [4/5] RUN pip install --no-cache-dir -r requirements.txt
- =&gt; [5/5] COPY . .
- =&gt; exporting to image
- =&gt; =&gt; naming to docker.io/library/library-service:0.1</pre><p><code class="inline">-t 名字:标签</code> 是给镜像起名，<code class="inline">.</code> 是「用当前目录当构建上下文」——<b>那个点不能漏</b>，漏了会报 <code class="inline">requires exactly 1 argument</code>。</p><p>构建上下文的意思是：<b>只有当前目录下的文件，才能被 <code class="inline">COPY</code> 复制进镜像</b>。所以 <code class="inline">COPY ../xxx</code> 是不行的，会报 <code class="inline">forbidden path outside the build context</code>。</p><h3>跑起来验证</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm \
+</table><h3>构建</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:0.1 .</pre></div><pre class="out">[+] Building 14.5s (10/10) FINISHED                        docker:orbstack
+ =&gt; [internal] load build definition from Dockerfile                    0.0s
+ =&gt; =&gt; transferring dockerfile: 452B                                   0.0s
+ =&gt; [internal] load metadata for docker.io/library/python:3.12-slim     0.0s
+ =&gt; [internal] load .dockerignore                                       0.0s
+ =&gt; =&gt; transferring context: 2B                                        0.0s
+ =&gt; [1/5] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805…     0.6s
+ =&gt; [internal] load build context                                       0.0s
+ =&gt; =&gt; transferring context: 62.28kB                                    0.0s
+ =&gt; [2/5] WORKDIR /app                                                  0.2s
+ =&gt; [3/5] COPY requirements.txt .                                       0.0s
+ =&gt; [4/5] RUN pip install --no-cache-dir -r requirements.txt           12.3s
+ =&gt; [5/5] COPY . .                                                     0.0s
+ =&gt; exporting to image                                                  1.2s
+ =&gt; =&gt; naming to docker.io/library/library-service:0.1                 0.0s
+ =&gt; =&gt; unpacking to docker.io/library/library-service:0.1              0.2s</pre><p><code class="inline">-t 名字:标签</code> 是给镜像起名，<code class="inline">.</code> 是「用当前目录当构建上下文」——<b>那个点不能漏</b>，漏了会报 <code class="inline">requires exactly 1 argument</code>。</p><p>构建上下文的意思是：<b>只有当前目录下的文件，才能被 <code class="inline">COPY</code> 复制进镜像</b>。所以 <code class="inline">COPY ../xxx</code> 是不行的，会报 <code class="inline">forbidden path outside the build context</code>。</p>
+
+<p>这张输出里有四行值得盯，它们各自回答一个问题：</p>
+<table style="margin-top:12px">
+<tr><th>这行</th><th>说明什么</th></tr>
+<tr><td><code class="inline">load metadata ... 0.0s</code></td><td><b>基础镜像已经在本地</b>，不需要再去 Docker Hub 解析标签——这正是上一节「先单独 <code class="inline">docker pull</code> 再 build」的收益。第一次失败时这行要花 30 秒并报错</td></tr>
+<tr><td><code class="inline">load .dockerignore</code> + <code class="inline">transferring context: 2B</code></td><td><code class="inline">.dockerignore</code> 只有 <b>2 字节</b>，等于没有这个文件——所以下面的 <code class="inline">COPY . .</code> 会把目录里<b>所有</b>东西都搬进去</td></tr>
+<tr><td><code class="inline">transferring context: 62.28kB</code></td><td>整个构建上下文只有 62 KB，说明 <b>没有把 .venv 拖进来</b>（这个项目的 venv 在仓库根 <code class="inline">~/python-learn/.venv</code>，不在 <code class="inline">database-service/</code> 里）。体积正常</td></tr>
+<tr><td><code class="inline">RUN pip install ... 12.3s</code></td><td>全流程最慢的一层，四个依赖都是在这一步下载安装的</td></tr>
+</table>
+<div class="note" style="font-size:13.5px">如果你把 <code class="inline">.venv</code> 建在了项目目录里，<code class="inline">COPY . .</code> 会把它整个搬进镜像，体积立刻涨到 300 MB 以上，而且容器里跑的是 Mac 的二进制。下一节就是拿 <code class="inline">.dockerignore</code> 治这个。</div><h3>跑起来验证</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm \
   -e DB_HOST=host.docker.internal -e DB_PORT=3307 \
   -e DB_PASS=book1234 \
-  library-service:0.1 show</pre></div><pre class="out">id=1  三体                 库存 4
-id=2  数据库系统概念        库存 2
-...（12 行）</pre><p><b><code class="inline">host.docker.internal</code> 是这里的关键。</b>容器里的 <code class="inline">127.0.0.1</code> 指的是<b>容器自己</b>，不是你的 Mac。要连宿主上的服务，用这个特殊域名（Docker Desktop / OrbStack 都支持）。</p><p>如果连的是<b>另一个容器</b>（比如 libdb），就不写这个，写容器名——明天讲 compose 时会展开。</p><div class="ok"><b>这一步成功，意味着你的项目已经「可以搬走」了。</b>换一台装了 Docker 的机器，只要有这个镜像，就能跑起来，不需要装 Python、不需要 pip install。</div>
+  -e REDIS_URL=redis://host.docker.internal:6379/0 \
+  library-service:0.1 python main.py show 1</pre></div><pre class="out">[缓存未命中] 从数据库读 book:1，写入 TTL=303s
+《三体》 刘慈欣  库存 3  定价 23.00  出版社 重庆出版社</pre>
+<p><b>第一行是缓存日志，不是报错。</b>它说明容器里的代码<b>真的连上了你 Mac 上的 Redis</b>：先查缓存、没查到，于是去 MySQL 读，再把结果写回 Redis（TTL 5 分钟）。</p>
+<p>同一条命令<b>再跑一次</b>，第一行会变成：</p>
+<pre class="out">[缓存命中] book:1</pre>
+<p><code class="inline">service.py</code> 里一共五条这样的日志，<b>看到哪个前缀就知道代码走到了哪一层</b>：</p>
+<table style="margin-top:12px">
+<tr><th>日志</th><th>含义</th></tr>
+<tr><td><code class="inline">[缓存命中] book:1</code></td><td>Redis 里有，直接返回，<b>没碰数据库</b></td></tr>
+<tr><td><code class="inline">[缓存未命中] 从数据库读 book:1，写入 TTL=303s</code></td><td>Redis 里没有，查库后回写；<code class="inline">303</code> = 300 基础 TTL + 随机抖动，<b>每次数字都不一样</b></td></tr>
+<tr><td><code class="inline">[等锁复用] book:1</code></td><td>没抢到锁，等别的请求查完再读缓存（防击穿）</td></tr>
+<tr><td><code class="inline">[空值缓存] book:999</code></td><td>这条数据不存在，把「没有」也缓存起来（防穿透）</td></tr>
+<tr><td><code class="inline">[缓存失效] 已删除 book:1</code></td><td><code class="inline">borrow</code> / <code class="inline">return</code> 提交成功后删缓存，<b>先库后缓存</b></td></tr>
+</table>
+<div class="note" style="font-size:13.5px"><b><code class="inline">--rm</code> 每次都换一个新容器，缓存却还在</b>——因为 Redis 跑在宿主机上，不在容器里。容器是可以随时丢弃的，<b>状态要放在容器外面</b>（Redis、MySQL、卷）。这就是第 4 节数据卷的同一个道理。</div>
+<div class="note" style="font-size:13.5px"><code class="inline">show</code> 是<b>看一本书</b>，必须给 <code class="inline">book_id</code>；想看排行榜用 <code class="inline">python main.py top</code>（默认前 5 名）。上面这行库存是 <code class="inline">3</code>，因为 D036 练习 8 跑过 <code class="inline">borrow 3 1</code> 借走了一本；<b>刚 <code class="inline">seed</code> 完没借过是 <code class="inline">4</code></b>。<b>数字会变，字段形状不会变。</b></div>
+<div class="warn"><b>只给 <code class="inline">DB_*</code> 不够，还要给 <code class="inline">REDIS_URL</code>。</b>漏了它，容器里跑 <code class="inline">show</code> 会立刻抛出连接错误：</div>
+<pre class="out">redis.exceptions.ConnectionError: Error 111 connecting to 127.0.0.1:6379. Connection refused.</pre>
+<div class="note" style="font-size:13.5px">完整 traceback 从 <code class="inline">main.py → service.py → cache.py → self.r.get</code> 一路下来，<b>最后一行就是这句</b>。它连的是 <code class="inline">127.0.0.1:6379</code>——<b>容器自己的 6379，那里什么都没跑</b>。你 Mac 上的 Redis 在宿主，容器看不见。</div>
+<p><b>为什么不是 <code class="inline">-e REDIS_HOST=...</code>？</b>因为 <code class="inline">config.py</code> 里只有一条：</p>
+<div class="codebox run dev" data-run="config.py"><button class="copy">复制</button><pre>REDIS_URL = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")</pre></div>
+<p>它读的是<b>一整条 URL</b>，不像 <code class="inline">DB_*</code> 拆成主机、端口、密码几个变量。<b>写 <code class="inline">REDIS_HOST</code> 不会报错，只会被忽略</b>，然后落到默认值 <code class="inline">127.0.0.1:6379</code>——这就是上面那个 <code class="inline">Error 111</code> 的来源。<b>环境变量名必须对着代码核，不能照着 <code class="inline">DB_*</code> 的形状猜。</b></p>
+<table style="margin-top:12px">
+<tr><th>要连谁</th><th><code class="inline">REDIS_URL</code> 怎么写</th></tr>
+<tr><td>Mac 上的 Redis（6379）</td><td><code class="inline">redis://host.docker.internal:6379/0</code></td></tr>
+<tr><td>D036 起的 <code class="inline">libcache</code>（宿主 6380）</td><td><code class="inline">redis://host.docker.internal:6380/0</code></td></tr>
+<tr><td>compose 里的服务名（明天 D038）</td><td><code class="inline">redis://cache:6379/0</code></td></tr>
+</table>
+
+<div class="warn"><b>Redis 通了，MySQL 却可能连不上。</b>同一个 <code class="inline">host.docker.internal</code>，换个端口就报：</div>
+<pre class="out">pymysql.err.OperationalError: (2003, "Can't connect to MySQL server on
+'host.docker.internal' ([Errno 111] Connection refused)")</pre>
+<p><b>先读一个信号：这次 Redis 没报错。</b><code class="inline">service.py</code> 里是<b>先查缓存、再查库</b>，能走到 SQLAlchemy 那一行，说明 <code class="inline">host.docker.internal:6379</code> 已经连上了。<b>所以域名解析和网络通路都是好的，问题只在 3307 这个端口上没有服务在听。</b></p>
+<p>别急着改代码。按顺序查三件事：</p>
+<table style="margin-top:12px">
+<tr><th>顺序</th><th>命令</th><th>看什么</th></tr>
+<tr><td>1</td><td><code class="inline">docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'</code></td><td><b>必须带 <code class="inline">-a</code></b>：不带只列运行中的，容器停了就是一片空白，看不出是「停了」还是「删了」。看 <code class="inline">STATUS</code> 是 <code class="inline">Up</code> 还是 <code class="inline">Exited</code>，以及 <code class="inline">PORTS</code> 写的是 <b>3307-&gt;3306/tcp</b> 还是 <b>3306-&gt;3306/tcp</b></td></tr>
+<tr><td>2</td><td><code class="inline">lsof -nP -iTCP:3307 -sTCP:LISTEN</code></td><td>宿主 3307 有没有进程在听。没有输出 = 这个端口是空的</td></tr>
+<tr><td>3</td><td><code class="inline">docker run --rm alpine sh -c "nc -zv host.docker.internal 3307"</code></td><td>从容器里实测一次，<code class="inline">Connection refused</code> 就是「通到机器了，但端口没人接」</td></tr>
+</table>
+<p>最常见的一种：<b>容器发布的是 3306，命令里填的却是 3307。</b></p>
+<table style="margin-top:12px">
+<tr><th>关系</th><th>数值</th></tr>
+<tr><td>容器里 MySQL 自己听的端口（固定）</td><td><b>3306</b></td></tr>
+<tr><td><code class="inline">-p 3307:3306</code> 之后，<b>宿主机</b>开放的端口</td><td><b>3307</b></td></tr>
+<tr><td>所以 <code class="inline">DB_PORT</code> 该填</td><td><b>3307</b>（宿主机端口，不是容器里的 3306）</td></tr>
+</table>
+<div class="note" style="font-size:13.5px"><b><code class="inline">DB_PORT</code> 跟的是 <code class="inline">-p</code> 冒号左边那个数。</b>冒号右边永远是容器自己的 3306，跟宿主无关。如果当初起 <code class="inline">libdb</code> 时写的是 <code class="inline">-p 3306:3306</code>，那宿主 3307 上什么都没有，填 3307 必然 refused。</div>
+<p>查完先分两种情况，<b>别一上来就 <code class="inline">docker rm -f</code></b>：</p>
+<table style="margin-top:12px">
+<tr><th>STATUS</th><th>含义</th><th>怎么做</th></tr>
+<tr><td><b>Exited</b></td><td>容器只是<b>停了</b>，<b>数据和端口映射都还在</b>（可写层没删）</td><td><code class="inline">docker start libdb</code>，然后 <code class="inline">docker port libdb</code> 确认映射</td></tr>
+<tr><td><b>根本没这一行</b></td><td>容器已被 <code class="inline">rm</code> 掉，<b>数据一起没了</b></td><td>按下面重建，再 <code class="inline">seed</code> 补数据</td></tr>
+<tr><td><b>Up</b> 但端口是 <code class="inline">3306-&gt;3306</code></td><td>起了，但发布端口和 <code class="inline">DB_PORT</code> 对不上</td><td>只能重建（<code class="inline">-p</code> 不能改），数据会丢</td></tr>
+</table>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker ps -a --filter name=libdb
+docker start libdb
+docker port libdb</pre></div><pre class="out">libdb
+3306/tcp -&gt; 0.0.0.0:3307
+3306/tcp -&gt; [::]:3307</pre>
+<p><code class="inline">docker port</code> 这两行说明映射好在<b>两张网卡</b>上：<code class="inline">0.0.0.0</code>（IPv4）和 <code class="inline">[::]</code>（IPv6）。宿主机任一地址都能进，容器里走 <code class="inline">host.docker.internal:3307</code> 也能进。</p>
+<div class="note" style="font-size:13.5px"><b>启动要等几秒。</b><code class="inline">docker start</code> 返回的是「容器进程起来了」，不是「MySQL 能接受了」——数据目录要重新打开、崩溃恢复可能还在跑。<b>马上连可能还是 <code class="inline">refused</code>，等 5–10 秒或隔几秒重试一次。</b>想确认就 <code class="inline">docker logs libdb --tail 5</code>，看到 <code class="inline">ready for connections</code> 才算真的好了。</div>
+<div class="ok"><b>这一步顺手验证了一件第 4 节要用的事：<code class="inline">stop</code> 之后再 <code class="inline">start</code>，数据还在。</b>因为容器的可写层跟着容器本身走，只有 <code class="inline">docker rm</code> 才删。<b>停 ≠ 删</b>——这就是为什么检查时要先看 <code class="inline">STATUS</code>，别急着 <code class="inline">rm -f</code>。</div>
+<p>容器被 <code class="inline">rm</code> 掉了、或者端口发布错了，就重建（<b>数据会跟着旧容器一起没，所以这一步正好接第 4 节的数据卷</b>）：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker rm -f libdb
+docker run -d --name libdb -p 3307:3306 \
+  -e MYSQL_ROOT_PASSWORD=book1234 \
+  -e MYSQL_DATABASE=library_service \
+  mysql:8.4</pre></div>
+<p>起来后先补数据，再跑 <code class="inline">show</code>：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day35/database-service
+DB_HOST=127.0.0.1 DB_PORT=3307 DB_PASS=book1234 python main.py seed</pre></div>
+<div class="warn"><b>口诀：<code class="inline">host.docker.internal</code> 只是「宿主机」的别名，它通 ≠ 这个端口有服务。</b><br>
+<code class="inline">Connection refused</code> = 对方机器在，端口没人接（<b>服务没起 / 端口号不对</b>）；<br>
+<code class="inline">i/o timeout</code> 或 <code class="inline">Name or service not known</code> = 根本没通到那台机器（<b>网络或域名问题</b>）。<br>
+看到 <code class="inline">refused</code> 就别去查 Dockerfile 和环境变量名了，去查端口。</div>
+
+<div class="warn"><b>镜像名后面必须写全 <code class="inline">python main.py show 1</code>。这里有两层错法，报错完全不同：</b><br><br><b>① 只写 <code class="inline">show</code>（少了 <code class="inline">python main.py</code>）</b>——Docker 层找不到程序：<br>
+<code class="inline">exec: "show": executable file not found in $PATH</code><br>
+原因：<b>镜像名之后的一切会整体替换 Dockerfile 里的 <code class="inline">CMD</code>，而不是追加。</b>你的 <code class="inline">CMD</code> 是 <code class="inline">["python", "main.py"]</code>，传一个 <code class="inline">show</code> 就把这两段全顶掉，Docker 于是去找一个名叫 <code class="inline">show</code> 的可执行文件——容器里当然没有。<br><br><b>② 写全了但漏掉 <code class="inline">1</code></b>——程序已经跑起来，是 argparse 在抱怨：<br>
+<code class="inline">usage: main.py show [-h] book_id</code><br>
+<code class="inline">main.py show: error: the following arguments are required: book_id</code><br>
+<b>这两种错误要分清：<code class="inline">exec: ... not found</code> = 根本没进到程序里；<code class="inline">usage: ...</code> = 进了程序但参数不对。</b></div>
+<p>想让参数能「接在后面」，把最后一行从 <code class="inline">CMD</code> 换成 <code class="inline">ENTRYPOINT</code>：</p>
+<div class="codebox run dev" data-run="Dockerfile"><button class="copy">复制</button><pre>ENTRYPOINT ["python", "main.py"]</pre></div>
+<p>改完要重新 <code class="inline">docker build</code>。之后 <code class="inline">library-service:0.1 show 1</code> 就等于 <code class="inline">python main.py show 1</code>，<code class="inline">borrow 3 1</code> 也能直接接在镜像名后面。<b>代价是这套启动命令从此不好覆盖</b>——这就是第 2 节表里「<code class="inline">CMD</code> 可被覆盖、<code class="inline">ENTRYPOINT</code> 不易被覆盖」的实际含义。本项目继续用 <code class="inline">CMD</code>，命令写全就行。</p><p><b><code class="inline">host.docker.internal</code> 是这里的关键。</b>容器里的 <code class="inline">127.0.0.1</code> 指的是<b>容器自己</b>，不是你的 Mac。要连宿主上的服务，用这个特殊域名（Docker Desktop / OrbStack 都支持）。</p><p>如果连的是<b>另一个容器</b>（比如 libdb），就不写这个，写容器名——明天讲 compose 时会展开。</p><div class="ok"><b>这一步成功，意味着你的项目已经「可以搬走」了。</b>换一台装了 Docker 的机器，只要有这个镜像，就能跑起来，不需要装 Python、不需要 pip install。</div>
+
+<h3>构建卡在 <code class="inline">load metadata</code>，先分清是哪一层</h3>
+<p>第一次 <code class="inline">docker build</code> 很可能直接红。两种常见形态，<b>都不是你 Dockerfile 写错了</b>：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:0.1 .</pre></div>
+<p><b>形态一 · 网关返 502</b></p>
+<pre class="out">[+] Building 30.1s (2/2) FINISHED
+ =&gt; [internal] load build definition from Dockerfile                     0.0s
+ =&gt; =&gt; transferring dockerfile: 503B                                    0.0s
+ =&gt; ERROR [internal] load metadata for docker.io/library/python:3.12-slim   30.0s
+ERROR: failed to build: failed to solve: python:3.12-slim: failed to resolve
+source metadata ... Head "https://registry-1.docker.io/v2/library/python/
+manifests/3.12-slim": Bad Gateway</pre>
+<p><b>形态二 · 换令牌超时</b></p>
+<pre class="out">[+] Building 31.1s (2/2) FINISHED
+ =&gt; ERROR [internal] load metadata for docker.io/library/python:3.12-slim   31.0s
+ERROR: failed to build: failed to solve: failed to fetch anonymous token:
+Get "https://auth.docker.io/token?scope=repository%3Alibrary%2Fpython%3Apull
+&amp;service=registry.docker.io": dial tcp 108.160.167.148:443: i/o timeout</pre>
+<p>两种都卡在 <code class="inline">[internal] load metadata</code>。这一步是 BuildKit 在执行 <code class="inline">FROM</code> <b>之前</b>，先去 Docker Hub 问「<code class="inline">python:3.12-slim</code> 这个标签对应哪一层」——而取清单得先向 <code class="inline">auth.docker.io</code> 换一个匿名令牌。<b>这一步没过，Dockerfile 第一行都还没开始执行</b>，所以别去改 <code class="inline">RUN</code>、别去改依赖。</p>
+<table style="margin-top:12px">
+<tr><th>报错关键词</th><th>卡在哪个域名</th><th>性质与对策</th></tr>
+<tr><td><code class="inline">Bad Gateway</code> / 502</td><td><code class="inline">registry-1.docker.io</code></td><td>网关瞬时故障，<b>原命令重跑通常就过</b></td></tr>
+<tr><td><code class="inline">failed to fetch anonymous token</code> / <code class="inline">i/o timeout</code></td><td><code class="inline">auth.docker.io</code></td><td>换令牌这步就不通，<b>重试基本无效，要换通道</b></td></tr>
+</table>
+<p>第二种更要紧：报错里那个 <code class="inline">108.160.167.148</code> <b>根本不是 Docker 的地址</b>，是域名被污染后返回的假 IP——所以它超时，而 <code class="inline">registry-1.docker.io</code> 未必超时。花三秒确认一下：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>dig +short auth.docker.io
+dig +short auth.docker.io @223.5.5.5</pre></div>
+<p>两条结果不一样，就是解析被污染——本机拿到假 IP，<code class="inline">@223.5.5.5</code> 那条拿到真 IP。这时候有两条路：<b>把解析修好、继续直连</b>（推荐，Dockerfile 一个字不用改），或者<b>绕开 docker.io、走镜像站</b>（见下一条）。先试直连，修不好再绕。</p>
+
+<p style="font-size:15px;margin-top:20px"><b>直连方案：修好 <code class="inline">auth.docker.io</code> 的解析</b></p>
+<p>用报错里那个一模一样的地址，三秒测通不通：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" --max-time 8 "https://auth.docker.io/token?scope=repository:library/python:pull&amp;service=registry.docker.io"</pre></div>
+<table style="margin-top:12px">
+<tr><th>返回值</th><th>含义</th><th>下一步</th></tr>
+<tr><td><code class="inline">200 1.x s</code></td><td>令牌服务可达</td><td>直接 <code class="inline">docker pull python:3.12-slim</code>，大概率就过了</td></tr>
+<tr><td><code class="inline">000 8.x s</code></td><td><code class="inline">000</code> = 连响应都没拿到，超时</td><td>改 DNS（下面第 1 步）</td></tr>
+<tr><td><code class="inline">401</code> / <code class="inline">400</code></td><td>网络是通的，只是参数不被接受</td><td>也算通，可以 pull</td></tr>
+</table>
+<p><b>第 1 步 · 换 DNS（最可能有效）</b>：系统设置 → 网络 → 当前连接 → 详细信息 → DNS，加两条 <code class="inline">223.5.5.5</code>（阿里）和 <code class="inline">119.29.29.29</code>（腾讯），应用后刷缓存：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>sudo dscacheutil -flushcache
+sudo killall -HUP mDNSResponder</pre></div>
+<p>再跑一次 <code class="inline">dig +short auth.docker.io</code>，返回的应该是 Docker 的真实地址（形如 <code class="inline">44.208.x.x</code> / <code class="inline">52.x.x.x</code>），而不是 <code class="inline">108.160.x.x</code> 这种。</p>
+<p><b>第 2 步 · 有代理就交给 OrbStack</b>：Settings → Network，把 HTTP / HTTPS 代理填成本机代理端口（Clash 常见 <code class="inline">7890</code>，Surge 常见 <code class="inline">6152</code>），应用后重启 Docker。Docker 拉镜像走的是 Linux 虚拟机，<b>不自动吃你的终端 <code class="inline">export https_proxy</code></b>，必须在 OrbStack 里单独配。</p>
+<p><b>第 3 步 · 兜底写 hosts</b>：把真实 IP 固定下来。缺点是 IP 会变、且只治这一个域名，属于临时手段：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>echo "44.208.254.194 auth.docker.io" | sudo tee -a /etc/hosts</pre></div>
+<div class="note" style="font-size:13.5px"><b>顺序别倒过来：</b>先测 <code class="inline">curl</code> → 换 DNS → 上代理 → 最后才 hosts。<b>如果三步都不通，说明是网络层封了 443</b>，直连这条路就是走不通的，别耗——直接看下一条的镜像站方案。</div>
+
+<p style="font-size:15px;margin-top:20px"><b>绕开方案：把 <code class="inline">FROM</code> 改成镜像站地址</b></p>
+
+
+<p>只改第一行，其余一个字不动：</p>
+<div class="codebox run dev" data-run="Dockerfile"><button class="copy">复制</button><pre># Dockerfile
+FROM docker.m.daocloud.io/library/python:3.12-slim
+
+# 不让 Python 往磁盘写 .pyc，也不缓冲输出（日志能立刻看到）
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# 先只复制依赖清单，再装依赖——这一步是为了让缓存命中（下一节讲）
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 依赖装完，再复制源码
+COPY . .
+
+EXPOSE 8000
+
+CMD ["python", "main.py"]</pre></div>
+<p><b>两个要点，别搞错：</b></p>
+<table style="margin-top:12px">
+<tr><th>要点</th><th>为什么</th></tr>
+<tr><td>地址要带 <code class="inline">/library/</code></td><td><code class="inline">python</code> 是 Docker Hub 的<b>官方镜像</b>，官方镜像一律挂在 <code class="inline">library/</code> 命名空间下；写成 <code class="inline">docker.m.daocloud.io/python:3.12-slim</code> 会 404</td></tr>
+<tr><td><b>不需要 <code class="inline">docker tag</code></b></td><td>镜像站地址只出现在 <code class="inline">FROM</code> 里，最终镜像名由 <code class="inline">-t library-service:0.1</code> 决定，跟基础镜像叫什么都不相干</td></tr>
+</table>
+<div class="note" style="font-size:13.5px">这跟「先 <code class="inline">docker pull</code> 镜像站再 <code class="inline">docker tag</code> 回标准名」是两条路：那条路是<b>不改 Dockerfile、只给本地补一份基础镜像</b>；这条路是<b>改 Dockerfile 的第一行</b>。两条都行，后一条少两步命令，代价是 Dockerfile 里留下一个不标准的地址。</div>
+<p>改之前先单独验一下这个站通不通，省得白改：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker pull docker.m.daocloud.io/library/python:3.12-slim</pre></div>
+<p>拉下来了再改 Dockerfile，然后照原命令 build。备用站（<b>先 pull 验证，别猜</b>）：</p>
+<table style="margin-top:12px">
+<tr><th>镜像站前缀</th><th>完整写法</th></tr>
+<tr><td><code class="inline">docker.m.daocloud.io</code></td><td><code class="inline">docker.m.daocloud.io/library/python:3.12-slim</code></td></tr>
+<tr><td><code class="inline">docker.1ms.run</code></td><td><code class="inline">docker.1ms.run/library/python:3.12-slim</code></td></tr>
+<tr><td><code class="inline">docker.xuanyuan.me</code></td><td><code class="inline">docker.xuanyuan.me/library/python:3.12-slim</code></td></tr>
+<tr><td><code class="inline">docker.agsv.top</code></td><td><code class="inline">docker.agsv.top/library/python:3.12-slim</code></td></tr>
+</table>
+<div class="note" style="font-size:13.5px">镜像站是别人维护的公益通道，<b>会挂、会限速、今天能用明天可能就 500</b>。所以教材正文永远写标准名 <code class="inline">python:3.12-slim</code>，镜像站只当作「本地网络跑不通时的临时改法」，别把它当成规范写进真正的项目仓库。</div>
+
+<p style="font-size:15px;margin-top:20px"><b>另一条路：不动 Dockerfile，改引擎的镜像加速</b></p>
+<p>镜像站可以配到 Docker 引擎上，这样 <code class="inline">FROM python:3.12-slim</code> 一行不改也能走加速——OrbStack → Settings → Docker → <b>Registry mirrors</b>，填镜像站地址，应用后重启 Docker。好处是 Dockerfile 保持标准写法，坏处是这个设置<b>只在本机生效</b>，换台机器又得配一遍。</p>
+
+<div class="warn"><b>判断口诀，按报错位置分流：</b><br>
+<code class="inline">load metadata</code> + <code class="inline">Bad Gateway</code> → <b>先原命令重跑</b>；<br>
+<code class="inline">load metadata</code> + <code class="inline">auth.docker.io</code> / <code class="inline">i/o timeout</code> → <b>网络或 DNS，改 <code class="inline">FROM</code> 走镜像站或配 registry mirrors，别改 Dockerfile 其它行</b>；<br>
+<code class="inline">RUN pip install</code> 失败 → 依赖版本或 PyPI 网络问题；<br>
+<code class="inline">COPY</code> 报 <code class="inline">forbidden path</code> → 构建上下文或路径问题。<br>
+<b>报错停在哪一层，就只查那一层。</b></div>
 </section>
 
 <section>
@@ -237,6 +436,14 @@ RUN pip install --no-cache-dir -r requirements.txt</pre></div><p>那<b>每改一
 
 <section>
   <h2><span class="n">5</span><code>.dockerignore</code>：别把 .venv 打进去</h2>
+<div class="note" style="font-size:13.5px"><b>先认准 <code class="inline">docker images</code> 的列。</b>新版 Docker（OrbStack 里是 28 以上）不再只有一列 <code class="inline">SIZE</code>：</div>
+<table style="margin-top:12px">
+<tr><th>列</th><th>含义</th></tr>
+<tr><td><code class="inline">DISK USAGE</code></td><td>占硬盘的<b>实际空间</b>，<b>未压缩，且包含与基础镜像共享的层</b>。所以衍生镜像的数字总会比基础镜像大</td></tr>
+<tr><td><code class="inline">CONTENT SIZE</code></td><td>内容本身的<b>压缩后大小</b>，接近 <code class="inline">push</code> / <code class="inline">pull</code> 的传输量</td></tr>
+<tr><td><code class="inline">EXTRA</code> 的 <code class="inline">U</code></td><td><b>In Use</b>：正有容器在用这个镜像。有 <code class="inline">U</code> 的镜像删不掉，得先删容器（D036 那个 <code class="inline">rmi</code> 报 conflict 就是这个）</td></tr>
+</table>
+<div class="note" style="font-size:13.5px">判断「有没有把 .venv 塞进去」，<b>要拿自己的镜像跟基础镜像比</b>：<code class="inline">python:3.12-slim</code> 约 204 MB / 45.7 MB，你的应用镜像 273 MB / 59.7 MB，差的那几十 MB 就是依赖——正常。<b>如果差出几百 MB，才是有大文件被复制进来了。</b>下面这个例子就是那种反例。</div>
 <p>先看现在的镜像有多大：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker images library-service</pre></div><pre class="out">REPOSITORY        TAG   IMAGE ID       CREATED          SIZE
 library-service   0.2   b7c1f0e2a9d3   2 minutes ago    1.21GB</pre><p><b>1.21 GB。</b>而 python:3.12-slim 基础镜像才 130 MB 左右，依赖加起来也就几十 MB。多出来的一个 G 是从哪来的？</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm library-service:0.2 du -sh /app/*</pre></div><pre class="out">4.0K	/app/cache.py
 8.0K	/app/config.py
@@ -268,8 +475,7 @@ library-service   0.2   b7c1f0e2a9d3   6 minutes ago    1.21GB</pre><p><b>1.21 G
 FROM python:3.12 AS builder
 WORKDIR /build
 COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt \
-      -i https://pypi.tuna.tsinghua.edu.cn/simple
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # 阶段二：runtime，干净的基础镜像，只拿结果
 FROM python:3.12-slim
@@ -332,8 +538,7 @@ real	0m0.412s</pre><p>零点几秒就停了，说明 uvicorn 正常收到了 SIG
 <p>做完把关键命令和输出记进笔记。</p><details><summary>1. 给 D035 的项目写一个最小的 Dockerfile，只装依赖、不复制源码</summary><div class="codebox run dev" data-run="Dockerfile"><button class="copy">复制</button><pre>FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-      -i https://pypi.tuna.tsinghua.edu.cn/simple</pre></div><p>这个镜像不能跑业务，但能 build 成功。<b>作用是先验证「依赖装得上」</b>，把网络问题、版本冲突这类麻烦单独隔离出来。</p></details><details><summary>2. 构建它，看体积；再加上 .dockerignore 前后各比一次</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -f Dockerfile.deps -t deps-only:1 .
+RUN pip install --no-cache-dir -r requirements.txt</pre></div><p>这个镜像不能跑业务，但能 build 成功。<b>作用是先验证「依赖装得上」</b>，把网络问题、版本冲突这类麻烦单独隔离出来。</p></details><details><summary>2. 构建它，看体积；再加上 .dockerignore 前后各比一次</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -f Dockerfile.deps -t deps-only:1 .
 docker images deps-only</pre></div><p>应该接近基础镜像 + 依赖的体积（200 MB 上下）。如果超过 500 MB，说明上下文里有大文件没被忽略。</p></details><details><summary>3. 改一行 service.py，连续 build 两次，比较第二次的耗时与 CACHED 数</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t t:1 . | tail -5
 echo "# x" &gt;&gt; service.py
 docker build -t t:2 . | tail -5</pre></div><p>第二次应该是秒级，且多行 <code class="inline">CACHED</code>。如果没变快，检查 <code class="inline">COPY</code> 的顺序。</p></details><details><summary>4. 用 exec 形式写 CMD，验证 docker stop 是秒级</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run -d --name stoptest library-service:0.4 sleep 300
@@ -341,9 +546,11 @@ time docker stop stoptest</pre></div><p><b>这题要对比着做</b>：把 CMD �
 docker run -d --name vtest -p 3310:3306 \
   -e MYSQL_ROOT_PASSWORD=x -v test_data:/var/lib/mysql \
   mysql:8.4</pre></div><p>建表 → <code class="inline">docker rm -f vtest</code> → 重新 run → 查表。数据和 D036 那次的结果正好相反。</p></details><details><summary>6. 用绑定挂载把本地的 config.py 塞进容器，改一次看生效</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm -v $(pwd)/config.py:/app/config.py:ro \
-  -e DB_PORT=1 library-service:0.4 show</pre></div><p>应该连不上——因为 <code class="inline">-e DB_PORT=1</code> 被挂进去的配置覆盖了？<b>不一定</b>，取决于 config.py 是否读环境变量。这题的意义就是让你亲手验证「挂载和环境变量谁优先」。</p></details><details><summary>7. 验证 .env 没有被复制进镜像</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm library-service:0.4 ls -a /app</pre></div><p><b>如果列出的内容里有 .env，说明 .dockerignore 漏了。</b>没有就对了。这是每次交付前都该跑一遍的自查。</p></details><details><summary>8. 把整个 D035 项目打成镜像，用 host.docker.internal 连宿主 MySQL 跑通 show</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:1.0 .
+  -e DB_PORT=1 library-service:0.4 python main.py show 1</pre></div><p>应该连不上——因为 <code class="inline">-e DB_PORT=1</code> 被挂进去的配置覆盖了？<b>不一定</b>，取决于 config.py 是否读环境变量。这题的意义就是让你亲手验证「挂载和环境变量谁优先」。</p></details><details><summary>7. 验证 .env 没有被复制进镜像</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker run --rm library-service:0.4 ls -a /app</pre></div><p><b>如果列出的内容里有 .env，说明 .dockerignore 漏了。</b>没有就对了。这是每次交付前都该跑一遍的自查。</p></details><details><summary>8. 把整个 D035 项目打成镜像，用 host.docker.internal 连宿主 MySQL 跑通 show</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>docker build -t library-service:1.0 .
 docker run --rm -e DB_HOST=host.docker.internal -e DB_PORT=3306 \
-  -e DB_PASS=你的本机密码 library-service:1.0 show</pre></div><p>这次连的是 Mac 上 Homebrew 那个 MySQL（3306），不是容器。<b>两种连法都试过，你就理解「网络命名空间」这件事了。</b></p></details>
+  -e DB_PASS=你的本机密码 \
+  -e REDIS_URL=redis://host.docker.internal:6379/0 \
+  library-service:1.0 python main.py show 1</pre></div><p>这次连的是 Mac 上 Homebrew 那个 MySQL（3306），不是容器。<b>两种连法都试过，你就理解「网络命名空间」这件事了。</b></p></details>
 </section>
 
 <section>
@@ -378,7 +585,7 @@ host.docker.internal:端口
 
 ## 踩过的坑
 1. ...</pre></div><h3>验收标准：五条全过</h3><ul class="task">
-<li><code class="inline">docker images library-service</code> 里有一个 <b>200 MB 左右</b>的镜像（不是 1 GB）</li>
+<li><code class="inline">docker images library-service</code> 的体积比基础镜像只大几十 MB（<b>200–300 MB 量级，不是 1 GB</b>）</li>
 <li>改一行源码后，第二次 <code class="inline">docker build</code> 在 <b>5 秒内</b>完成且出现 <code class="inline">CACHED</code></li>
 <li><code class="inline">docker run --rm library-service:1.0 ls -a /app</code> 的输出里<b>没有 .env、没有 .venv</b></li>
 <li>删掉挂卷的 MySQL 容器重建后，<code class="inline">t_demo</code> 表还在</li>
