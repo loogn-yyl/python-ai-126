@@ -13,10 +13,10 @@
    输出：192.168.97.3    cache
 
 3. 加上 app 服务（build: .），但先不写 depends_on，看它报什么错
-   - 报错验证：
+   - 先复制：`cp compose.yaml compose.yaml.bak`     
+     手动注释掉 depends_on
+   - 重建：
    ```
-   cp compose.yaml compose.yaml.bak
-   # 手动注释掉 depends_on
    docker compose down
    docker compose up -d
    docker compose logs app | tail -5
@@ -78,16 +78,21 @@
    《三体》 刘慈欣  库存 4  定价 23.00  出版社 重庆出版社
 
 7. 删掉 db 的 ports 映射，证明容器之间照样能连
+   - 手动注释：
+   先复制 `cp compose.yaml compose.yaml.bak`     
+   再手动注释 db 下 ports: 和 - "3307:3306" 两行
+   - 重建：
    ```
-   cp compose.yaml compose.yaml.bak
-   # 手动注释 db 下 ports: 和 - "3307:3306" 两行
    docker compose up -d
    docker compose ps
    docker compose exec app python main.py show 1
-   # 恢复
+   ```
+   - 恢复：
+   ```
    mv compose.yaml.bak compose.yaml
    docker compose up -d
    ```
+   - 输出：
    ```
    [+] up 3/3
     ✔ Container libcache Running                                                                                       0.0s
@@ -125,8 +130,9 @@
    libapp  | [boot] db connected, app ready
    ```
    - 清理：
+   看看现在有几行
    ```
-   grep -n "v2" service.py        # 看看现在有几行
+   grep -n "v2" service.py        
    sed -i '' '/^# v2$/d' service.py
    grep -n "v2" service.py || echo "source clean ✓"
    ```
@@ -137,7 +143,7 @@
    ```
    输出：158:# v2，源码已经干净，但容器里仍然有 v2       
    验证：
-   `docker compose exec app grep -n "v2" service.py` 无输出
+   `docker compose exec app grep -n "v2" service.py` 宿主源码无输出
    - 再 --build，镜像才跟上
    ```
    docker compose up -d --build app
