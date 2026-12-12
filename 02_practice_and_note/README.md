@@ -57,6 +57,7 @@
 - [x] [D035] 周复盘与数据服务
 - [x] [D036] Docker 原理与容器
 - [x] [D037] Dockerfile 与数据卷
+- [x] [D038] compose 多容器编排
 
 ## 目录
 
@@ -99,3 +100,4 @@
 | day35 | 周复盘与数据服务 |
 | day36 | Docker 原理与容器 |
 | day37 | Dockerfile 与数据卷 |
+| day38 | compose 多容器编排 |
