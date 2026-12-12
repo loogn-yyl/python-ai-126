@@ -58,6 +58,7 @@
 - [x] [D036] Docker 原理与容器
 - [x] [D037] Dockerfile 与数据卷
 - [x] [D038] compose 多容器编排
+- [x] [D039] FastAPI 入门与第一个接口
 
 ## 目录
 
@@ -101,3 +102,4 @@
 | day36 | Docker 原理与容器 |
 | day37 | Dockerfile 与数据卷 |
 | day38 | compose 多容器编排 |
+| day39 | FastAPI 入门与第一个接口 |
