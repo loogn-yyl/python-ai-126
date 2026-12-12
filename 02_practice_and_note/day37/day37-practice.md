@@ -1,4 +1,4 @@
-1. 给 D035 的项目写一个最小的 Dockerfile，只装依赖、不复制源码
+## 1. 给 D035 的项目写一个最小的 Dockerfile，只装依赖、不复制源码
 - Dockerfile.deps 的内容：
 ```
 FROM python:3.12-slim
@@ -37,7 +37,7 @@ import 自检，四个依赖都可导入
 deps ok
 ```
 
-2. 构建它，看体积；再加上 .dockerignore 前后各比一次
+## 2. 构建它，看体积；再加上 .dockerignore 前后各比一次
 - 先确认现状：
 ```
 ls -la
@@ -98,7 +98,7 @@ docker rmi ctx-test:before ctx-test:after
 rm -f Dockerfile.ctx
 ```
 
-3. 改一行 service.py，连续 build 两次，比较第二次的耗时与 CACHED 数
+## 3. 改一行 service.py，连续 build 两次，比较第二次的耗时与 CACHED 数
 本练习在 D037 进行
 ```
 # 第一次：记录耗时 + CACHED 数
@@ -125,14 +125,15 @@ tail -6  0.00s user 0.00s system 0% cpu 0.694 total
 ```
 结论：Dockerfile 顺序决定缓存粒度——把「变的少的东西」（依赖清单）放上层、把「变得多的东西」（源码）放下层，改一行代码只废掉 COPY . . 之后的层，pip 那 20 秒永远不会重跑。
 
-4. 用 exec 形式写 CMD，验证 docker stop 是秒级
-见 pit5
+## 4. 用 exec 形式写 CMD，验证 docker stop 是秒级     
+见 pit5   
+
 | 形式 | PID1 | docker stop 耗时 | 退出码 | 日志 |
 | --- | --- | --- | --- | --- |
 | exec CMD ["python","app.py"] | python | 0.114s | 0 | 有 got SIGTERM |
 | shell CMD python app.py | sh | 10.174s | 137 | 只有 running |
 
-5. 起一个挂命名卷的 MySQL，验证删容器后数据还在
+## 5. 起一个挂命名卷的 MySQL，验证删容器后数据还在
 ```
 # 1) 建表 + 写一条带时间的数据
 docker exec libdb mysql -uroot -pbook1234 -e "
@@ -181,7 +182,7 @@ id	note
 2	before rm2026-12-11 16:31:05
 ```
 
-6. 用绑定挂载把本地的 config.py 塞进容器，改一次看生效
+## 6. 用绑定挂载把本地的 config.py 塞进容器，改一次看生效
 ```
 # A. 镜像内原配置（不挂载）
 docker run --rm --entrypoint python library-service:0.4 \
@@ -211,7 +212,7 @@ DB_PORT= 1
 9999
 ```
 
-7. 验证 .env 没有被复制进镜像
+## 7. 验证 .env 没有被复制进镜像
 ```
 printf 'DB_PASS=secret123\n' > .env
 
@@ -239,7 +240,7 @@ service.py
 cat: /app/.env: No such file or directory
 ```
 
-8. 把整个 D035 项目打成镜像，用 host.docker.internal 连宿主 MySQL 跑通 show
+## 8. 把整个 D035 项目打成镜像，用 host.docker.internal 连宿主 MySQL 跑通 show
 （本节所有 `3306` 都是宿主 Homebrew MySQL，库是本节那条 CREATE DATABASE 手建的；练习 5 的 libdb 占宿主 `3307`，里面也有一份 `library_service`——两套实例，看端口认人）
 - 确认宿主服务在跑：
 ```

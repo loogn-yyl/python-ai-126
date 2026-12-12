@@ -15,5 +15,4 @@ class BookOut(BaseModel):
     author: str
     price: str
     stock: int
-    catagory: str
-    
+    category: str

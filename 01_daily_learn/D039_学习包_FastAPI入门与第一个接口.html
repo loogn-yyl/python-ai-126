@@ -164,7 +164,7 @@ Accept: application/json       ← 头：我想要什么格式
 content-type: application/json ← 头：返回的是什么格式
 content-length: 148            ← 头：正文有多少字节
 
-{"id":2,"title":"数据库系统概念",...}   ← 响应体</pre></div>
+{"id":2,"title":"活着",...}            ← 响应体</pre></div>
 <p><b>状态码是响应里最重要的一行。</b>它的第一位数字就是分类：</p>
 <table>
 <tr><th>分类</th><th>含义</th><th>谁的错</th><th>排错方向</th></tr>
@@ -194,9 +194,18 @@ content-length: 148            ← 头：正文有多少字节
   <h2><span class="n">2</span>装上，起第一个服务</h2>
 
 <h3>装两个包</h3>
-<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -m pip install fastapi uvicorn</pre></div>
+<div class="codebox run mac" data-run="Mac 终端 · day39/"><button class="copy">复制</button><pre>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install fastapi uvicorn</pre></div>
+<div class="warn"><b>千万别在没激活 venv 的终端里直接 <code class="inline">pip install</code>。</b>Homebrew 装的 Python 3.12+ 目录里有一个 <code class="inline">EXTERNALLY-MANAGED</code> 标记文件（PEP 668 规定的），pip 见到就拒绝：
+<pre class="out">error: externally-managed-environment
+× This environment is externally managed
+╰─&gt; To install Python packages system-wide, try brew install
+     xyz, where xyz is the package you are trying to
+...（后面还有「用虚拟环境」「用 pipx」两段建议，都是劝你别往系统里装）</pre>
+它拦的是「往 <code class="inline">/opt/homebrew/lib/python3.12/site-packages</code> 里装包」——那样会让 Homebrew 的 Python 变成「brew 管一半、pip 管一半」，<code class="inline">brew upgrade python</code> 或 <code class="inline">brew doctor</code> 时一堆冲突。<b>正确做法就是 venv：命令提示符前面出现 <code class="inline">(.venv)</code> 才算进去了</b>，不确定就 <code class="inline">echo $VIRTUAL_ENV</code> 看一眼。<br><br><b>报错提示里给了两个「看起来能解」的办法，都别用：</b><code class="inline">--break-system-packages</code> 等于永久关掉这层保护；<code class="inline">pipx install uvicorn</code> 只管命令行工具，装不了 <code class="inline">fastapi</code> 这种要被 <code class="inline">import</code> 的库。</div>
 <div class="note"><code>fastapi</code> 是框架本身，<code>uvicorn</code> 是<u>真正监听端口、收发 HTTP 报文</u>的服务器（ASGI 服务器）。<b>只装 fastapi 是跑不起来的</b>——这和 <code>requests</code> 是客户端库不一样，FastAPI 本身不碰网络。</div>
-<div class="warn">还有一种装法是 <code>python -m pip install "fastapi[standard]"</code>，它会把 <code>uvicorn</code>、<code>httpx</code>、<code>jinja2</code> 等一整套都带上，还会多一个 <code>fastapi</code> 命令行工具。<b>两种都行</b>，本教程用第一种（包少、看得清），第 7 节的坑里会提到两者在 <code>--reload</code> 上的一个小差别。</div>
+<div class="warn">还有一种装法是 <code>python -m pip install "fastapi[standard]"</code>，它会把 <code>uvicorn</code>、<code>httpx</code>、<code>jinja2</code> 等一整套都带上，还会多一个 <code>fastapi</code> 命令行工具。<b>两种都行</b>，本教程用第一种（包少、看得清），下面启动日志里那行 <code>using StatReload</code> 就是它俩的差别，等下讲。</div>
 <h3>写一个最小的服务</h3>
 <p>在 <code>~/python-learn/02_practice_and_note/day39/</code> 下建 <code>api.py</code>，先写最小的三行：</p>
 <div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre># api.py
@@ -211,11 +220,17 @@ def root():
 <p>起服务：</p>
 <div class="codebox run dev" data-run="day39/ · 已激活 venv"><button class="copy">复制</button><pre>uvicorn api:app --reload</pre></div>
 <pre class="out">INFO:     Will watch for changes in these directories: ['/Users/loogn/python-learn/02_practice_and_note/day39']
-INFO:     Started reloader process [48213] using WatchFiles
-INFO:     Started server process [48214]
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [99767] using StatReload
+INFO:     Started server process [99769]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.</pre>
-<div class="note">进程号（48213 / 48214）和目录路径随你的机器变，最后两行 <code>Application startup complete</code> 出现就说明起好了。<b>这个终端从此被占用</b>——它现在就是服务器，每来一个请求都会在这里打一行日志。<b>要停就按 Ctrl+C。</b></div>
+<div class="note">进程号和目录路径随你的机器变，<b>最后一行 <code>Application startup complete</code> 出现就说明起好了</b>。<br><br><b>注意第 3 行的 <code>using StatReload</code>。</b>装了 <code>uvicorn[standard]</code> 的话这里会是 <code>using WatchFiles</code>——后者是 Rust 写的文件监听，启动快、改文件响应快；我们装的是纯 <code>uvicorn</code>，用的是标准库轮询版（StatReload）。<b>两者都不影响今天的任何结论，只是启动日志的字面不同。</b><br><br><b>这个终端从此被占用</b>——它现在就是服务器，每来一个请求都会在这里打一行日志。按 Ctrl+C 停，你会看到：
+<pre class="out">^CINFO:    Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [99769]
+INFO:     Stopping reloader process [99767]</pre>启动两个进程（reloader + server），退出也是两个——这就是 <code>--reload</code> 的代价。</div>
 <h3>访问它</h3>
 <p>浏览器打开：</p>
 <div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/</pre></div>
@@ -250,7 +265,7 @@ INFO:     Application startup complete.</pre>
 /docs/oauth2-redirect {'GET', 'HEAD'}
 /redoc {'GET', 'HEAD'}
 / {'GET'}</pre>
-<div class="note"><b>前四条不是你写的，是 FastAPI 内置的。</b><code>/openapi.json</code>、<code>/docs</code>、<code>/redoc</code> 就是第 6 节要讲的自动文档，<code>/docs/oauth2-redirect</code> 是 Swagger UI 授权跳转用的。<b>你的 <code>/</code> 排在最后一条。</b></div>
+<div class="note"><b>注意 <code>{'GET', 'HEAD'}</code> 的顺序会变。</b>那是 <code>methods</code> 一个 <b>set</b>，Python 里 set 的迭代顺序由哈希决定、每次进程启动都可能不同——你前后跑两次，可能一次 <code>{'GET', 'HEAD'}</code>、一次 <code>{'HEAD', 'GET'}</code>，<b>不是敲错了</b>。另外这五行是<b>夹在 uvicorn 日志中间</b>打印的（在 <code>Started reloader process</code> 之后），因为顶层代码在 <code>import</code> 模块时就执行了。<br><br><b>前四条不是你写的，是 FastAPI 内置的。</b><code>/openapi.json</code>、<code>/docs</code>、<code>/redoc</code> 就是第 6 节要讲的自动文档，<code>/docs/oauth2-redirect</code> 是 Swagger UI 授权跳转用的。<b>你的 <code>/</code> 排在最后一条。</b></div>
 <h3>三条规则</h3>
 <ol>
 <li><b>一个函数对应一个接口。</b>函数名不重要（对外只暴露路径），但起个能读的名字——后面看自动文档时，函数名会出现在文档里。</li>
@@ -303,8 +318,8 @@ def read_book(book_id: int):
 <div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>@app.get("/books/{book_id}")
 def read_book(book_id):          # 没写 : int
     return {"book_id": book_id}</pre></div>
-<pre class="out">{"book_id":"2"}</pre>
-<div class="danger"><b>注意返回的是字符串 <code>"2"</code> 不是数字 <code>2</code>。</b>没有类型注解，FastAPI 就不知道要转换，URL 里是什么字符串就原样传进来。然后 <code>get_book(book_id)</code> 拿着字符串去查 MySQL 的 <code>INT</code> 列——<b>MySQL 会隐式转换，查询照样成功，但你的 <code>f"book:{book_id}"</code> 缓存 key 会变成 <code>book:2</code>（一样），看起来一切正常</b>。直到某天你写了 <code>book_id + 1</code>，才会炸出 <code>TypeError: can only concatenate str (not "int") to str</code>。<b>类型注解是校验，也是转换。两者是一回事。</b></div>
+<pre class="out">{"book_id":"abc"}</pre>
+<div class="danger"><b>注意返回的是字符串 <code>"abc"</code>——URL 里给什么，就原样传什么，一个字都没转。</b>换成 <code>/books/2</code> 会返回 <code>{"book_id":"2"}</code>，<b>看着像数字，其实还是字符串</b>。没有类型注解，FastAPI 就不知道要转换，URL 里是什么字符串就原样传进来。然后 <code>get_book(book_id)</code> 拿着字符串去查 MySQL 的 <code>INT</code> 列——<b>MySQL 会隐式转换，查询照样成功，但你的 <code>f"book:{book_id}"</code> 缓存 key 会变成 <code>book:2</code>（一样），看起来一切正常</b>。直到某天你写了 <code>book_id + 1</code>，才会炸出 <code>TypeError: can only concatenate str (not "int") to str</code>。<b>类型注解是校验，也是转换。两者是一回事。</b></div>
 
 </section>
 
@@ -387,7 +402,8 @@ def search(
       "type": "less_than_equal",
       "loc": ["query", "size"],
       "msg": "Input should be less than or equal to 100",
-      "input": "999"
+      "input": "999",
+      "ctx": {"le": 100}
     }
   ]
 }</pre>
@@ -464,6 +480,7 @@ class ReaderOut(BaseModel):
 </table>
 <div class="warn"><b>注意 <code>\d</code> 写成了 <code>\\d</code>。</b>因为这段代码在 Python 源码里，<code>r"^1[3-9]\d{9}$"</code> 用 <code>r</code> 前缀表示<b>原始字符串</b>，<code>\d</code> 就是正则里的「一个数字」。<b>别写成普通字符串 <code>"^1[3-9]\d{9}$"</code> 而不加 <code>r</code></b>——<code>\d</code> 在普通字符串里不是合法转义，Python 3.12+ 会直接给 <code>SyntaxWarning</code>。<b>正则一律加 <code>r</code>。</b></div>
 <div class="note"><b>Pydantic v1 写的是 <code>regex=</code>，v2 是 <code>pattern=</code>。</b>如果你的旧教程里是 <code>Field(..., regex=...)</code>，那是 v1 写法，在 v2 里会报 <code>TypeError: unexpected keyword argument 'regex'</code>。同理，v1 的 <code>@validator</code> 在 v2 里换成了 <code>@field_validator</code>，v1 的 <code>class Config</code> 换成了 <code>model_config = ConfigDict(...)</code>。<b>第 7 节会把这张对照表列全。</b></div>
+<div class="danger"><b>从这里开始的代码，今天敲不出来——先看清这一点。</b>下面出现了 <code class="inline">from db import get_session</code> 和 <code class="inline">from models import Reader</code>，这两个文件在 <code class="inline">day39/</code> 里<b>没有</b>，它们在 D035 的 <code class="inline">database-service/</code> 里。硬粘进 <code class="inline">api.py</code> 会得到 <code class="inline">ModuleNotFoundError: No module named 'db'</code>；就算导进去了，今天的服务也没有 <code class="inline">/readers</code> 路由，curl 一律 404。<br><br><b>所以这一节是「读」不是「跑」：</b>只需看懂两件事——① 请求体模型怎么把所有错误<b>一次收齐</b>；② 撞唯一约束时为什么变成 <b>500 而不是 409</b>。今天你的 <code class="inline">BOOKS</code> 字典能给你 404 和 422，<b>但给不了 1062</b>——那个错误码是 MySQL 发的。<b>D041 接上库以后，回来把这五步真跑一遍。</b></div>
 <h3>第二步：写接口</h3>
 <div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>from sqlalchemy.exc import IntegrityError
 
@@ -547,50 +564,44 @@ INFO:     127.0.0.1:52360 - "POST /readers HTTP/1.1" 500 Internal Server Error</
 
 <p>前面你留了个尾巴：<code>/openapi.json</code> 里 <code>GET /books/{book_id}</code> 的响应 <code>schema</code> 是 <code>{}</code>。原因是接口直接返回了裸 <code>dict</code>，FastAPI 不知道里面有什么。</p>
 <h3>加上 response_model</h3>
-<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre># schemas.py
-from pydantic import BaseModel
-
-
-class BookOut(BaseModel):
+<div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>class BookOut(BaseModel):
     id: int
     title: str
     author: str
-    price: str
-    stock: int
-    category: str</pre></div>
+    stock: int</pre></div>
+<div class="note"><b>字段数不重要，形状才重要。</b>你现在有 <code class="inline">BookIn</code>（进）和 <code class="inline">BookOut</code>（出），今天两者字段碰巧一样——因为内存版的书只有四个属性。接了库它们就会分家：<code class="inline">BookIn</code> 里的 <code class="inline">id</code> 该去掉（号由数据库发），<code class="inline">BookOut</code> 会多出 <code class="inline">price</code> / <code class="inline">category</code> / <code class="inline">publisher</code>。<b>先记住「两个模型分开写」，字段是后面长出来的。</b></div>
 <div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>@app.get("/books/{book_id}", response_model=BookOut)
-def read_book(book_id: int = Path(..., ge=1)):
-    book = get_book(book_id)
+def get_book(book_id: int):
+    book = BOOKS.get(book_id)
     if book is None:
-        raise HTTPException(status_code=404, detail=f"book_id={book_id} 不存在")
+        raise HTTPException(status_code=404, detail=f"没有 id={book_id} 的书")
     return book</pre></div>
 <p>现在刷新 <code>/docs</code>，<code>GET /books/{book_id}</code> 的 <b>Responses</b> 下面多了一张字段表：</p>
 <pre class="out">id        integer
 title     string
 author    string
-price     string
-stock     integer
-category  string</pre>
+stock     integer</pre>
 <h3>它同时做了四件事</h3>
 <ol>
-<li><b>过滤字段。</b><code>get_book</code> 返回的 dict 有 7 个键，其中 <code>publisher</code>（出版社名）<b>不在 <code>BookOut</code> 里</b>，所以它<b>被自动丢掉了</b>。</li>
+<li><b>过滤字段。</b>假设你哪天给 <code>BOOKS</code> 里的书多塞一个 <code>cost</code>（进价），<b>只要 <code>BookOut</code> 里没声明它，它就出不去</b>——响应里不会出现。今天四个字段刚好对上，所以看不出效果；<b>字段一旦比模型多，这就是保命的机制。</b></li>
 <li><b>校验输出。</b>如果返回的 dict 缺了 <code>title</code>，FastAPI 会报 <code>ResponseValidationError</code>（500）——<b>这比「悄悄返回少一个字段」好得多</b>，你会在开发时就被提醒。</li>
 <li><b>类型转换。</b>如果 <code>BookOut.price</code> 声明成 <code>Decimal</code>，Pydantic 会自动把它序列化成 JSON 字符串——<b>你就不用在 service 里写 <code>str(book.price)</code> 了</b>。</li>
 <li><b>生成文档。</b><code>/openapi.json</code> 和 <code>/docs</code> 自动拿到完整的响应结构，前端可以据此生成类型定义。</li>
 </ol>
 <div class="warn"><b>过滤字段这件事，请用「防泄漏」而不是「省事」来理解它。</b>如果 <code>get_book</code> 哪天多返回一个 <code>cost_price</code>（进价），<b>有了 <code>response_model</code> 它就出不去</b>；没有的话，它会跟着 JSON 一起发给每一个调用方。<b>这是「接口层和业务层分开」最重要的回报。</b></div>
-<p>验证一下 <code>publisher</code> 确实没了：</p>
+<p>验证：浏览器打开 <code>/books/2</code>，再到 <code>/docs</code> 里展开这个接口点一次 <b>Try it out</b>，两处应该给你同一个东西：</p>
 <div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/books/2</pre></div>
 <pre class="out">{
   "id": 2,
-  "title": "数据库系统概念",
-  "author": "Silberschatz",
-  "price": "99.00",
-  "stock": 2,
-  "category": "计算机"
+  "title": "活着",
+  "author": "余华",
+  "stock": 5
 }</pre>
-<div class="note"><b>对比刚才：刚才的响应里有 <code>"publisher": "机械工业出版社"</code>，今天没有了。</b>业务层一个字段都没少返回，<b>是接口层决定不给它</b>。如果你想给，就在 <code>BookOut</code> 里加一行 <code>publisher: str</code>——<b>加不加是你说了算，不是 service 说了算。</b></div>
+<div class="note"><b><code>/docs</code> 那一侧会多给你三样东西：</b>生成的 <code>curl</code>（<code>curl -X 'GET' 'http://127.0.0.1:8000/books/2' -H 'accept: */*'</code>）、<code>Code 200</code>、还有 <code>Response headers</code>（<code>content-length: 53</code> / <code>content-type: application/json</code> / <code>server: uvicorn</code>）。<b>这三样在浏览器地址栏里都看不到</b>——所以调试接口要用 /docs 而不是地址栏。</div>
+<div class="note"><b>这条的威力要等字段变多才显出来。</b>D041 接上真库后，<code>get_book</code> 内部能拿到 <code>publisher</code>（出版社名）和 <code>cost</code>（进价），而 <code>BookOut</code> 里没有它们——<b>它们一个都不会出现在响应里</b>。业务层该查的照查，<b>是接口层决定给外面看什么</b>。想给就在模型里加一行，不想给就什么都不用做。</div>
 <h3>一个列表接口：response_model 可以嵌套</h3>
+<div class="warn"><b>这一小段要等 D041 接了库才能跑</b>——代码里的 <code class="inline">select(Book)</code>、<code class="inline">get_session()</code>、<code class="inline">offset().limit()</code> 全是 SQLAlchemy 的东西，内存版的 <code class="inline">BOOKS</code> 用不上。<b>今天只需要看懂 <code class="inline">BookPage</code> 这个嵌套形状：一个对象里既装标量（<code class="inline">total</code>）又装列表（<code class="inline">items: list[BookOut]</code>），而 <code class="inline">response_model</code> 会把两层都校验一遍。</b>分页的真正实现留到接库那天。<br><br><b>还有一处会对不上：</b>这段的 <code class="inline">items</code> 里塞了 <code class="inline">price</code> 和 <code class="inline">category</code>，而它用的 <code class="inline">BookOut</code> 是<b>接库后的版本</b>（六个字段）。今天内存版的 <code class="inline">BookOut</code> 只有四个字段——真跑的话 <code class="inline">price</code> 会被裁掉，所以下面那份输出是 D041 的样子。</div>
+
 <div class="codebox run py" data-run="day39/ · python"><button class="copy">复制</button><pre>class BookPage(BaseModel):
     total: int
     page: int
@@ -752,8 +763,7 @@ def delete_book(book_id: int):
 </table><p><b>状态码不是随便定的：</b>201 表示「创建了一个新资源」，204 表示「成功了，但没什么可回给你的」。用 200 糊弄所有情况，前端就没法判断「到底成没成、要不要刷新列表」。</p><h3>跑起来，用 curl 走一遍</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day39
 python -m uvicorn api:app --reload --port 8000</pre></div><pre class="out">INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
 INFO:     Started reloader process [48213] using StatReload
-INFO:     Application startup complete.</pre><p>另开一个终端：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 查全部
-curl -s http://localhost:8000/books | python -m json.tool</pre></div><pre class="out">[
+INFO:     Application startup complete.</pre><p>另开一个终端：</p><div class="codebox run mac" data-run="Mac 终端 · ① 查全部"><button class="copy">复制</button><pre>curl -s http://localhost:8000/books | python -m json.tool --no-ensure-ascii</pre></div><pre class="out">[
     {
         "id": 1,
         "title": "三体",
@@ -772,13 +782,18 @@ curl -s http://localhost:8000/books | python -m json.tool</pre></div><pre class=
         "author": "科尔曼",
         "stock": 2
     }
-]</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 新增
-curl -s -X POST http://localhost:8000/books \
+]</pre>
+<div class="warn"><b><code>--no-ensure-ascii</code> 不能省。</b>不加这个参数，<code>json.tool</code> 会把所有非 ASCII 字符转成 <code>\uXXXX</code>——JSON 本身是合法的，但你看不出哪本是《三体》：
+<pre class="out">"title": "\u4e09\u4f53",
+"author": "\u5218\u6148\u6b23",</pre>
+这是 <code>json.dumps(ensure_ascii=True)</code> 的默认行为（为了让 JSON 在任何编码下都能安全传输）。<b>想让人读，就加 <code>--no-ensure-ascii</code></b>（Python 3.9+ 支持）。顺带一提：<code>curl</code> 自己输出时不会转义，只有过 <code>json.tool</code> 才会——所以上面直接 <code>curl -s .../books/1</code> 看到的是中文。</div>
+<div class="codebox run mac" data-run="Mac 终端 · ② 新增"><button class="copy">复制</button><pre>curl -s -X POST http://localhost:8000/books \
   -H "Content-Type: application/json" \
-  -d '{"title":"百年孤独","author":"马尔克斯","stock":3}'</pre></div><pre class="out">{"id":4,"title":"百年孤独","author":"马尔克斯","stock":3}</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 删掉一个，看状态码
-curl -s -o /dev/null -w "%{http_code}\n" -X DELETE http://localhost:8000/books/4</pre></div><pre class="out">204</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 删一个不存在的
-curl -s -w "\n%{http_code}\n" http://localhost:8000/books/999</pre></div><pre class="out">{"detail":"没有 id=999 的书"}
-404</pre><h3>两个细节，后面会反复用到</h3><p><b>① <code class="inline">**data.model_dump()</code></b>：Pydantic v2 里把模型转成 dict 用 <code class="inline">model_dump()</code>，不是 v1 的 <code class="inline">.dict()</code>。网上大量教程还是 v1 写法，抄过来会报 <code class="inline">'BookIn' object has no attribute 'dict'</code>。</p><p><b>② <code class="inline">BOOKS.pop(book_id, None)</code></b>：带默认值的 pop，删不到就返回 None，不抛 KeyError。写成 <code class="inline">del BOOKS[book_id]</code> 就得先判断存在。</p><div class="warn"><b>这个服务有一个致命缺陷，今天先记下来：进程一重启，数据全没。</b><br>因为它存在内存的 dict 里。而且如果你用 <code class="inline">--reload</code> 启动，<b>改一行代码自动重载，数据也一起没了</b>——这不是 bug，是「内存存储」的必然结果。<br><br>明天加依赖注入、后天换成 MySQL，就是为了解决它。</div>
+  -d '{"title":"百年孤独","author":"马尔克斯","stock":3}'</pre></div><pre class="out">{"id":4,"title":"百年孤独","author":"马尔克斯","stock":3}</pre><div class="codebox run mac" data-run="Mac 终端 · ③ 删一个看状态码"><button class="copy">复制</button><pre>curl -s -o /dev/null -w "%{http_code}\n" -X DELETE http://localhost:8000/books/4</pre></div><pre class="out">204</pre><div class="codebox run mac" data-run="Mac 终端 · ④ 删一个不存在的"><button class="copy">复制</button><pre>curl -s -w "\n%{http_code}\n" http://localhost:8000/books/999</pre></div><pre class="out">{"detail":"没有 id=999 的书"}
+404</pre>
+<div class="note"><b>为什么这两行是分开的？</b>因为 <code>-w "\n%{http_code}\n"</code> 里的第一个 <code>\n</code> 是<b>写在状态码之前</b>的。如果写成 <code>-w "%{http_code}\n"</code>（不带前置 <code>\n</code>），curl 不会替你在响应体后面补换行，结果会粘成一行：
+<pre class="out">{"detail":"没有 id=999 的书"}404</pre>
+看得懂但不好读。换成 <code>-X DELETE</code> 时也是同一个道理——<b><code>\n</code> 放在前面。</b></div><h3>两个细节，后面会反复用到</h3><p><b>① <code class="inline">**data.model_dump()</code></b>：Pydantic v2 里把模型转成 dict 用 <code class="inline">model_dump()</code>，不是 v1 的 <code class="inline">.dict()</code>。网上大量教程还是 v1 写法，抄过来会报 <code class="inline">'BookIn' object has no attribute 'dict'</code>。</p><p><b>② <code class="inline">BOOKS.pop(book_id, None)</code></b>：带默认值的 pop，删不到就返回 None，不抛 KeyError。写成 <code class="inline">del BOOKS[book_id]</code> 就得先判断存在。</p><div class="warn"><b>这个服务有一个致命缺陷，今天先记下来：进程一重启，数据全没。</b><br>因为它存在内存的 dict 里。而且如果你用 <code class="inline">--reload</code> 启动，<b>改一行代码自动重载，数据也一起没了</b>——这不是 bug，是「内存存储」的必然结果。<br><br>明天加依赖注入、后天换成 MySQL，就是为了解决它。</div>
 </section>
 
 <section>
@@ -792,12 +807,12 @@ curl -s -w "\n%{http_code}\n" http://localhost:8000/books/999</pre></div><pre cl
 <div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/openapi.json</pre></div>
 <pre class="out">{
   "openapi": "3.1.0",
-  "info": {"title": "bookloop API", "version": "0.1.0"},
+  "info": {"title": "library API", "version": "0.1.0"},
   "paths": {
     "/books/{book_id}": {
       "get": {
-        "summary": "Read Book",
-        "operationId": "read_book_books__book_id__get",
+        "summary": "Get Book",
+        "operationId": "get_book_books__book_id__get",
         "parameters": [
           {
             "name": "book_id",
@@ -873,6 +888,9 @@ def hot_books():
 def read_book(book_id: int):
     ...</pre></div>
 <div class="note">这条规则和第 5 周那个「<code>borrow</code> 里删排行榜」的错是同一类思维漏洞：<b>看起来都合理，实际匹配/执行时不是你以为的顺序。</b>第 5 周你修了三处代码 bug，今天这一处是路由层的同类问题。</div>
+<div class="warn"><b>顺手说一个你一定会踩的：<code>get_hot()</code> 写成 <code>sorted(BOOKS, …)</code> 会炸。</b>
+<code>BOOKS</code> 是字典时，<code>sorted(BOOKS, key=lambda b: b["stock"])</code> 里的 <code>b</code> 拿到的是<b>键</b>（<code>1</code>、<code>2</code>、<code>3</code> 这些整数），不是书的 dict，于是 <code>TypeError: 'int' object is not subscriptable</code>。<br><br>
+正确写法只有一个字母的差别：<code>sorted(BOOKS.values(), key=lambda b: b["stock"], reverse=True)[:2]</code>。换成列表版的 <code>api_list.py</code> 反而没这个坑——<code>sorted(BOOKS, …)</code> 直接就是对的，<b>这也是练习 7 在列表版里一次就通的原因</b>。<b>字典迭代出键、列表迭代出元素，同一句 <code>for/sorted</code> 两个容器两种含义。</b></div>
 <h3>坑二：<code>async def</code> 里跑同步阻塞代码</h3>
 <p>这两段代码看起来一样，实际差别巨大：</p>
 <div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># 写法 A：普通 def
@@ -957,8 +975,7 @@ def delete_book(book_id: int):
 @app.get("/slow")
 def slow():
     time.sleep(2)
-    return {"ok": True}</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 同时发三个请求，看总耗时
-time (curl -s localhost:8000/slow &amp; curl -s localhost:8000/slow &amp; curl -s localhost:8000/slow &amp; wait)</pre></div><p>总耗时约 2 秒而不是 6 秒——<b>因为普通 <code class="inline">def</code> 会被扔进线程池</b>。D040 会讲这背后的线程池有多大。</p></details>
+    return {"ok": True}</pre></div><div class="codebox run mac" data-run="Mac 终端 · 三个请求并发"><button class="copy">复制</button><pre>time (curl -s localhost:8000/slow &amp; curl -s localhost:8000/slow &amp; curl -s localhost:8000/slow &amp; wait)</pre></div><p>总耗时约 2 秒而不是 6 秒——<b>因为普通 <code class="inline">def</code> 会被扔进线程池</b>。D040 会讲这背后的线程池有多大。</p></details>
 </section>
 
 <section>

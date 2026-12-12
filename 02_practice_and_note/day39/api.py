@@ -26,7 +26,7 @@ class StockIn(BaseModel):
     stock: int = Field(ge=0)
 
 def get_hot():
-    return sorted(BOOKS, key=lambda b: b["stock"], reverse=True)[:2]
+    return sorted(BOOKS.values(), key=lambda b: b["stock"], reverse=True)[:2]
 
 @app.get("/books", response_model=list[BookOut])
 def list_books(author: str | None = None):
