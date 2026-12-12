@@ -139,11 +139,11 @@
    - 重建（不加--build）：
    ```
    docker compose up -d
-   docker compose exec app grep -n "v2" service.py   # 容器里应该还残留旧内容
+   docker compose exec app grep -n "v2" service.py
    ```
    输出：158:# v2，源码已经干净，但容器里仍然有 v2       
    验证：
-   `docker compose exec app grep -n "v2" service.py` 宿主源码无输出
+   `grep -n "v2" service.py` 宿主源码无输出
    - 再 --build，镜像才跟上
    ```
    docker compose up -d --build app
