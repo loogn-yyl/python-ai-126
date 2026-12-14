@@ -145,10 +145,10 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from config import DB_URL      # config.py 里已配好：3306 + 你的密码
 from models import Book
 
 app = FastAPI(title="library API")
-DB_URL = "mysql+pymysql://root:book1234@127.0.0.1:3307/library_service?charset=utf8mb4"
 
 
 @app.get("/books")
@@ -287,16 +287,18 @@ def read_book(book_id: int = Path(..., ge=1), db: Session = Depends(get_db)):
     if book is None:
         raise HTTPException(status_code=404, detail=f"book_id={book_id} 不存在")
     return book</pre></div>
-<p>访问结果和之前一样，但 <code>api.py</code> 里再没有 <code>with get_session() as s:</code> 了：</p>
+<p>接口地址没变，但<b>返回的东西变了</b>：第一版只吐 <code class="inline">id</code> / <code class="inline">title</code> / <code class="inline">stock</code> 三个字段，套上 <code class="inline">response_model=BookOut</code> 之后，返回的是模型声明的全部 7 个字段：</p>
 <div class="codebox run web" data-run="浏览器地址栏"><button class="copy">复制</button><pre>http://127.0.0.1:8000/books/2</pre></div>
 <pre class="out">{
   "id": 2,
   "title": "数据库系统概念",
   "author": "Silberschatz",
-  "price": "99.00",
+  "price": 99.0,
   "stock": 2,
-  "category": "计算机"
+  "category": "计算机",
+  "publisher_id": 3
 }</pre>
+<div class="warn"><b>两个细节别写错：</b>① <code class="inline">price</code> 是 <b><code class="inline">99.0</code>，不是 <code class="inline">"99.00"</code></b>——库里是 <code class="inline">DECIMAL</code>（Python 里是 <code class="inline">Decimal</code>），<code class="inline">schemas.py</code> 把它声明成 <code class="inline">float</code>，Pydantic 序列化出来就是浮点；<b>想让接口吐字符串，就得把 <code class="inline">BookOut</code> 里的 <code class="inline">price</code> 改成 <code class="inline">str</code></b>。② <code class="inline">publisher_id</code> 也在里面——<code class="inline">response_model</code> 管的是<b>整份模型</b>，模型声明了几个字段就吐几个。<b>这里的 3 是 seed 里第三家出版社（机械工业出版社）的 id。</b></div>
 <div class="note"><b>注意这里没用 <code>get_book</code>，而是直接 <code>db.get(Book, book_id)</code>。</b>为什么？因为 <code>get_book</code> 在 <code>service.py</code> 里<b>自己开了一个 session</b>（第 3 节会专门讲这个）。新写的接口用注入的 session，老函数暂时不动——<b>这是渐进改造的正常状态</b>。</div>
 
 </section>
@@ -434,18 +436,19 @@ def list_books(pg: Pagination = Depends(Pagination), db: Session = Depends(get_d
 
 <section>
   <h2><span class="n">5</span>APIRouter：一个 api.py 撑不住了，怎么拆</h2>
-<p>现在 <code class="inline">api.py</code> 有多长了？</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>wc -l ~/python-learn/02_practice_and_note/day40/api.py</pre></div><pre class="out">      96 /Users/loogn/python-learn/02_practice_and_note/day40/api.py</pre><p>96 行还好。但你要加借书、还书、读者、排行榜，很快就 500 行。那时候打开文件，滚动条一小格就是 30 行，<b>找「借书那个接口」要 Ctrl-F</b>。</p><h3>拆成什么形状</h3><div class="codebox"><button class="copy">复制</button><pre>&lt;div class="tree"&gt;day40/
+<p>现在 <code class="inline">api.py</code> 有多长了？</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>wc -l ~/python-learn/02_practice_and_note/day40/api.py</pre></div><pre class="out">      96 /Users/loogn/python-learn/02_practice_and_note/day40/api.py</pre><p>96 行还好。但你要加借书、还书、读者、排行榜，很快就 500 行。那时候打开文件，滚动条一小格就是 30 行，<b>找「借书那个接口」要 Ctrl-F</b>。</p><h3>拆成什么形状</h3><div class="tree">day40/
 ├── api.py            # 只做组装：建 app、挂路由、挂中间件
-├── deps.py           # 依赖：get_db
+├── deps.py           # 依赖：get_db、get_reader、Pagination
 ├── schemas.py        # Pydantic 模型
 ├── service.py        # 业务逻辑（借书、还书）
 ├── routers/
 │   ├── __init__.py
 │   ├── books.py      # /books 下面所有接口
-│   └── loans.py      # /loans 下面所有接口
+│   ├── readers.py    # /readers 下面所有接口（练习 1 的 grep 里出现的就是它）
+│   └── loans.py      # /loans 下面所有接口（练习 3 建）
 ├── models.py         # SQLAlchemy 模型（D035 那份，不改）
 ├── db.py             # engine 与 SessionLocal（不改）
-└── config.py         # 配置（不改）&lt;/div&gt;</pre></div><p><b>四个文件一行不改</b>：<code class="inline">models.py</code>、<code class="inline">db.py</code>、<code class="inline">config.py</code>、<code class="inline">cache.py</code>——它们跟「是不是 HTTP 服务」无关。要拆的只有「接口层」这一个。</p><h3>第一步：把 /books 搬到 routers/books.py</h3><div class="codebox run dev" data-run="routers/books.py"><button class="copy">复制</button><pre># routers/books.py
+└── config.py         # 配置（不改）</div><p><b>四个文件一行不改</b>：<code class="inline">models.py</code>、<code class="inline">db.py</code>、<code class="inline">config.py</code>、<code class="inline">cache.py</code>——它们跟「是不是 HTTP 服务」无关。要拆的只有「接口层」这一个。</p><h3>第一步：把 /books 搬到 routers/books.py</h3><div class="codebox run dev" data-run="routers/books.py"><button class="copy">复制</button><pre># routers/books.py
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -476,19 +479,18 @@ def get_book(book_id: int, db: Session = Depends(get_db)):
 </table><h3>第二步：api.py 只剩组装</h3><div class="codebox run dev" data-run="api.py"><button class="copy">复制</button><pre># api.py
 from fastapi import FastAPI
 
-from routers import books, loans
+from routers import books
 
 app = FastAPI(title="library API", version="0.2.0")
 
-app.include_router(books.router)
-app.include_router(loans.router)</pre></div><p><b>就这 9 行。</b>以后加一个模块，只加两行：import 一次，include 一次。</p><div class="codebox run dev" data-run="routers/__init__.py"><button class="copy">复制</button><pre># routers/__init__.py
-from . import books, loans</pre></div><p>那个 <code class="inline">__init__.py</code> 不能少——<b>没有它 <code class="inline">routers</code> 就是个普通目录，不是包</b>，<code class="inline">from routers import books</code> 会报 <code class="inline">ModuleNotFoundError</code>。</p><h3>第三步：前缀和路径的斜杠，最容易错的一处</h3><table>
+app.include_router(books.router)</pre></div><p><b>就这 8 行。</b>以后加一个模块，只加两行：import 一次，include 一次。<b><code class="inline">loans</code> 等练习 3 建好再加进来；最终版（练习 8 数出来的 15 行）还多了中间件、异常处理器和 <code class="inline">readers</code>。</b></p><div class="codebox run dev" data-run="routers/__init__.py"><button class="copy">复制</button><pre># routers/__init__.py
+from . import books</pre></div><p>那个 <code class="inline">__init__.py</code> 不能少——<b>没有它 <code class="inline">routers</code> 就是个普通目录，不是包</b>，<code class="inline">from routers import books</code> 会报 <code class="inline">ModuleNotFoundError</code>。</p><h3>第三步：前缀和路径的斜杠，最容易错的一处</h3><table>
 <tr><th>prefix</th><th>路径</th><th>最终 URL</th></tr>
 <tr><td><code class="inline">/books</code></td><td><code class="inline">""</code></td><td><code class="inline">/books</code></td></tr>
 <tr><td><code class="inline">/books</code></td><td><code class="inline">"/"</code></td><td><code class="inline">/books/</code>（<b>带尾斜杠</b>）</td></tr>
 <tr><td><code class="inline">/books</code></td><td><code class="inline">"/{id}"</code></td><td><code class="inline">/books/{id}</code></td></tr>
 <tr><td><code class="inline">/books/</code></td><td><code class="inline">"/{id}"</code></td><td><code class="inline">/books//{id}</code>（<b>双斜杠，404</b>）</td></tr>
-</table><p>所以规则是：<b>prefix 结尾不带斜杠，路径开头带斜杠</b>。唯一例外是「这个路由的根路径本身」，写 <code class="inline">""</code>。</p><p>如果你写 <code class="inline">"/"</code> 访问 <code class="inline">/books</code>，FastAPI 默认会回一个 <b>307 重定向</b>到 <code class="inline">/books/</code>。浏览器能跟，<code class="inline">curl</code> 默认也能跟，<b>但有些客户端不跟，你会看到一个「莫名其妙的重定向」</b>。</p><h3>验证一下 /docs 的样子</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>uvicorn api:app --reload --port 8000</pre></div><p>打开 <code class="inline">/docs</code>，会看到接口按 <b>图书</b>、<b>借阅</b> 分成两组——这就是 <code class="inline">tags</code> 的效果。十几个接口不分组的文档，找起来和翻 500 行的文件一样痛苦。</p><div class="note"><b>分层不是为了好看，是为了「改一处不碰别处」。</b><br>加一个 <code class="inline">/readers</code> 模块？新建 <code class="inline">routers/readers.py</code>，两行注册，<b>不碰 books.py 一个字</b>。<br>把 MySQL 换成 PostgreSQL？只改 <code class="inline">db.py</code> 和 config，<b>routers 下面一个字不用动</b>。</div>
+</table><p>所以规则是：<b>prefix 结尾不带斜杠，路径开头带斜杠</b>。唯一例外是「这个路由的根路径本身」，写 <code class="inline">""</code>。</p><p>如果你写 <code class="inline">"/"</code> 访问 <code class="inline">/books</code>，FastAPI 默认会回一个 <b>307 重定向</b>到 <code class="inline">/books/</code>。浏览器能跟，<code class="inline">curl</code> 默认也能跟，<b>但有些客户端不跟，你会看到一个「莫名其妙的重定向」</b>。<b>方向由「谁被注册」决定：这次路由注册的是 <code class="inline">/books</code>，所以是 <code class="inline">/books/</code> 被 307 到 <code class="inline">/books</code>（练习 4 有完整响应头）。</b></p><h3>验证一下 /docs 的样子</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>uvicorn api:app --reload --port 8000</pre></div><p>打开 <code class="inline">/docs</code>，会看到接口按 <b>图书</b>、<b>借阅</b> 分成两组——这就是 <code class="inline">tags</code> 的效果。十几个接口不分组的文档，找起来和翻 500 行的文件一样痛苦。</p><div class="note"><b>分层不是为了好看，是为了「改一处不碰别处」。</b><br>加一个 <code class="inline">/readers</code> 模块？新建 <code class="inline">routers/readers.py</code>，两行注册，<b>不碰 books.py 一个字</b>。<br>把 MySQL 换成 PostgreSQL？只改 <code class="inline">db.py</code> 和 config，<b>routers 下面一个字不用动</b>。</div>
 </section>
 
 <section>
@@ -506,15 +508,15 @@ async def log_requests(request: Request, call_next):
     print(f"{request.method:6} {request.url.path:24} "
           f"{response.status_code}  {cost:6.1f} ms")
     return response</pre></div><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s localhost:8000/books/1 &gt; /dev/null
-curl -s localhost:8000/books/999 &gt; /dev/null</pre></div><pre class="out">GET    /books/1                 200     3.2 ms
-GET    /books/999               404     1.1 ms</pre><p>两行日志，一个成功一个 404，耗时都记下来了。<b>而且 api.py 里只多了 8 行，以后加多少接口都不用改。</b></p><h3>三个必须知道的事</h3><p><b>① 必须写 <code class="inline">async def</code>。</b>这一点和路由函数<b>正好相反</b>——路由函数写 <code class="inline">def</code> 会被扔进线程池，而 <code class="inline">@app.middleware("http")</code> 注册的<b>必须是 async 函数</b>，写 <code class="inline">def</code> 会报 <code class="inline">TypeError: 'NoneType' object is not callable</code> 或者干脆不生效。<b>因为它处在 ASGI 那一层，要 await。</b></p><p><b>② <code class="inline">call_next</code> 是「继续往下走」。</b>调它之前的代码在「进入时」执行，调它之后在「返回时」执行。所以计时要一头一尾夹住 <code class="inline">call_next</code>。</p><p><b>③ 洋葱模型：后注册的先执行。</b>你注册两个中间件时，<b>最后注册的那个在最外层</b>，先进入、最后退出：</p><div class="codebox"><button class="copy">复制</button><pre>&lt;div class="tree"&gt;# 注册顺序
-app.middleware(&amp;quot;http&amp;quot;)(A)
-app.middleware(&amp;quot;http&amp;quot;)(B)
+curl -s localhost:8000/books/999 &gt; /dev/null</pre></div><pre class="out">GET    /books/1                 200    33.9 ms
+GET    /books/999               404     3.0 ms</pre><p>两行日志，一个成功一个 404，耗时都记下来了。<b>注意 33.9 与 3.0 差了十倍——第一次请求慢在建连接池 + 首次 SELECT，之后同一个接口只要 11~14 ms。</b><b>而且 api.py 里只多了 8 行，以后加多少接口都不用改。</b></p><h3>三个必须知道的事</h3><p><b>① 必须写 <code class="inline">async def</code>。</b>这一点和路由函数<b>正好相反</b>——路由函数写 <code class="inline">def</code> 会被扔进线程池，而 <code class="inline">@app.middleware("http")</code> 注册的<b>必须是 async 函数</b>：写 <code class="inline">def</code> 就没法在里面写 <code class="inline">await call_next(request)</code>（直接 SyntaxError）；写成 <code class="inline">return call_next(request)</code> 虽然请求还能返回 200，<b>但拿到的是协程对象</b>，<code class="inline">response.status_code</code>、<code class="inline">response.headers</code> 一取就 <code class="inline">AttributeError</code>——<b>中间件要干的「计时、加响应头」全做不了</b>。<b>因为它处在 ASGI 那一层，要 await。</b></p><p><b>② <code class="inline">call_next</code> 是「继续往下走」。</b>调它之前的代码在「进入时」执行，调它之后在「返回时」执行。所以计时要一头一尾夹住 <code class="inline">call_next</code>。</p><p><b>③ 洋葱模型：后注册的先执行。</b>你注册两个中间件时，<b>最后注册的那个在最外层</b>，先进入、最后退出：</p><div class="tree"># 注册顺序
+app.middleware("http")(A)
+app.middleware("http")(B)
 
 # 实际执行顺序（像洋葱一层层剥）
 请求进来  →  B 进入  →  A 进入  →  路由函数
 响应出去  ←  B 退出  ←  A 退出  ←  路由函数
-         （B 在最外层）&lt;/div&gt;</pre></div><h3>中间件 vs 依赖：什么时候用哪个</h3><table>
+         （B 在最外层）</div><h3>中间件 vs 依赖：什么时候用哪个</h3><table>
 <tr><th></th><th>依赖（Depends）</th><th>中间件（middleware）</th></tr>
 <tr><td>作用范围</td><td>声明了才用</td><td><b>所有请求</b></td></tr>
 <tr><td>能拿到什么</td><td>类型化的参数、<code class="inline">Request</code>、其他依赖</td><td>只有原始 <code class="inline">Request</code></td></tr>
@@ -530,8 +532,18 @@ async def add_request_id(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Request-ID"] = rid
     print(f"[{rid}] {request.method} {request.url.path} "
-          f"{response.status_code} {(time.perf_counter()-t0)*1000:.1f}ms")
+          f"{response.status_code} {(time.perf_counter()-t0)*1000:.1f} ms")
     return response</pre></div><p>这 8 行能在出问题时救命：<b>用户报「我点了一下就报错了」，让他把响应头里的 <code class="inline">X-Request-ID</code> 发给你，你一搜日志就定位到那一行</b>。生产环境的日志系统几乎都有这个东西，原理就是这三行。</p><p>注意它还<b>尊重客户端传来的 ID</b>——如果前面的网关已经编了号（<code class="inline">request.headers.get</code>），就沿用，不重复编。这是「链路追踪」的起点。</p>
+<p>真实终端里是这样（同一条命令跑两次，第一次没带 ID，第二次带了）：</p>
+<pre class="out">[8445e78a] GET /books/1 200 41.4 ms
+INFO:     127.0.0.1:65340 - "GET /books/1 HTTP/1.1" 200 OK
+[abc123] GET /books/1 200 14.3 ms
+INFO:     127.0.0.1:65344 - "GET /books/1 HTTP/1.1" 200 OK</pre>
+<div class="codebox run mac" data-run="Mac 终端 · ① 让它自己编"><button class="copy">复制</button><pre>curl -sS -D - http://localhost:8000/books/1 -o /dev/null | grep -i x-request-id</pre></div>
+<pre class="out">x-request-id: 8445e78a</pre>
+<div class="codebox run mac" data-run="Mac 终端 · ② 自己指定一个"><button class="copy">复制</button><pre>curl -sS -H "X-Request-ID: abc123" -D - http://localhost:8000/books/1 -o /dev/null | grep -i x-request-id</pre></div>
+<pre class="out">x-request-id: abc123</pre>
+<div class="note"><b><code class="inline">-D -</code> 是把响应头打到 stdout，<code class="inline">-o /dev/null</code> 丢掉响应体</b>，所以只 grep 到一行。第二次那个 <code class="inline">abc123</code> 是你<b>传进去</b>的——<code class="inline">request.headers.get</code> 拿得到就沿用，拿不到才 <code class="inline">uuid4().hex[:8]</code> 自己编。</div>
 </section>
 
 <section>
@@ -548,6 +560,7 @@ from service import StockEmpty
 @app.exception_handler(StockEmpty)
 async def stock_empty_handler(request: Request, exc: StockEmpty):
     return JSONResponse(status_code=409, content={"detail": str(exc)})</pre></div>
+<div class="note"><b>分层之后这段代码不进 <code class="inline">api.py</code></b>，而是单独放进 <code class="inline">errors.py</code>，由一个函数统一挂载：<code class="inline">app.add_exception_handler(StockEmpty, stock_empty_handler)</code>。<b><code class="inline">@app.exception_handler</code> 只是这个调用的装饰器写法，两者等价</b>——项目里的 <code class="inline">errors.py</code> 用的就是后者，<code class="inline">api.py</code> 只剩一句 <code class="inline">register_exception_handler(app)</code>。<b>中间件同理，搬进 <code class="inline">middleware.py</code>，用 <code class="inline">app.middleware("http")(func)</code> 挂上。</b></div>
 <p>注册之后，<b>任何接口</b>里只要抛 <code>StockEmpty</code>，都会被翻译成 409：</p>
 <div class="codebox run py" data-run="day40/ · python"><button class="copy">复制</button><pre>@app.post("/loans", status_code=201, response_model=LoanOut)
 def create_loan(payload: LoanIn, db: Session = Depends(get_db)):
@@ -556,6 +569,12 @@ def create_loan(payload: LoanIn, db: Session = Depends(get_db)):
     if db.get(Reader, payload.reader_id) is None:
         raise HTTPException(status_code=404, detail=f"reader_id={payload.reader_id} 不存在")
     return borrow(payload.reader_id, payload.book_id)      # ← 不需要 try/except 了</pre></div>
+<div class="note"><b>验证时不必非走 <code class="inline">POST /loans</code>——加一条专用路由更快：</b>任何路由里 <code class="inline">raise StockEmpty("库存不足：测试")</code>，都会被翻译成 409。
+<pre class="out">$ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/boom
+409
+$ curl -s http://localhost:8000/boom
+{"detail":"库存不足：测试 "}</pre>
+最后那个 <code class="inline">detail</code> 原样来自 <code class="inline">str(exc)</code>——<b>异常里怎么写就怎么出，连末尾的空格都保留</b>（上面 <code class="inline">测试</code> 后面就有一个）。所以说「处理器的文案是异常对象的投影」，不是你自己另写一句。</div>
 <table>
 <tr><th>写法</th><th>好处</th><th>代价</th></tr>
 <tr><td><b>接口内 try/except</b></td><td><b>就近、看得见</b>；每个接口可以给不同的文案</td><td><b>重复、容易漏</b></td></tr>
@@ -564,7 +583,7 @@ def create_loan(payload: LoanIn, db: Session = Depends(get_db)):
 <div class="ok"><b>本项目的选择：全局处理器 + 少量接口内 try/except。</b><b>通用的业务异常（<code>StockEmpty</code>、<code>IntegrityError</code>）用全局处理器；</b><b>某个接口特有的翻译（比如 <code>give_back</code> 要分 404/409）用接口内 try/except。</b><b>判断标准：同一个翻译要不要在两个以上接口里写——要，就上全局。</b></div>
 <div class="warn"><b>全局处理器抓不到 HTTPException</b>——FastAPI 对 <code>HTTPException</code> 有自己的内置处理器，而且优先级更高。所以你不用、也不该为 <code>HTTPException</code> 注册处理器。<b>你要注册的是「业务异常 → 状态码」的映射。</b></div>
 <h3>处理器是 async 的</h3>
-<div class="note"><b><code>@app.exception_handler</code> 注册的函数可以是 <code>def</code> 也可以是 <code>async def</code>。</b>这里写 <code>async def</code> 是习惯（不阻塞事件循环），但它<b>不做任何 I/O</b>，所以写成普通 <code>def</code> 也完全没问题。<b>注意它和路由函数不一样</b>：路由函数写 <code>def</code> 会被丢进线程池，异常处理器写 <code>def</code> 则<b>直接同步执行</b>。<b>所以异常处理器里不要写阻塞操作</b>（比如同步查库），否则会卡住事件循环。</div>
+<div class="note"><b><code>@app.exception_handler</code> 注册的函数可以是 <code>def</code> 也可以是 <code>async def</code>。</b>写 <code>def</code> 并不会卡住事件循环——Starlette 会把同步处理器<b>丢进线程池</b>跑，和同步路由一个待遇。<b>但两边都别在里面做长阻塞操作</b>（同步查库、调外部接口）：线程池的位置是有限的，占满了照样排队。<b>处理器该做的只有一件事：把业务异常翻译成 <code>JSONResponse</code>，别在里面查库。</b></div>
 
 </section>
 
@@ -577,12 +596,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from api import app
-from db import Base
 from deps import get_db
+from models import Base
 
 TEST_URL = "sqlite:///./test.db"
 test_engine = create_engine(TEST_URL, connect_args={"check_same_thread": False})
 TestingSessionLocal = sessionmaker(bind=test_engine, autoflush=False)
+Base.metadata.create_all(test_engine)      # 空文件也能把表建出来
 
 
 def override_get_db():
@@ -595,7 +615,7 @@ def override_get_db():
 
 app.dependency_overrides[get_db] = override_get_db</pre></div>
 <table>
-<tr><th>这一行在说什么</th></tr>
+<tr><th>关键词</th><th>在说什么</th></tr>
 <tr><td><code>app.dependency_overrides</code></td><td>一个 dict：<b>「原依赖 → 替代品」</b></td></tr>
 <tr><td><code>[get_db]</code></td><td>键是<b>原来那个依赖函数对象本身</b>，不是字符串</td></tr>
 <tr><td><code>= override_get_db</code></td><td>值是替代函数，<b>签名要能接上</b></td></tr>
@@ -603,6 +623,23 @@ app.dependency_overrides[get_db] = override_get_db</pre></div>
 <div class="danger"><b>键必须是同一个函数对象。</b>如果你在 <code>api.py</code> 里 <code>from deps import get_db</code>，在测试里又 <code>from deps import get_db</code>，<b>两个是同一个对象，替换生效</b>。但如果你在测试里自己 <code>def get_db(): ...</code> 重新定义了一个，<b>那不是同一个对象，替换不会生效</b>——而且<b>不报错</b>，测试跑的还是真 MySQL。<b>这个坑排查起来很痛苦，务必从同一个模块 import。</b></div>
 <div class="ok"><b>替换只在测试进程里生效</b>——<code>app.dependency_overrides</code> 是内存里的一个字典，改了它不影响正式跑的服务。而且每条测试跑完可以 <code>app.dependency_overrides.clear()</code>，保证测试之间互不干扰（D042 会讲）。</div>
 <div class="note"><b>SQLite 那句 <code>connect_args={"check_same_thread": False}</code> 是 SQLite 特有的。</b>因为 FastAPI 的同步路由跑在线程池里，而 SQLite 默认不允许一个连接被多个线程用。<b>MySQL 没这个问题</b>，所以正式环境不需要这行。</div>
+<div class="warn"><b>还有一处「不写就翻车」：仓库里的完整版，在 <code class="inline">create_all</code> 之前多一行 <code class="inline">Base.metadata.drop_all(test_engine)</code>。</b>不写它，每次跑都往 <code class="inline">test.db</code> 里 <code class="inline">add</code> 一本「假书」——跑第五次，输出里就是五本、id 也不再是 1。<b>测试数据每次都重建，输出才可比。</b>另外注意 <code class="inline">Base</code> 在 <code class="inline">models.py</code> 里，不在 <code class="inline">db.py</code> 里——写成 <code class="inline">from db import Base</code> 会直接 <code class="inline">ImportError</code>。</div>
+<p>跑起来是这三行：</p>
+<div class="codebox run mac" data-run="Mac 终端 · day40/"><button class="copy">复制</button><pre>python test_api.py</pre></div>
+<pre class="out">/Users/loogn/python-learn/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient  # noqa
+[d30643b2] GET /books 200 6.6 ms
+200
+[{'id': 1, 'title': '假书', 'author': '测试', 'price': 1.0, 'stock': 1, 'category': '测试', 'publisher_id': 1}]</pre>
+<table>
+<tr><th>输出行</th><th>在说什么</th></tr>
+<tr><td><code>StarletteDeprecationWarning</code></td><td><b>不是错</b>：新版 FastAPI 的 TestClient 建议换 <code>httpx2</code>。不影响结果，D042 再管</td></tr>
+<tr><td><code>[d30643b2] GET /books 200 6.6 ms</code></td><td><b>中间件也生效了</b>——TestClient 走的是同一套 ASGI，不是绕过服务</td></tr>
+<tr><td><code>200</code></td><td><code>r.status_code</code></td></tr>
+<tr><td><code>[{...}]</code></td><td><code>r.json()</code> 打出来是 <b>Python 的 list/dict</b>，所以是单引号、<code>1.0</code> 也是 float。<b>它不是 JSON 文本</b>，别拿去 <code>json.loads</code></td></tr>
+</table>
+<div class="ok"><b>这一页真正的价值：一行 <code class="inline">app.dependency_overrides[get_db] = override_get_db</code> 就把「连 MySQL」换成了「连 SQLite 文件」。</b>
+路由函数、依赖签名、中间件——全都没改。这就是依赖注入换来的东西：<b>你要换的是「谁提供 session」，不是「谁用 session」。</b></div>
 
 </section>
 
@@ -622,16 +659,26 @@ app.dependency_overrides[get_db] = override_get_db</pre></div>
 <tr><td><code>def dep(): yield x</code></td><td><b>有清理段</b>，拿值 + 之后做收尾</td></tr>
 <tr><td><code>def dep(): yield x; yield y</code></td><td><b>错</b>——FastAPI 只会取第一个值，第二个 <code>yield</code> 永远走不到</td></tr>
 </table>
-<h3>坑三：依赖的参数名和路由参数名撞车</h3>
-<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>def get_reader(reader_id: int, db: Session = Depends(get_db)):
+<h3>坑三：依赖里声明的名字，必须和路径占位符一字不差</h3>
+<p>依赖的参数<b>不是按位置传</b>的。FastAPI 会拿参数名去对<b>这条路由的路径占位符</b>：对上了就从路径取值，对不上就退化成<b>查询参数</b>。所以下面这段会炸：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># 路由里是 {reader_id}，依赖里却写成了 rid
+def get_reader(rid: int):
     ...
 
-@app.get("/readers/{reader_id}")
-def read_reader(reader_id: int, reader: Reader = Depends(get_reader)):
-    ...                       # ↑ 路径参数 reader_id 已经给路由了，
-                              #   依赖里又声明了一个同名 reader_id</pre></div>
-<div class="warn"><b>这段能跑，但语义很别扭。</b>FastAPI 解析 <code>get_reader</code> 的 <code>reader_id</code> 时，<b>发现它不是路径参数也不是查询参数</b>（依赖的签名不走「路径匹配」那套），于是把它当<b>查询参数</b>处理——结果 <code>GET /readers/1</code> 会报 <code>422: query.reader_id Field required</code>。<b>你明明在路径里写了 1，它却说缺 query 参数。</b><b>正确做法：让依赖接收 <code>Path(...)</code>，或者干脆把路径参数名改掉。</b></div>
-<p>改成这样就对了：</p>
+
+@router.get("/{reader_id}/loans")
+def reader_loans(reader = Depends(get_reader)):
+    ...</pre></div>
+<pre class="out">$ curl -s http://localhost:8000/readers/1/loans
+{"detail":[{"type":"missing","loc":["query","rid"],"msg":"Field required","input":null}]}</pre>
+<div class="warn"><b>路径里明明写了 1，它却说缺 <code class="inline">query.rid</code>。</b>因为 <code class="inline">rid</code> 在路径里找不到同名占位符，就被当成「?rid=…」这种查询参数了。<b>更坑的是：只给 <code class="inline">rid</code> 加 <code class="inline">Path(...)</code> 也救不了</b>——<code class="inline">Path</code> 只是声明「它来自路径」，不改名字，报错从 <code class="inline">["query","rid"]</code> 换成 <code class="inline">["path","rid"]</code>，照样 422。</div>
+<table>
+<tr><th>路由路径</th><th>依赖里的写法</th><th>结果</th></tr>
+<tr><td><code class="inline">/readers/{reader_id}/loans</code></td><td><code class="inline">reader_id: int</code></td><td><b>200</b>，从路径取值</td></tr>
+<tr><td><code class="inline">/readers/{id}/loans</code></td><td><code class="inline">reader_id: int</code></td><td><b>422</b> <code class="inline">query.reader_id Field required</code></td></tr>
+<tr><td><code class="inline">/readers/{reader_id}/loans</code></td><td><code class="inline">rid: int = Path(...)</code></td><td><b>422</b> <code class="inline">path.rid Field required</code></td></tr>
+</table>
+<p><b>所以 <code class="inline">Path(...)</code> 不是「接线」，是「加约束」。</b>名字对上之后，想限制 <code class="inline">reader_id ≥ 1</code>，才写成这样：</p>
 <div class="codebox run py" data-run="day40/ · python"><button class="copy">复制</button><pre>from fastapi import Path
 
 
@@ -668,14 +715,32 @@ def list_books(db = Depends(get_db)):      # 没有 : Session
   <h2><span class="n">10</span>八道练习</h2>
 <p>都在 <code class="inline">day40/</code> 下做，做完 <code class="inline">uvicorn api:app --reload</code> 验证。</p><details><summary>1. 把第一版 api.py 里那三处 <code>create_engine</code> 全部换掉，改成 Depends</summary><div class="codebox run dev" data-run="day40/api.py"><button class="copy">复制</button><pre>def list_books(db: Session = Depends(get_db)):
 def get_book(book_id: int, db: Session = Depends(get_db)):
-def create_book(data: BookIn, db: Session = Depends(get_db)):</pre></div><p>改完 <code class="inline">grep -c "create_engine"</code> 应该是 1——只剩 db.py 里那一次。</p></details><details><summary>2. 验证「一个请求只开一个 session」：在 get_db 里打一行日志，看一次请求打几次</summary><div class="codebox run dev" data-run="deps.py"><button class="copy">复制</button><pre>def get_db():
+def create_book(data: BookIn, db: Session = Depends(get_db)):</pre></div><p><b>这个 <code class="inline">BookIn</code> 不是现成的</b>，先在 <code class="inline">schemas.py</code> 里加这么一段：</p><div class="codebox run dev" data-run="schemas.py"><button class="copy">复制</button><pre>class BookIn(BaseModel):
+    title: str
+    author: str = "佚名"
+    price: float = 0
+    stock: int = 1
+    category: str = "未分类"
+    publisher_id: int = 1</pre></div><p><b>为什么除了 <code class="inline">title</code> 全给默认值？</b>因为 <code class="inline">book</code> 表里 <code class="inline">author</code> / <code class="inline">price</code> / <code class="inline">category</code> / <code class="inline">publisher_id</code> 都是 NOT NULL，<b>不给默认值就是 <code class="inline">1048 Column cannot be null</code></b>。</p><p>改完用 <code class="inline">grep -c</code> 数一遍，真实结果是 <b>db.py 有 2 处、其它文件全是 0</b>：</p>
+<pre class="out">$ grep -c "create_engine" api.py db.py routers/books.py routers/readers.py
+api.py:0
+db.py:2
+routers/books.py:0
+routers/readers.py:0</pre>
+<div class="note"><b>为什么是 2 而不是 1？</b>一行 <code class="inline">from sqlalchemy import create_engine</code> 就出现一次这个词，下面调用 <code class="inline">engine = create_engine(</code> 又一次。<b>所以「只剩 db.py 那一次」该说成「只在 db.py 里，共 2 处」</b>——数关键词的坑就在这里：<b>import 那行也算。</b></div></details><details><summary>2. 验证「一个请求只开一个 session」：在 get_db 里打一行日志，看一次请求打几次</summary><div class="codebox run dev" data-run="deps.py"><button class="copy">复制</button><pre>def get_db():
     print("[session] open")
     db = SessionLocal()
     try:
         yield db
     finally:
         print("[session] close")
-        db.close()</pre></div><p>一次 GET 应该只打一对 open/close。打了两对就说明依赖没被缓存（见第 4 节）。</p></details><details><summary>3. 新建 routers/loans.py，把借书接口搬进去，前缀 /loans</summary><div class="codebox run dev" data-run="routers/loans.py"><button class="copy">复制</button><pre># routers/loans.py
+        db.close()</pre></div><p>一次 GET 应该只打一对 open/close。打了两对就说明依赖没被缓存（见第 4 节）。真实终端长这样：</p>
+<pre class="out">INFO:     Application startup complete.
+[session] open
+[fb5dfc37] GET /books/1 200 47.1 ms
+INFO:     127.0.0.1:49214 - "GET /books/1 HTTP/1.1" 200 OK
+[session] close</pre>
+<div class="ok"><b>注意 <code class="inline">[session] close</code> 排在访问日志之后。</b>说明 <code class="inline">get_db</code> 的 <code class="inline">finally</code> 是在<b>响应发出去之后</b>才跑的——这正是 <code class="inline">yield</code> 依赖的语义：<b>路由函数跑完 → 响应生成 → 依赖收尾 → 连接归还池</b>。所以你在路由里 <code class="inline">return</code> 之后对 <code class="inline">db</code> 做的任何事都不算数了。</div></details><details><summary>3. 新建 routers/loans.py，把借书接口搬进去，前缀 /loans</summary><div class="codebox run dev" data-run="routers/loans.py"><button class="copy">复制</button><pre># routers/loans.py
 from fastapi import APIRouter, Depends
 
 router = APIRouter(prefix="/loans", tags=["借阅"])
@@ -683,7 +748,15 @@ router = APIRouter(prefix="/loans", tags=["借阅"])
 
 @router.post("", status_code=201)
 def create_loan(...):
-    ...</pre></div><p>然后在 <code class="inline">api.py</code> 里 <code class="inline">include_router</code>。<b>注意 <code class="inline">routers/__init__.py</code> 要 import 它</b>。</p></details><details><summary>4. 访问 /books/ （带尾斜杠），看返回什么</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/books/</pre></div><p>如果 prefix 后面接的是 <code class="inline">""</code>，这个地址会 307 到 <code class="inline">/books</code>。<b>用 <code class="inline">curl -i</code> 看响应头里的 Location。</b></p></details><details><summary>5. 把中间件的日志改成写文件（用 logging，不用 print）</summary><div class="codebox run dev" data-run="api.py"><button class="copy">复制</button><pre>import logging
+    ...</pre></div><p>然后在 <code class="inline">api.py</code> 里 <code class="inline">include_router</code>。<b>注意 <code class="inline">routers/__init__.py</code> 要 import 它</b>。</p></details><details><summary>4. 访问 /books/ （带尾斜杠），看返回什么</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/books/</pre></div><p>如果 prefix 后面接的是 <code class="inline">""</code>，这个地址会 307 到 <code class="inline">/books</code>。<b>用 <code class="inline">curl -i</code> 看响应头里的 Location：</b></p>
+<pre class="out">$ curl -i http://localhost:8000/books/
+HTTP/1.1 307 Temporary Redirect
+date: Mon, 14 Dec 2026 09:48:38 GMT
+server: uvicorn
+content-length: 0
+location: http://localhost:8000/books
+x-request-id: 583c4ff2</pre>
+<div class="note"><b>三件事值得看：</b>① <code class="inline">location</code> 的<b>方向是「带斜杠 → 不带斜杠」</b>，因为路由真实注册的路径是 <code class="inline">/books</code>；② <code class="inline">content-length: 0</code>——307 不带响应体，只是让你换个地址再请求一次；③ <code class="inline">x-request-id</code> <b>连重定向都带上了</b>，因为中间件在路由之前执行，不管后面走到哪个路由都会加这个头。<b>反过来（路由注册成 <code class="inline">/books/</code>、你请求 <code class="inline">/books</code>）就是「不带斜杠 → 带斜杠」，方向由注册的路径决定。</b></div></details><details><summary>5. 把中间件的日志改成写文件（用 logging，不用 print）</summary><div class="codebox run dev" data-run="api.py"><button class="copy">复制</button><pre>import logging
 logging.basicConfig(filename="access.log", level=logging.INFO,
                     format="%(asctime)s %(message)s")
 
@@ -691,7 +764,13 @@ logging.basicConfig(filename="access.log", level=logging.INFO,
 async def log_requests(request, call_next):
     response = await call_next(request)
     logging.info("%s %s %s", request.method, request.url.path, response.status_code)
-    return response</pre></div><p>D020 学过 logging。<b>但容器里别写文件</b>——D037 讲过，日志要打 stdout 让 docker 收走。</p></details><details><summary>6. 加一个中间件，遇到异常时也记日志（call_next 抛异常怎么办）</summary><div class="codebox run dev" data-run="api.py"><button class="copy">复制</button><pre>@app.middleware("http")
+    return response</pre></div><p>写完确认文件里真有东西：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s http://localhost:8000/books/1 &gt; /dev/null
+tail -n 3 access.log</pre></div>
+<pre class="out">2026-12-14 17:53:10,172 INFO [a34c9dfc] GET /books/1 200 44.5ms</pre>
+<div class="note"><b>这一行同时验证两件事：</b>日志确实进了文件，而且<b>上一题编的 <code class="inline">[a34c9dfc]</code> 请求号也在里面</b>——两件事叠在一个中间件里不冲突：<b>先编 ID，再用 logging 打出来</b>。<br><br>注意 <code class="inline">44.5ms</code> 前面<b>没有空格</b>（<code class="inline">%.1fms</code>），这是 <code class="inline">logging</code> 的写法，和 f-string 不同：<b><code class="inline">logging</code> 用 <code class="inline">%s</code> / <code class="inline">%.1f</code> 占位，不要传 f-string</b>——它要先判断这条日志该不该打，再格式化。</div>
+<p>D020 学过 logging。<b>但容器里别写文件</b>——D037 讲过，日志要打 stdout 让 docker 收走。</p>
+<div class="warn"><b>但最后还是改回了 stdout。</b>项目里 <code class="inline">middleware.py</code> 末尾是 <code class="inline">logging.basicConfig(level=logging.INFO)</code>、<b>不带 filename</b>，日志回终端。理由就是 D037 那条：<b>容器里的文件会跟着容器一起没，而 <code class="inline">docker logs</code> 只收 stdout。</b></div></details><details><summary>6. 加一个中间件，遇到异常时也记日志（call_next 抛异常怎么办）</summary><div class="codebox run dev" data-run="api.py"><button class="copy">复制</button><pre>@app.middleware("http")
 async def safe_log(request, call_next):
     try:
         response = await call_next(request)
@@ -703,7 +782,18 @@ async def safe_log(request, call_next):
 
 app.dependency_overrides[get_db] = fake_db
 # 此时访问 /books 会 500（因为 db 是 None），但证明替换生效了
-app.dependency_overrides.clear()</pre></div><p><b>这题的重点不是「跑通」，是「证明能替换」</b>。D042 的测试要靠它。</p></details><details><summary>8. 数一数现在 api.py 有多少行，和拆之前对比</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>wc -l api.py routers/books.py deps.py schemas.py</pre></div><p><b>总行数变多了</b>（多了 import、多了空行），但<b>单个文件都变短了</b>。这就是分层的代价与收益——用「总行数」换「每次只看 60 行」。</p></details>
+app.dependency_overrides.clear()</pre></div><p><b>这题的重点不是「跑通」，是「证明能替换」</b>。D042 的测试要靠它。真实的输出是：</p>
+<pre class="out">$ python test_override.py
+[500] /books: 'NoneType' object has no attribute 'scalars'
+500</pre>
+<div class="note"><b>两行信息量都很大：</b>第一行是你练习 6 那个 <code class="inline">safe_log</code> 中间件打的——<b>它能抓到 <code class="inline">call_next</code> 抛出的异常并记下来，然后再 <code class="inline">raise</code> 出去</b>；第二行是客户端收到的状态码。<b><code class="inline">'NoneType' object has no attribute 'scalars'</code> 正好证明 <code class="inline">db</code> 真的被换成了 <code class="inline">None</code></b>——如果替换没生效，这里会去连 MySQL 并返回 200。</div></details><details><summary>8. 数一数现在 api.py 有多少行，和拆之前对比</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>wc -l api.py routers/books.py deps.py schemas.py</pre></div><p><b>总行数变多了</b>（多了 import、多了空行），但<b>单个文件都变短了</b>。这就是分层的代价与收益——用「总行数」换「每次只看 60 行」。</p>
+<pre class="out">$ wc -l api.py routers/books.py deps.py schemas.py
+      15 api.py
+      38 routers/books.py
+      33 deps.py
+      11 schemas.py
+      97 total</pre>
+<div class="note">拆到中途时 <code class="inline">api.py</code> 还有 64 行（六个文件合计 170 行）——因为中间件、异常处理器都还写在里面。把它们分别挪进 <code class="inline">middleware.py</code> 和 <code class="inline">errors.py</code>、<code class="inline">api.py</code> 只留组装，才降到 <b>15 行</b>。<b>这就是「拆分」和「分层」的区别：拆文件只是搬家，把横切关注点抽出去才是分层。</b></div></details>
 </section>
 
 <section>
@@ -738,8 +828,8 @@ call_next 之前是进入，之后是返回
 
 ## 踩过的坑
 1. ...</pre></div><h3>验收标准：五条全过</h3><ul class="task">
-<li><code class="inline">grep -c create_engine</code> 在 day40 目录下只有 <b>1</b> 处（db.py 里）</li>
-<li><code class="inline">routers/books.py</code> 与 <code class="inline">routers/loans.py</code> 都在，<code class="inline">api.py</code> 不超过 20 行</li>
+<li><code class="inline">grep -c create_engine</code> 在 day40 目录下只剩 <b>db.py 的 2 处</b>（import + 调用），其它文件全 0</li>
+<li><code class="inline">routers/books.py</code> 与 <code class="inline">routers/loans.py</code> 都在，<code class="inline">api.py</code> 不超过 20 行（实测 <b>15 行</b>）</li>
 <li><code class="inline">/docs</code> 里接口按「图书」「借阅」<b>分组显示</b></li>
 <li>每个请求在终端打出一行<b>带耗时</b>的日志（中间件生效）</li>
 <li>能说清 <code class="inline">Depends</code> 和中间件各解决什么问题、什么时候该用哪个</li>
