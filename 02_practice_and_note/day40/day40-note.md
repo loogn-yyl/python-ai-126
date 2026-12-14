@@ -27,8 +27,8 @@ call_next 前进入、后返回；后注册的最外层
 Depends 管「这个接口需要什么」；中间件管「所有请求统一做什么」
 
 ## 踩过的坑
-1. get_reader 的 reader_id 没写 Path(...) → 被当 query 参数，
-   /readers/1/loans 报 422 query.reader_id Field required；加 Path(..., ge=1) 修复
+1. 依赖里的参数名必须和路径占位符一字不差 → 名字对不上就退化成 query 参数，     
+   /readers/1/loans 报 422 query.reader_id Field required；只加 Path(...) 不改名仍 422（loc 变 path.rid）→ 名字对齐之后，Path(..., ge=1) 才用来加约束
 2. get_db 忘 finally → 连接泄漏，异常请求攒够会耗尽连接池
 3. 中间件误写 request.status_code → AttributeError；漏 return response → TypeError
 4. 中文直接拼 URL → uvicorn 400 Invalid HTTP request received；用 curl -G --data-urlencode
