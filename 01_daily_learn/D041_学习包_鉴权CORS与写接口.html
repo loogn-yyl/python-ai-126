@@ -134,7 +134,16 @@
 </section>
 
 <section>
-  <h2><span class="n">1</span>写接口比读接口多出来的三件事</h2>
+  <h3>先说清楚：「异步接口」在今天具体指什么</h3><p>逐日清单这一天的标题写的是「<b>FastAPI 连接 MySQL（SQLAlchemy）异步接口</b>」，但你看完整篇会发现<b>一个 <code class="inline">async def</code> 路由都没有</b>，库也是 D040 那个同步 <code class="inline">Session</code>。这不是漏写，是故意选的路子，得说清差别——不然「异步」两个字会被误当成「性能开关」。</p><p><b>同步路由不等于不能并发。</b>你把路由写成普通 <code class="inline">def</code>，Starlette 会把它丢进 <b>anyio 的线程池</b>执行，一个请求占一个线程，等 MySQL 返回的那段时间线程挂着、不占事件循环。本机 anyio 4.16 实测默认上限是 <b>40 个线程</b>：</p><div class="codebox run dev" data-run="python"><button class="copy">复制</button><pre>import asyncio, anyio.to_thread as t
+
+async def main():
+    print("total_tokens =", t.current_default_thread_limiter().total_tokens)
+
+asyncio.run(main())</pre></div><pre class="out">total_tokens = 40</pre><p>所以今天这套能扛「几十个人同时点」，<b>第 41 个请求就开始排队</b>。对图书借阅这个体量，够用，而且代码直白、报错一眼看得懂。</p><table>
+<tr><th>写法</th><th>等数据库的时候，谁在等</th><th>什么时候值得换</th></tr>
+<tr><td>同步 <code class="inline">def</code> 路由 + <code class="inline">Session</code></td><td>一个线程挂着，最多 40 个</td><td><b>默认选它</b>：几十到几百并发、内网、毕设、中小项目</td></tr>
+<tr><td><code class="inline">async def</code> + <code class="inline">AsyncSession</code></td><td>事件循环让出去干别的，不占线程</td><td>单机要扛上千长连接，或一个请求里要串好几次等待（多次查库、调外部接口）</td></tr>
+</table><div class="warn"><b>最容易犯的错：<code class="inline">async def</code> 路由里塞同步 <code class="inline">Session</code>。</b>那就成了「既不占线程池、又在事件循环里干等」，<b>一个慢查询能把所有请求一起卡死</b>，比老老实实写 <code class="inline">def</code> 还糟。要异步就连驱动一起换，不能只给路由加个 <code class="inline">async</code>。真换的话是三件套：<code class="inline">create_async_engine("mysql+aiomysql://…")</code>、<code class="inline">async_sessionmaker</code>、以及每一处 <code class="inline">await db.execute(...)</code> / <code class="inline">await db.get(...)</code>——相当于把 D039/D040 的路由重写一遍。</div><p><b>所以今天先不换：</b>D042 是上线项目，稳定优先；异步这套等你有了「明确扛不住」的实测数字再改，那时候改动是有依据的，不是跟风。</p><h2><span class="n">1</span>写接口比读接口多出来的三件事</h2>
 
 <table>
 <tr><th></th><th>读接口（前几天）</th><th>写接口（今天）</th></tr>
@@ -452,7 +461,12 @@ INFO:     127.0.0.1:52511 - "POST /readers HTTP/1.1" 409 Conflict</pre>
 <tr><td>MD5 / SHA1</td><td><code class="inline">e10adc3949ba59abbe56e057f20f883e</code></td><td>彩虹表一秒反查；GPU 每秒能算几十亿次</td></tr>
 <tr><td>加盐 + 慢哈希</td><td><code class="inline">a1b2...$9f8e...</code></td><td>要针对每个盐逐个暴力，成本高到不划算</td></tr>
 </table><p><b>「加盐」</b>是给每个用户一个随机串，和密码混在一起再哈希。这样两个人用同样的密码，<b>存下来的值也完全不同</b>，彩虹表直接失效。</p><p><b>「慢」</b>是关键。MD5 快到每秒几十亿次，攻击者可以硬扛。PBKDF2 / bcrypt / argon2 是<b>故意设计得慢</b>的：正常登录慢 0.3 秒你感觉不到，但攻击者要试一亿个密码就得算一年。</p><h3>加一列</h3><p>D035 的 <code class="inline">Reader</code> 表没有密码字段，先加：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE reader ADD COLUMN password_hash VARCHAR(200) NOT NULL DEFAULT '';</pre></div><pre class="out">Query OK, 8 rows affected (0.03 sec)
-Records: 8  Duplicates: 0  Warnings: 0</pre><p><b>给已有数据加 NOT NULL 列必须带 DEFAULT</b>，不然 8 行已有数据不知道该填什么，直接报错。这是 D029 讲约束时提过的一条，今天真用上了。</p><h3>两个函数，只用标准库</h3><p>很多教程会让你装 <code class="inline">bcrypt</code> 或 <code class="inline">passlib</code>。标准库里的 <code class="inline">hashlib.pbkdf2_hmac</code> 一样够用，<b>而且不用装任何东西</b>：</p><div class="codebox run dev" data-run="security.py"><button class="copy">复制</button><pre># security.py
+Records: 8  Duplicates: 0  Warnings: 0</pre><p><b>给已有数据加 NOT NULL 列必须带 DEFAULT</b>，不然 8 行已有数据不知道该填什么，直接报错。这是 D029 讲约束时提过的一条，今天真用上了。</p><div class="warn"><b>SQL 加了列，<code class="inline">models.py</code> 里也得加，否则 ORM 根本不知道有这一列。</b>这是两件事：<code class="inline">ALTER TABLE</code> 改的是<b>数据库</b>（给已有 8 行补默认值），模型改的是 <b>ORM 认不认这个字段</b>。只做 SQL 就去注册，会炸在构造对象那一行：<code class="inline">TypeError: 'password_hash' is an invalid keyword argument for Reader</code>；登录读 <code class="inline">reader.password_hash</code> 则是 <code class="inline">AttributeError</code>。<b>反过来只改模型也不行</b>——<code class="inline">create_all()</code> 只建缺失的表，不给已有的表加列（D036 讲过），照样 <code class="inline">Unknown column</code>。</div><div class="codebox run dev" data-run="models.py"><button class="copy">复制</button><pre>class Reader(Base):
+    __tablename__ = "reader"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(30))
+    phone: Mapped[str] = mapped_column(String(20), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(200), server_default="")</pre></div><p>括号里那个 <code class="inline">server_default=""</code> 和数据库的 <code class="inline">DEFAULT ''</code> 对齐：万一有代码路径漏传这个字段，插入时由数据库补空串，不会撞 NOT NULL。</p><h3>两个函数，只用标准库</h3><p>很多教程会让你装 <code class="inline">bcrypt</code> 或 <code class="inline">passlib</code>。标准库里的 <code class="inline">hashlib.pbkdf2_hmac</code> 一样够用，<b>而且不用装任何东西</b>：</p><div class="codebox run dev" data-run="security.py"><button class="copy">复制</button><pre># security.py
 import hashlib
 import hmac
 import os
@@ -679,7 +693,7 @@ db.commit()</pre></div><p>批量更新要用 Python 循环，<b>不能写一条 
   -H "Content-Type: application/json" \
   -d '{"name":"测试2","phone":"13900009999","password":"abc123"}'</pre></div><p><b>应该是 409</b>。如果报 500，说明你没做存在性检查，直接撞了 <code class="inline">phone</code> 的唯一约束（1062）。</p></details><details><summary>4. 登录拿 token，把 payload 解出来看</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>TOKEN=$(curl -s -X POST localhost:8000/auth/login -H "Content-Type: application/json" \
   -d '{"phone":"13800001111","password":"123456"}' | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
-echo $TOKEN | cut -d. -f2 | base64 -d 2&gt;/dev/null; echo</pre></div><p>能看到 <code class="inline">{"sub":"3","exp":...}</code>。<b>base64 不是加密，这就是它可读的证据。</b></p></details><details><summary>5. 手动把 token 最后一个字符改掉，再请求</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>BAD="${TOKEN%?}x"
+echo $TOKEN | cut -d. -f2 | python3 -c "import base64,sys;s=sys.stdin.read().strip();print(base64.urlsafe_b64decode(s+'='*(-len(s)%4)).decode())"</pre></div><div class="warn"><b>别用 <code class="inline">base64 -d</code> 解 JWT。</b>payload 那段是 <b>base64url</b>：没有 <code class="inline">=</code> 填充，字符集里还多出 <code class="inline">-</code> <code class="inline">_</code>，标准的 <code class="inline">base64 -d</code> 本来就不该吃它。<b>它在 Git Bash 上能吐出东西纯粹是 GNU 版宽容</b>——退出码 1、stderr 打 <code class="inline">base64: invalid input</code>，被 <code class="inline">2&gt;/dev/null</code> 一吞就什么都看不见；macOS 的 BSD 版更干脆，往往一个字符都不给。所以要么像上面这样 <code class="inline">urlsafe_b64decode</code> 补 <code class="inline">=</code>，要么直接用 <code class="inline">jwt.decode</code>——它还顺手把签名验了。</div><p>能看到 <code class="inline">{"sub":"3","exp":...}</code>。<b>base64 不是加密，这就是它可读的证据。</b></p></details><details><summary>5. 手动把 token 最后一个字符改掉，再请求</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>BAD="${TOKEN%?}x"
 curl -s -w "\n%{http_code}\n" localhost:8000/loans \
   -H "Authorization: Bearer $BAD"</pre></div><p><b>401 + 「token 无效」</b>。改一个字符签名就对不上——这就是「防伪」两个字的意思。</p></details><details><summary>6. 把 TOKEN_HOURS 改成 0，重新登录，看接口返回什么</summary><div class="codebox run dev" data-run="security.py"><button class="copy">复制</button><pre>TOKEN_HOURS = 0      # security.py</pre></div><p>登录能成功（签发时不校验），但一请求接口就 <b>401 「token 已过期」</b>。注意要等 1 秒——exp 精确到秒，同一秒内可能还算有效。</p></details><details><summary>7. 配上 CORS，用 curl 模拟浏览器的预检请求</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -i -X OPTIONS localhost:8000/loans \
   -H "Origin: http://localhost:3000" \
@@ -706,6 +720,11 @@ curl -s -w "\n%{http_code}\n" localhost:8000/loans \
 payload 只是 base64，不是加密，别放敏感信息
 sub 必须是字符串，exp 用 UTC
 SECRET 不能进 git
+
+## 并发
+同步 def 路由 → anyio 线程池，默认 40 个，超了排队
+async def 里放同步 Session = 堵事件循环，比同步还糟
+真异步三件套：aiomysql + async_sessionmaker + await db.execute
 
 ## 鉴权依赖
 HTTPBearer + jwt.decode
