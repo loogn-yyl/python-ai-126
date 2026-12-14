@@ -59,6 +59,7 @@
 - [x] [D037] Dockerfile 与数据卷
 - [x] [D038] compose 多容器编排
 - [x] [D039] FastAPI 入门与第一个接口
+- [x] [D040] 依赖注入与分层
 
 ## 目录
 
@@ -103,3 +104,4 @@
 | day37 | Dockerfile 与数据卷 |
 | day38 | compose 多容器编排 |
 | day39 | FastAPI 入门与第一个接口 |
+| day40 | 依赖注入与分层 |
