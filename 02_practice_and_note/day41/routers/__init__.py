@@ -1,2 +1,2 @@
 # __init__.py
-from . import books, readers, loans
+from . import books, readers, loans, auth

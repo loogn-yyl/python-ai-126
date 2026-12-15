@@ -26,7 +26,7 @@ class LoanOut(BaseModel):
 
 class LoanIn(BaseModel):
     book_id: int = Field(..., ge=1)
-    reader_id: int = Field(..., ge=1)
+    # reader_id: int = Field(..., ge=1)
 
 class ReaderIn(BaseModel):
     name: str = Field(min_length=1, max_length=30)
