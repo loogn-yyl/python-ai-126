@@ -20,12 +20,14 @@ def hash_password(pwd: str) -> str:
 
 def verify_password(pwd: str, stored: str) -> bool:
     """比对时用原来的盐重新算一遍。"""
+    if not stored or "$" not in stored:
+        return False
     salt_hex, hash_hex = stored.split("$")
     dk = hashlib.pbkdf2_hmac("sha256", pwd.encode(), bytes.fromhex(salt_hex), ITERATIONS)
     # 必须用 compare_digest，不能用 ==，防时序攻击
     return hmac.compare_digest(dk.hex(), hash_hex)
 
-def creater_token(reader_id: int) -> str:
+def create_token(reader_id: int) -> str:
     payload = {
         "sub": str(reader_id),
         "exp": datetime.now(timezone.utc) + timedelta(hours=TOKEN_HOURS),

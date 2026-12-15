@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from deps import get_db
 from models import Reader
-from security import hash_password, verify_password, creater_token
+from security import hash_password, verify_password, create_token
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 
@@ -37,4 +37,4 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
     # 不存在和密码错统一返回 401
     if reader is None or not verify_password(data.password, reader.password_hash):
         raise HTTPException(401, "手机号或密码不对")
-    return {"access_token": creater_token(reader.id), "token_type": "bearer"}
+    return {"access_token": create_token(reader.id), "token_type": "bearer"}

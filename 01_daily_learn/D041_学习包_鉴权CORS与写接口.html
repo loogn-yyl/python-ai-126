@@ -210,8 +210,9 @@ def create_loan(payload: LoanIn, db: Session = Depends(get_db)):
 
     try:
         return borrow(payload.reader_id, payload.book_id)
-    except StockEmpty as e:
-        raise HTTPException(status_code=409, detail=str(e))</pre></div>
+    except StockEmpty:
+        raise HTTPException(status_code=409,
+                            detail=f"book_id={payload.book_id} 库存为 0")</pre></div>
 <h3>为什么要先查两次存在性</h3>
 <p>D035 的 <code>borrow()</code> 里是这样判断的：</p>
 <div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>        rst = s.execute(
@@ -229,31 +230,43 @@ def create_loan(payload: LoanIn, db: Session = Depends(get_db)):
      -H 'Content-Type: application/json' \
      -d '{"book_id": 2, "reader_id": 1}'</pre></div>
 <pre class="out">HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 14:04:04 GMT
+server: uvicorn
+content-length: 39
 content-type: application/json
-content-length: 41
+x-request-id: 6a3e2f47
 
-{"loan_id":1,"book_id":2,"reader_id":1}</pre>
+{"loan_id":2,"book_id":2,"reader_id":1}</pre>
 <p>服务器终端里是业务层的日志：</p>
-<pre class="out">[缓存失效] 已删除 book:2
-INFO:     127.0.0.1:52501 - "POST /loans HTTP/1.1" 201 Created</pre>
+<pre class="out">[session] open
+[缓存失效] 已删除 book:2
+2026-12-14 22:04:05,626 INFO [6a3e2f47] POST /loans 201 82.6ms
+INFO:     127.0.0.1:50050 - "POST /loans HTTP/1.1" 201 Created
+[session] close</pre>
 <h3>库存不足：409</h3>
 <p>先把某本书的库存借光，再借一次：</p>
 <div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/loans \
      -H 'Content-Type: application/json' \
      -d '{"book_id": 11, "reader_id": 1}'</pre></div>
 <pre class="out">HTTP/1.1 409 Conflict
+date: Mon, 14 Dec 2026 14:05:22 GMT
+server: uvicorn
+content-length: 35
 content-type: application/json
-content-length: 41
+x-request-id: 23bfd7ee
 
-{"detail":"book_id=11 库存不足或不存在"}</pre>
-<div class="note"><b>409 的响应体来自 <code>str(e)</code></b>——<code>StockEmpty</code> 的异常消息。<b>注意这条消息现在有点误导</b>（因为我们已经先确认过书存在了，所以这里必然是库存为 0）。<b>更好的做法是接口层自己写响应文本</b>：<code>raise HTTPException(409, f"book_id={payload.book_id} 库存为 0")</code>，别直接把 service 的消息透出去。<b>接口层的错误文案是给调用方看的，业务层的异常文案是给开发者看的，两者不该混。</b></div>
+{"detail":"book_id=11 库存为 0"}</pre>
+<div class="note"><b>这条 <code>detail</code> 是接口层自己写的，没有直接透传 <code>str(e)</code>。</b>如果原样透传，调用方看到的是 <code>StockEmpty</code> 的原话「库存不足或不存在」——可你刚才已经先查过书存在了，走到这里<b>必然是库存为 0</b>，多出来的「或不存在」只会让他困惑。<b>接口层的错误文案是给调用方看的，业务层的异常文案是给开发者看的，两者不该混。</b></div>
 <h3>书不存在：404</h3>
 <div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/loans \
      -H 'Content-Type: application/json' \
      -d '{"book_id": 9999, "reader_id": 1}'</pre></div>
 <pre class="out">HTTP/1.1 404 Not Found
+date: Mon, 14 Dec 2026 14:04:37 GMT
+server: uvicorn
+content-length: 35
 content-type: application/json
-content-length: 33
+x-request-id: 0a6ea9e2
 
 {"detail":"book_id=9999 不存在"}</pre>
 <div class="ok"><b>注意这里 <code>borrow()</code> 根本没被调用</b>——接口层先查到了「不存在」就返回了。<b>所以终端里没有 <code>[缓存失效]</code>，也没有任何 SQL 被执行。</b><b>这就是前置检查的价值：错误的请求不会留下任何副作用。</b></div>
@@ -270,7 +283,7 @@ content-length: 33
 <div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -s -X POST http://127.0.0.1:8000/loans \
      -H 'Content-Type: application/json' \
      -d '{"book_id": 2, "reader_id": 1}'</pre></div>
-<pre class="out">{"loan_id":1,"book_id":2,"reader_id":1}</pre>
+<pre class="out">{"loan_id":4,"book_id":2,"reader_id":1}</pre>
 <div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -s http://127.0.0.1:8000/books/2</pre></div>
 <pre class="out">{"id":2,"title":"数据库系统概念",...,"stock":1,...}</pre>
 <p><b>库存从 2 变成 1，说明读到的是新数据。</b>再确认一下<b>读的不是缓存</b>——看终端：</p>
@@ -350,15 +363,21 @@ def return_loan(loan_id: int = Path(..., ge=1)):
 <h3>跑起来</h3>
 <div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/loans/1/return</pre></div>
 <pre class="out">HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 14:31:54 GMT
+server: uvicorn
+content-length: 41
 content-type: application/json
-content-length: 48
+x-request-id: a307e370
 
-{"loan_id":1,"book_id":2,"stock_added":1}</pre>
+{"loan_id":1,"book_id":1,"stock_added":1}</pre>
 <p>再还一次同一本：</p>
 <div class="codebox run curl" data-run="另开一个终端"><button class="copy">复制</button><pre>curl -i -X POST http://127.0.0.1:8000/loans/1/return</pre></div>
 <pre class="out">HTTP/1.1 409 Conflict
+date: Mon, 14 Dec 2026 14:32:15 GMT
+server: uvicorn
+content-length: 38
 content-type: application/json
-content-length: 37
+x-request-id: 315371aa
 
 {"detail":"loan_id=1 已经还过了"}</pre>
 <div class="note"><b>为什么还书用 POST 而不是 DELETE？</b>因为还书不是「删除这条借阅记录」，而是<b>给这条记录补上 <code>return_date</code>，同时库存 +1</b>——记录还在，只是状态变了。而且 D035 的 <code>give_back()</code> 就是这个语义，<b>接口层不该扭曲它</b>。<b>所以路径写成 <code>/loans/{id}/return</code> （对 loan 这个资源做 return 这个动作），用 POST。</b></div>
@@ -442,13 +461,19 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
      -H 'Content-Type: application/json' \
      -d '{"name":"孙十一","phone":"13100009999"}'</pre></div>
 <pre class="out">HTTP/1.1 409 Conflict
+date: Mon, 14 Dec 2026 14:57:06 GMT
+server: uvicorn
+content-length: 49
 content-type: application/json
-content-length: 44
+x-request-id: 8b38840c
 
 {"detail":"数据已存在：唯一约束冲突"}</pre>
 <p>终端里这次<b>没有 traceback</b>，只有你自己打的那行：</p>
-<pre class="out">[IntegrityError] code=1062 (1062, "Duplicate entry '13100009999' for key 'reader.phone'")
-INFO:     127.0.0.1:52511 - "POST /readers HTTP/1.1" 409 Conflict</pre>
+<pre class="out">[session] open
+[session] close
+[IntegrityError] code=1062 (1062, "Duplicate entry '13100009999' for key 'reader.phone'")
+2026-12-14 22:57:06,988 INFO [8b38840c] POST /readers 409 5.5ms
+INFO:     127.0.0.1:50271 - "POST /readers HTTP/1.1" 409 Conflict</pre>
 <div class="ok"><b>对比 D039：同一个请求，当时是 500 + 一长串 traceback，现在是 409 + 一行日志。</b><b>这就是异常翻译的价值：调用方拿到了能自己处理的信号，而你保留了排查所需的信息（那行 <code>[IntegrityError]</code>）。</b></div>
 
 </section>
@@ -460,7 +485,7 @@ INFO:     127.0.0.1:52511 - "POST /readers HTTP/1.1" 409 Conflict</pre>
 <tr><td>明文</td><td><code class="inline">123456</code></td><td><b>脱库即全部泄露</b>，还可能被拿去撞别的站</td></tr>
 <tr><td>MD5 / SHA1</td><td><code class="inline">e10adc3949ba59abbe56e057f20f883e</code></td><td>彩虹表一秒反查；GPU 每秒能算几十亿次</td></tr>
 <tr><td>加盐 + 慢哈希</td><td><code class="inline">a1b2...$9f8e...</code></td><td>要针对每个盐逐个暴力，成本高到不划算</td></tr>
-</table><p><b>「加盐」</b>是给每个用户一个随机串，和密码混在一起再哈希。这样两个人用同样的密码，<b>存下来的值也完全不同</b>，彩虹表直接失效。</p><p><b>「慢」</b>是关键。MD5 快到每秒几十亿次，攻击者可以硬扛。PBKDF2 / bcrypt / argon2 是<b>故意设计得慢</b>的：正常登录慢 0.3 秒你感觉不到，但攻击者要试一亿个密码就得算一年。</p><h3>加一列</h3><p>D035 的 <code class="inline">Reader</code> 表没有密码字段，先加：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE reader ADD COLUMN password_hash VARCHAR(200) NOT NULL DEFAULT '';</pre></div><pre class="out">Query OK, 8 rows affected (0.03 sec)
+</table><p><b>「加盐」</b>是给每个用户一个随机串，和密码混在一起再哈希。这样两个人用同样的密码，<b>存下来的值也完全不同</b>，彩虹表直接失效。</p><p><b>「慢」</b>是关键。MD5 快到每秒几十亿次，攻击者可以硬扛。PBKDF2 / bcrypt / argon2 是<b>故意设计得慢</b>的：正常登录慢几十毫秒到零点几秒你感觉不到，但攻击者要试一亿个密码就得算一年。</p><h3>加一列</h3><p>D035 的 <code class="inline">Reader</code> 表没有密码字段，先加：</p><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE reader ADD COLUMN password_hash VARCHAR(200) NOT NULL DEFAULT '';</pre></div><pre class="out">Query OK, 8 rows affected (0.03 sec)
 Records: 8  Duplicates: 0  Warnings: 0</pre><p><b>给已有数据加 NOT NULL 列必须带 DEFAULT</b>，不然 8 行已有数据不知道该填什么，直接报错。这是 D029 讲约束时提过的一条，今天真用上了。</p><div class="warn"><b>SQL 加了列，<code class="inline">models.py</code> 里也得加，否则 ORM 根本不知道有这一列。</b>这是两件事：<code class="inline">ALTER TABLE</code> 改的是<b>数据库</b>（给已有 8 行补默认值），模型改的是 <b>ORM 认不认这个字段</b>。只做 SQL 就去注册，会炸在构造对象那一行：<code class="inline">TypeError: 'password_hash' is an invalid keyword argument for Reader</code>；登录读 <code class="inline">reader.password_hash</code> 则是 <code class="inline">AttributeError</code>。<b>反过来只改模型也不行</b>——<code class="inline">create_all()</code> 只建缺失的表，不给已有的表加列（D036 讲过），照样 <code class="inline">Unknown column</code>。</div><div class="codebox run dev" data-run="models.py"><button class="copy">复制</button><pre>class Reader(Base):
     __tablename__ = "reader"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -492,7 +517,7 @@ def verify_password(pwd: str, stored: str) -&gt; bool:
 <tr><td><code class="inline">os.urandom(16)</code></td><td><b>每个用户一个随机盐</b>，不能用固定的</td></tr>
 <tr><td>存 <code class="inline">盐$哈希</code></td><td>盐要跟着哈希一起存，不然校验时没法重算</td></tr>
 <tr><td><code class="inline">hmac.compare_digest</code></td><td>用 <code class="inline">==</code> 比较会<b>按位短路</b>，攻击者能靠响应时间差逐位猜出哈希</td></tr>
-<tr><td><code class="inline">260_000</code> 轮</td><td>太少了不安全，太多了登录卡；这个量级约 0.1~0.3 秒</td></tr>
+<tr><td><code class="inline">260_000</code> 轮</td><td>太少了不安全，太多了登录卡；这个量级在 Apple Silicon 上约 30 ms，老 CPU 上约 0.3 秒</td></tr>
 </table><h3>实测一下它有多慢、多随机</h3><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -c "
 import time, security
 t0 = time.perf_counter()
@@ -502,14 +527,17 @@ print('长度', len(s))
 print('校验对', security.verify_password('123456', s))
 print('校验错', security.verify_password('1234567', s))
 print('两次不同', security.hash_password('123456') != s)
-"</pre></div><pre class="out">耗时 289.6 ms
+"</pre></div><pre class="out">耗时 27.7 ms
 长度 97
 校验对 True
 校验错 False
-两次不同 True</pre><p><b>本机实测约 0.29 秒。</b>同一串密码两次哈希结果不同（盐随机），但校验都能通过（盐存在结果里，被取出来重算了一遍）。<b>你的机器上这个数字会在 0.1~0.4 秒之间，随 CPU 变。</b></p><div class="ok"><b>「登录慢 0.3 秒」是功能，不是性能问题。</b>哪天领导说「登录太慢，把这部分优化掉」，你要能解释：这个慢是用来对抗暴力破解的，<b>能调的只有「慢多少」，不能调成「不慢」</b>。</div><h3>注册接口</h3><div class="codebox run dev" data-run="routers/auth.py"><button class="copy">复制</button><pre>class RegisterIn(BaseModel):
-    name: str = Field(min_length=1, max_length=20)
+两次不同 True</pre><p><b>本机实测 27.7 ms。</b>同一串密码两次哈希结果不同（盐随机），但校验都能通过（盐存在结果里，被取出来重算了一遍）。<b>你的机器上大概在 30 ms ~ 0.3 秒之间，随 CPU 和 OpenSSL 实现变</b>——Apple Silicon 走 OpenSSL 加速，二十几毫秒是正常的；别因为「不够慢」就以为没生效：27.7 ms 意味着单核每秒最多试 36 个密码，而 MD5 每秒能试几十亿次。</p><div class="ok"><b>「登录慢几十毫秒」是功能，不是性能问题。</b>哪天领导说「登录太慢，把这部分优化掉」，你要能解释：这个慢是用来对抗暴力破解的，<b>能调的只有「慢多少」，不能调成「不慢」</b>。</div><h3>注册接口</h3><div class="codebox run dev" data-run="routers/auth.py"><button class="copy">复制</button><pre>router = APIRouter(prefix="/auth", tags=["认证"])
+
+
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
     phone: str = Field(pattern=r"^1[3-9]\d{9}$")   # 11 位手机号
-    password: str = Field(min_length=6, max_length=32)
+    password: str = Field(min_length=6, max_length=64)
 
 
 @router.post("/register", status_code=201)
@@ -549,8 +577,8 @@ def create_token(reader_id: int) -&gt; str:
     }
     return jwt.encode(payload, SECRET, algorithm=ALGO)</pre></div><p><b>三个细节：</b>① <code class="inline">sub</code> 必须是字符串（JWT 规范要求），传 int 会被某些库拒绝；② <code class="inline">exp</code> 用 UTC 时间，写 <code class="inline">datetime.now()</code>（本地时间）会差 8 小时，token 立刻过期；③ <code class="inline">SECRET</code> 不能提交到 git——拿到它的人可以伪造任何人的 token。</p><div class="codebox run dev" data-run="routers/auth.py"><button class="copy">复制</button><pre># routers/auth.py
 class LoginIn(BaseModel):
-    phone: str
-    password: str
+    phone: str = Field(pattern=r"^1[3-9]\d{9}$")
+    password: str = Field(min_length=6, max_length=64)
 
 
 @router.post("/login")
@@ -590,27 +618,33 @@ def get_current_reader(
     reader = db.get(Reader, int(payload["sub"]))
     if reader is None:
         raise HTTPException(401, "这个用户已经不存在了")
-    return reader</pre></div><p><b><code class="inline">HTTPBearer</code> 不只是解析 header，它还干了一件事：让 <code class="inline">/docs</code> 里出现一个 Authorize 按钮。</b>点开填 token，之后所有请求自动带上——你什么都没做，Swagger 就支持鉴权了。</p><h3>锁住写接口</h3><div class="codebox run dev" data-run="routers/loans.py"><button class="copy">复制</button><pre>@router.post("/loans", status_code=201)
+    return reader</pre></div><p><b><code class="inline">HTTPBearer</code> 不只是解析 header，它还干了一件事：让 <code class="inline">/docs</code> 里出现一个 Authorize 按钮。</b>点开填 token，之后所有请求自动带上——你什么都没做，Swagger 就支持鉴权了。</p><h3>锁住写接口</h3><div class="codebox run dev" data-run="routers/loans.py"><button class="copy">复制</button><pre># routers/loans.py —— 路由前缀 prefix="/loans"，所以路径写 ""
+@router.post("", status_code=201, response_model=LoanOut)
 def create_loan(
     data: LoanIn,
     reader: Reader = Depends(get_current_reader),   # ← 就这一行
     db: Session = Depends(get_db),
 ):
+    book = db.get(Book, data.book_id)
+    if book is None:
+        raise HTTPException(status_code=404,
+                            detail=f"book_id={data.book_id} 不存在")
     # 用 token 里的身份，不用请求里的 reader_id
     try:
         return borrow(reader.id, data.book_id)
-    except StockEmpty as e:
-        raise HTTPException(409, str(e))</pre></div><p><b>这一行带来两个变化，都很关键：</b></p><p>① <b>没有 token 就 401</b>，业务代码一个字没改。鉴权是「横切关注点」，不该混进 <code class="inline">borrow()</code> 里。② <b>借书人是谁，由 token 决定，不由请求体决定</b>。如果还从 <code class="inline">data.reader_id</code> 取，那 A 登录后可以传 B 的 id 帮 B 借书——<b>这叫越权（IDOR），是最高频的接口漏洞之一</b>。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 没带 token
+    except StockEmpty:
+        raise HTTPException(status_code=409,
+                            detail=f"book_id={data.book_id} 库存为 0")</pre></div><p><b>这一行带来两个变化，都很关键：</b></p><p>① <b>没有 token 就 401</b>，业务代码一个字没改。鉴权是「横切关注点」，不该混进 <code class="inline">borrow()</code> 里。② <b>借书人是谁，由 token 决定，不由请求体决定</b>。如果还从 <code class="inline">data.reader_id</code> 取，那 A 登录后可以传 B 的 id 帮 B 借书——<b>这叫越权（IDOR），是最高频的接口漏洞之一</b>。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 没带 token
 curl -s -w "\n%{http_code}\n" -X POST localhost:8000/loans \
   -H "Content-Type: application/json" -d '{"book_id":1}'</pre></div><pre class="out">{"detail":"缺少 token"}
 401</pre><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre># 先登录拿 token，再带着它借书
 TOKEN=$(curl -s -X POST localhost:8000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"phone":"13800001111","password":"123456"}' | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+  -d '{"phone":"13900008888","password":"abc123"}' | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
 
 curl -s -w "\n%{http_code}\n" -X POST localhost:8000/loans \
   -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" -d '{"book_id":1}'</pre></div><pre class="out">{"loan_id":13,"book_id":1,"reader_id":3}
+  -H "Content-Type: application/json" -d '{"book_id":3}'</pre></div><pre class="out">{"loan_id":6,"book_id":3,"reader_id":12}
 201</pre><p><b><code class="inline">Authorization: Bearer &lt;token&gt;</code></b> 这个格式是 OAuth 定的，<code class="inline">Bearer</code> 后面必须有一个空格。<b>少空格、写成 <code class="inline">Token</code>、忘了前缀，都会 401</b>。</p><div class="note"><b>token 有效期为什么是 2 小时？</b>短了用户老是重新登录，长了被偷走的风险窗口大。真实项目会配「刷新 token」：access token 15 分钟，refresh token 7 天，前者过期就用后者换新的。<b>你今天先不用做，知道有这回事就行。</b></div>
 </section>
 
@@ -634,17 +668,23 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )</pre></div><p>这就是 D040 学的中间件——只是这次用的是现成的。它在每个响应里加几个头：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -i -H "Origin: http://localhost:3000" localhost:8000/books | head -8</pre></div><pre class="out">HTTP/1.1 200 OK
-access-control-allow-origin: http://localhost:3000
+date: Tue, 15 Dec 2026 07:19:02 GMT
+server: uvicorn
+content-length: 1225
+content-type: application/json
+x-request-id: 9a20f7fb
 access-control-allow-credentials: true
-vary: Origin
-content-type: application/json</pre><p><b><code class="inline">access-control-allow-origin</code> 就是那把钥匙。</b>浏览器看到它和自己的源一致，才把响应交给你。</p><h3>两个必须知道的限制</h3><p><b>① <code class="inline">allow_origins=["*"]</code> 和 <code class="inline">allow_credentials=True</code> 不能同时用。</b>浏览器有明确规定：允许携带 cookie 时，<b>不允许用通配符</b>。写了也不会生效，还会让你以为配置错了。</p><p><b>② <code>OPTIONS</code> 预检。</b>带自定义头（比如 <code class="inline">Authorization</code>）或非简单方法的请求，浏览器会<b>先发一个 OPTIONS 问一句「我能这么干吗」</b>，得到允许才发真正的请求。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -i -X OPTIONS localhost:8000/loans \
+access-control-allow-origin: http://localhost:3000</pre><p><b><code class="inline">access-control-allow-origin</code> 就是那把钥匙。</b>浏览器看到它和自己的源一致，才把响应交给你。</p><h3>两个必须知道的限制</h3><p><b>① <code class="inline">allow_origins=["*"]</code> 和 <code class="inline">allow_credentials=True</code> 不能同时用。</b>浏览器有明确规定：允许携带 cookie 时，<b>不允许用通配符</b>。写了也不会生效，还会让你以为配置错了。</p><p><b>② <code>OPTIONS</code> 预检。</b>带自定义头（比如 <code class="inline">Authorization</code>）或非简单方法的请求，浏览器会<b>先发一个 OPTIONS 问一句「我能这么干吗」</b>，得到允许才发真正的请求。</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -i -X OPTIONS localhost:8000/loans \
   -H "Origin: http://localhost:3000" \
   -H "Access-Control-Request-Method: POST" \
   -H "Access-Control-Request-Headers: authorization" | head -8</pre></div><pre class="out">HTTP/1.1 200 OK
-access-control-allow-origin: http://localhost:3000
-access-control-allow-methods: DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT
-access-control-allow-headers: authorization
-access-control-max-age: 600</pre><p><b><code class="inline">access-control-max-age: 600</code></b> 意思是「这个许可 10 分钟内有效，别每次都问」——省了一次往返。</p><div class="warn"><b>生产环境不要写 <code class="inline">allow_origins=["*"]</code>。</b>把真实的前端域名列出来。通配符等于告诉浏览器「任何网站都能读我的接口响应」，<b>配合用户登录态就成了 CSRF 的温床</b>。</div>
+date: Tue, 15 Dec 2026 07:21:54 GMT
+server: uvicorn
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+access-control-allow-methods: DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY
+access-control-max-age: 600
+access-control-allow-credentials: true
+access-control-allow-origin: http://localhost:3000</pre><div class="note"><b>为什么列出来的头里没有 <code class="inline">access-control-allow-headers</code>？</b>因为 <code class="inline">| head -8</code> 只取前 8 行，它在后面。那行 <code class="inline">vary</code> 也值得看一眼：它告诉浏览器和 CDN 缓存「这个响应随 Origin、随请求方法、随请求头而变」，换一个 Origin 不能复用这份缓存。<b>另外新版本 Starlette 的 <code class="inline">allow_methods</code> 里多了个 <code class="inline">QUERY</code></b>（HTTP 的 QUERY 方法），你在别处看到的清单可能少这一个——以你机器上实际打出来的为准。</div><p><b><code class="inline">access-control-max-age: 600</code></b> 意思是「这个许可 10 分钟内有效，别每次都问」——省了一次往返。</p><div class="warn"><b>生产环境不要写 <code class="inline">allow_origins=["*"]</code>。</b>把真实的前端域名列出来。通配符等于告诉浏览器「任何网站都能读我的接口响应」，<b>配合用户登录态就成了 CSRF 的温床</b>。</div>
 </section>
 
 <section>
@@ -684,23 +724,33 @@ curl -X POST ... -d '{"book_id": 2, "reader_id": 1}'   # 第二次</pre></div>
 
 <section>
   <h2><span class="n">11</span>八道练习</h2>
-<p>都在 <code class="inline">day41/</code> 下做。</p><details><summary>1. 给 Reader 表加 password_hash，给 8 位读者设同一个初始密码</summary><div class="codebox run sql" data-run="mysql 客户端 + Python"><button class="copy">复制</button><pre>ALTER TABLE reader ADD COLUMN password_hash VARCHAR(200) NOT NULL DEFAULT '';
--- 然后在 Python 里批量更新
-for r in db.scalars(select(Reader)):
-    r.password_hash = hash_password("123456")
-db.commit()</pre></div><p>批量更新要用 Python 循环，<b>不能写一条 SQL 搞定</b>——因为每个用户的盐都得是随机的。</p></details><details><summary>2. 注册一个读者，确认响应里没有 password 相关字段</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -X POST localhost:8000/auth/register -H "Content-Type: application/json" \
+<p>都在 <code class="inline">day41/</code> 下做。</p><details><summary>1. 给 Reader 表加 password_hash，给还没有密码的读者设同一个初始密码</summary><div class="codebox run sql" data-run="mysql 客户端"><button class="copy">复制</button><pre>ALTER TABLE reader ADD COLUMN password_hash VARCHAR(200) NOT NULL DEFAULT '';</pre></div><p>批量更新要用 Python 循环，<b>不能写一条 SQL 搞定</b>——因为每个用户的盐都得是随机的。在 <code class="inline">day41/</code> 下跑（<code class="inline">db.py</code> 读环境变量，先把连接参数 export 好）：</p><div class="codebox run mac" data-run="Mac 终端 · day41/"><button class="copy">复制</button><pre>export DB_HOST=127.0.0.1 DB_PORT=3307 DB_USER=root DB_PASS=book1234 DB_NAME=library_service
+
+python - &lt;&lt;'PY'
+from sqlalchemy import select
+from db import SessionLocal
+from models import Reader
+from security import hash_password
+
+with SessionLocal() as s:
+    readers = [r for r in s.scalars(select(Reader)) if not r.password_hash]
+    for r in readers:
+        r.password_hash = hash_password("123456")
+    s.commit()
+    print("update:", len(readers), "readers")
+PY</pre></div><pre class="out">update: 9 readers</pre><p>当时库里 1–9 号读者都还没有密码，所以是 <b>9 位</b>（D040 新加的孙十一也在里面）；已经有密码的不受影响。</p></details><details><summary>2. 注册一个读者，确认响应里没有 password 相关字段</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -X POST localhost:8000/auth/register -H "Content-Type: application/json" \
   -d '{"name":"测试","phone":"13900009999","password":"abc123"}'</pre></div><p>响应只有 <code class="inline">id</code> 和 <code class="inline">name</code>。<b>再查一次数据库，确认 password_hash 是「盐$哈希」格式，不是明文。</b></p></details><details><summary>3. 用同一个手机号注册两次，看返回什么</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -w "\n%{http_code}\n" -X POST localhost:8000/auth/register \
   -H "Content-Type: application/json" \
   -d '{"name":"测试2","phone":"13900009999","password":"abc123"}'</pre></div><p><b>应该是 409</b>。如果报 500，说明你没做存在性检查，直接撞了 <code class="inline">phone</code> 的唯一约束（1062）。</p></details><details><summary>4. 登录拿 token，把 payload 解出来看</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>TOKEN=$(curl -s -X POST localhost:8000/auth/login -H "Content-Type: application/json" \
   -d '{"phone":"13800001111","password":"123456"}' | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
-echo $TOKEN | cut -d. -f2 | python3 -c "import base64,sys;s=sys.stdin.read().strip();print(base64.urlsafe_b64decode(s+'='*(-len(s)%4)).decode())"</pre></div><div class="warn"><b>别用 <code class="inline">base64 -d</code> 解 JWT。</b>payload 那段是 <b>base64url</b>：没有 <code class="inline">=</code> 填充，字符集里还多出 <code class="inline">-</code> <code class="inline">_</code>，标准的 <code class="inline">base64 -d</code> 本来就不该吃它。<b>它在 Git Bash 上能吐出东西纯粹是 GNU 版宽容</b>——退出码 1、stderr 打 <code class="inline">base64: invalid input</code>，被 <code class="inline">2&gt;/dev/null</code> 一吞就什么都看不见；macOS 的 BSD 版更干脆，往往一个字符都不给。所以要么像上面这样 <code class="inline">urlsafe_b64decode</code> 补 <code class="inline">=</code>，要么直接用 <code class="inline">jwt.decode</code>——它还顺手把签名验了。</div><p>能看到 <code class="inline">{"sub":"3","exp":...}</code>。<b>base64 不是加密，这就是它可读的证据。</b></p></details><details><summary>5. 手动把 token 最后一个字符改掉，再请求</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>BAD="${TOKEN%?}x"
+echo $TOKEN | cut -d. -f2 | python3 -c "import base64,sys;s=sys.stdin.read().strip();print(base64.urlsafe_b64decode(s+'='*(-len(s)%4)).decode())"</pre></div><div class="warn"><b>别用 <code class="inline">base64 -d</code> 解 JWT。</b>payload 那段是 <b>base64url</b>：没有 <code class="inline">=</code> 填充，字符集里还多出 <code class="inline">-</code> <code class="inline">_</code>，标准的 <code class="inline">base64 -d</code> 本来就不该吃它。<b>它在 Git Bash 上能吐出东西纯粹是 GNU 版宽容</b>——退出码 1、stderr 打 <code class="inline">base64: invalid input</code>，被 <code class="inline">2&gt;/dev/null</code> 一吞就什么都看不见；macOS 的 BSD 版更干脆，往往一个字符都不给。所以要么像上面这样 <code class="inline">urlsafe_b64decode</code> 补 <code class="inline">=</code>，要么直接用 <code class="inline">jwt.decode</code>——它还顺手把签名验了。</div><p>能看到 <code class="inline">{"sub":"1","exp":...}</code>（<code class="inline">1</code> 是 13800001111 这位读者的 id）。<b>base64 不是加密，这就是它可读的证据。</b></p></details><details><summary>5. 手动把 token 最后一个字符改掉，再请求</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>BAD="${TOKEN%?}x"
 curl -s -w "\n%{http_code}\n" localhost:8000/loans \
   -H "Authorization: Bearer $BAD"</pre></div><p><b>401 + 「token 无效」</b>。改一个字符签名就对不上——这就是「防伪」两个字的意思。</p></details><details><summary>6. 把 TOKEN_HOURS 改成 0，重新登录，看接口返回什么</summary><div class="codebox run dev" data-run="security.py"><button class="copy">复制</button><pre>TOKEN_HOURS = 0      # security.py</pre></div><p>登录能成功（签发时不校验），但一请求接口就 <b>401 「token 已过期」</b>。注意要等 1 秒——exp 精确到秒，同一秒内可能还算有效。</p></details><details><summary>7. 配上 CORS，用 curl 模拟浏览器的预检请求</summary><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -i -X OPTIONS localhost:8000/loans \
   -H "Origin: http://localhost:3000" \
   -H "Access-Control-Request-Method: POST" | head -6</pre></div><p>看到 <code class="inline">access-control-allow-origin</code> 就成了。<b>把 allow_origins 改成 ["http://localhost:9999"] 再试一次，这个头就消失了。</b></p></details><details><summary>8. 试着用别人的 token 借书（越权测试）</summary><p>用 A 的手机号登录拿 token，然后请求里传 B 的 <code class="inline">reader_id</code>：</p><div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>curl -s -X POST localhost:8000/loans \
   -H "Authorization: Bearer $TOKEN_A" \
   -H "Content-Type: application/json" \
-  -d '{"reader_id": 4, "book_id": 1}'</pre></div><p><b>正确的结果是：借阅记录里的 reader_id 是 A 的（3），不是 4。</b>因为接口用的是 <code class="inline">reader.id</code> 而不是请求体里的值。如果这里真的按 4 借出去了，就是越权漏洞。</p></details>
+  -d '{"reader_id": 4, "book_id": 1}'</pre></div><p><b>正确的结果是：借阅记录里的 reader_id 是 A 的（1），不是 4。</b>因为接口用的是 <code class="inline">reader.id</code> 而不是请求体里的值。如果这里真的按 4 借出去了，就是越权漏洞。</p></details>
 </section>
 
 <section>
@@ -712,7 +762,7 @@ curl -s -w "\n%{http_code}\n" localhost:8000/loans \
 
 ## 密码
 明文 ✗  MD5 ✗（彩虹表）
-加盐 + 慢哈希 ✓  PBKDF2 26 万轮，本机约 0.29 秒
+加盐 + 慢哈希 ✓  PBKDF2 26 万轮，本机约 28 ms（单核每秒只能试 36 次）
 存 "盐$哈希"，校验用 hmac.compare_digest
 
 ## JWT

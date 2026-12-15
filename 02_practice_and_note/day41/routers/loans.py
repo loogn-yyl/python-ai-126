@@ -17,11 +17,11 @@ def create_loan(
 ):
     book = db.get(Book, data.book_id)
     if book is None:
-        raise HTTPException(status_code=404, detail=f"book_id={book.book_id} 不存在")
+        raise HTTPException(status_code=404, detail=f"book_id={data.book_id} 不存在")
     try:
         return borrow(reader.id, data.book_id)
     except StockEmpty:
-        raise HTTPException(status_code=409, detail=f"book_id={book.book_id} 库存为 0")
+        raise HTTPException(status_code=409, detail=f"book_id={data.book_id} 库存为 0")
 
 @router.post("/{loan_id}/return")
 def return_loan(loan_id: int = Path(..., ge=1)):
