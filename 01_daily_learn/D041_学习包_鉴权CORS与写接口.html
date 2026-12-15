@@ -508,11 +508,13 @@ def hash_password(pwd: str) -&gt; str:
 
 def verify_password(pwd: str, stored: str) -&gt; bool:
     """比对时要用原来的盐重新算一遍。"""
+    if not stored or "$" not in stored:      # 空串/格式不对直接判失败
+        return False
     salt_hex, hash_hex = stored.split("$")
     dk = hashlib.pbkdf2_hmac("sha256", pwd.encode(),
                             bytes.fromhex(salt_hex), ITERATIONS)
     # 必须用 compare_digest，不能用 ==（防时序攻击）
-    return hmac.compare_digest(dk.hex(), hash_hex)</pre></div><p>这四个地方都有讲究：</p><table>
+    return hmac.compare_digest(dk.hex(), hash_hex)</pre></div><div class="note"><b>开头那两行 <code class="inline">if</code> 是补的防御：</b>老读者在 <code class="inline">ALTER TABLE</code> 之后 <code class="inline">password_hash</code> 是空串（<code class="inline">POST /readers</code> 新建的读者也是），<code class="inline">stored.split("$")</code> 会抛 <code class="inline">ValueError: not enough values to unpack (expected 2, got 1)</code>，登录直接 500。提前 <code class="inline">return False</code>，外层的 <code class="inline">reader is None or not verify_password(...)</code> 照样统一返回 401「手机号或密码不对」。</div><p>这四个地方都有讲究：</p><table>
 <tr><th>细节</th><th>为什么</th></tr>
 <tr><td><code class="inline">os.urandom(16)</code></td><td><b>每个用户一个随机盐</b>，不能用固定的</td></tr>
 <tr><td>存 <code class="inline">盐$哈希</code></td><td>盐要跟着哈希一起存，不然校验时没法重算</td></tr>
