@@ -19,6 +19,12 @@ services:
       timeout: 3s
       retries: 10
       start_period: 20s
+  
+  cache:
+    image: redis:7-alpine
+    container_name: todo-api-cache
+    ports:
+      - "6381:6379"
 
   app:
     build: .
@@ -33,6 +39,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?必须在 .env 里设置}
       DB_NAME: ${DB_NAME:-todo_service}
       JWT_SECRET: ${JWT_SECRET:?必须在 .env 里设置}
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
     ports:
       - "8000:8000"
 
