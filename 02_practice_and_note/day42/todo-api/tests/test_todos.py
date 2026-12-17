@@ -1,4 +1,4 @@
-# test/test_todos.py
+# tests/test_todos.py
 import uuid
 import os
 import sys
