@@ -1,8 +1,14 @@
 # test/test_todos.py
 import uuid
+import os
 import sys
 from pathlib import Path
 from fastapi.testclient import TestClient
+
+# 防呆：测试绝不能连正式库 todo_service
+assert os.getenv("DB_NAME", "").startswith("test_"), (
+    "DB_NAME 必须指向测试库，例如 DB_NAME=test_todo_service python -m pytest -q"
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 from main import app

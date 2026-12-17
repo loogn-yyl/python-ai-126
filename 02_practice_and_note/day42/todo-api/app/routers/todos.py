@@ -52,8 +52,8 @@ def create_todo(body: TodoIn, db: Session = Depends(get_db),
     # user_id 从 token 来，不从 body 来
     todo = Todo(**body.model_dump(), user_id=user.id)
     db.add(todo)
-    cache.delete(f"todo:stats:{user.id}")
     db.commit()
+    cache.delete(f"todo:stats:{user.id}")
     db.refresh(todo)
     return todo
 
@@ -65,8 +65,8 @@ def patch_todo(todo_id: int, body: TodoPatch,
     # exclude_unset：只改「客户端真传了」的字段
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(todo, k, v)
-    cache.delete(f"todo:stats:{user.id}")
     db.commit()
+    cache.delete(f"todo:stats:{user.id}")
     db.refresh(todo)
     return todo
 
@@ -74,9 +74,9 @@ def patch_todo(todo_id: int, body: TodoPatch,
 def delete_todo(todo_id: int, db: Session = Depends(get_db),
                 user: User = Depends(get_current_user)):
     todo = _get_own_todo(todo_id, db, user)
-    cache.delete(f"todo:stats:{user.id}")
     db.delete(todo)
     db.commit()
+    cache.delete(f"todo:stats:{user.id}")
 
 @router.get("/stats")
 def todo_stats(
@@ -110,8 +110,8 @@ def put_todo(
     todo = _get_own_todo(todo_id, db, user)
     todo.title = body.title
     todo.priority = body.priority
-    cache.delete(f"todo:stats:{user.id}")
     db.commit()
+    cache.delete(f"todo:stats:{user.id}")
     db.refresh(todo)
     return todo
 
@@ -123,7 +123,7 @@ def set_done(
 ):
     todo = _get_own_todo(todo_id, db, user)
     todo.done = True
-    cache.delete(f"todo:stats:{user.id}")
     db.commit()
+    cache.delete(f"todo:stats:{user.id}")
     db.refresh(todo)
     return todo

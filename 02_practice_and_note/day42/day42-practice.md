@@ -93,9 +93,14 @@ curl -s localhost:8000/todos/stats -H "Authorization: Bearer $TOKEN"
 {"total":2,"done":0,"todo":2}
 ```
 
-## 5. 写三个 pytest：用 TestClient + 一个测试专用库（test_todo_service），覆盖：① 注册 → 登录 → 建待办全流程；② 用户 B 拿 A 的待办 id 去 GET / PATCH / DELETE，全部 404；③ 不带 token 访问 /todos 返回 401。第二个测试是这套代码里唯一能防住越权的自动化保险，以后改路由千万别删它。
+## 5. 写三个 pytest：用 TestClient + 一个测试专用库（test_todo_service），覆盖：① 注册 → 登录 → 建待办全流程；② 用户 B 拿 A 的待办 id 去 PATCH / DELETE，全部 404（这个项目没有单条 GET /todos/{id}）；③ 不带 token 访问 /todos 返回 401。第二个测试是这套代码里唯一能防住越权的自动化保险，以后改路由千万别删它。
 ```
-DB_HOST=127.0.0.1 DB_PORT=3308 DB_USER=todo DB_PASSWORD=book1234 DB_NAME=todo_service \
+# 一次性准备：建测试库、给 todo 授权、按同一份 schema 建表
+docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS test_todo_service DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL ON test_todo_service.* TO \"todo\"@\"%\";"'
+sed 's/todo_service/test_todo_service/g' sql/01_schema.sql | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
+
+# 跑测试：DB_NAME 必须指向测试库，不能写 todo_service
+DB_HOST=127.0.0.1 DB_PORT=3308 DB_USER=todo DB_PASSWORD=book1234 DB_NAME=test_todo_service \
 JWT_SECRET=$(python -c "import secrets;print(secrets.token_hex(32))") \
 python -m pytest -q
 ...                                                                                                              [100%]
@@ -105,7 +110,7 @@ python -m pytest -q
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-3 passed, 1 warning in 0.44s
+3 passed, 1 warning in 0.52s
 ```
 
 ## 6. 给 app 加 --workers 2，然后连续请求 10 次 /health，观察 docker compose logs app 里的请求 id 和进程。要回答的问题：如果第 4 道练习你用的是进程内 dict 做缓存，改成 2 个 worker 会怎样？这正是「为什么缓存必须放 Redis 而不是放内存」的实证。
@@ -173,7 +178,11 @@ SELECT * FROM todos WHERE user_id=1 ORDER BY created_at DESC, id DESC LIMIT 20 O
 mysql: [Warning] Using a password on the command line interface can be insecure.
 EXPLAIN
 
--> Limit: 20 row(s)  (cost=515 rows=20) (actual time=8.83..8.84 rows=20 loops=1)\n    -> Sort: todos.created_at DESC, todos.id DESC, limit input to 20 row(s) per chunk  (cost=515 rows=5004) (actual time=8.8..8.8 rows=20 loops=1)\n        -> Index lookup on todos using idx_user_done_created (user_id=1)  (cost=515 rows=5004) (actual time=0.161..7.41 rows=10003 loops=1)\n
+-> Limit: 20 row(s)  (cost=515 rows=20) (actual time=8.83..8.84 rows=20 loops=1)
+    -> Sort: todos.created_at DESC, todos.id DESC, limit input to 20 row(s) per chunk  (cost=515 rows=5004) (actual time=8.8..8.8 rows=20 loops=1)
+        -> Index lookup on todos using idx_user_done_created (user_id=1)  (cost=515 rows=5004) (actual time=0.161..7.41 rows=10003 loops=1)
 EXPLAIN
--> Limit/Offset: 20/3980 row(s)  (cost=515 rows=20) (actual time=7.58..7.58 rows=20 loops=1)\n    -> Sort: todos.created_at DESC, todos.id DESC, limit input to 4000 row(s) per chunk  (cost=515 rows=5004) (actual time=7.04..7.17 rows=4000 loops=1)\n        -> Index lookup on todos using idx_user_done_created (user_id=1)  (cost=515 rows=5004) (actual time=0.0907..5.65 rows=10003 loops=1)\n
+-> Limit/Offset: 20/3980 row(s)  (cost=515 rows=20) (actual time=7.58..7.58 rows=20 loops=1)
+    -> Sort: todos.created_at DESC, todos.id DESC, limit input to 4000 row(s) per chunk  (cost=515 rows=5004) (actual time=7.04..7.17 rows=4000 loops=1)
+        -> Index lookup on todos using idx_user_done_created (user_id=1)  (cost=515 rows=5004) (actual time=0.0907..5.65 rows=10003 loops=1)
 ```
