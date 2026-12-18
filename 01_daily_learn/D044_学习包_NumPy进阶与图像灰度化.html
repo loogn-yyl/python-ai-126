@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D044 学习包 · NumPy 进阶与图像灰度化</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.nb::before{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 044 · 第 7 周 · 星期二</div>
+  <h1>NumPy 进阶：广播、矩阵运算与图像灰度化</h1>
+  <p>把「整数组一起算」推到实战——广播让不同形状直接加减，@ 做矩阵乘法，axis 决定求和的方向；最后写两版灰度化算法，把 0.528 秒压到 0.0081 秒。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>📡 广播与 axis</span>    <span>🖼 灰度化实战</span>    <span>⚡ 向量化 65×</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：把循环赶出 Python，再用它处理一张图</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:30</b><span>广播：不同形状何时能直接加减，报错怎么读</span></div>
+<div class="tl"><b>0:30–1:00</b><span>矩阵运算：* 与 @、逆矩阵、解方程组</span></div>
+<div class="tl"><b>1:00–1:30</b><span>统计函数与 axis：结果少掉的是哪一维</span></div>
+<div class="tl"><b>1:30–2:00</b><span>随机数：default_rng 与可复现</span></div>
+<div class="tl"><b>2:00–2:30</b><span>向量化性能对比：100 万要素两种写法</span></div>
+<div class="tl"><b>2:30–3:40</b><span>实战：900×600 彩色图 → 灰度图，循环版 vs 向量版</span></div>
+<div class="tl"><b>3:40–4:00</b><span>五个坑 + 8 道练习 + 笔记</span></div>
+</div>
+<div class="note"><b>昨天的 20 题让你会「造数组、切数组、换形状」。今天解决一个更实际的问题：两张形状不一样的数组怎么直接算？</b>比如一张成绩表（3 个学生 × 4 门科），想「每个学生减去自己的平均分」——不用循环、不用写双层下标，一行就出来。这就是<b>广播</b>。</div>
+<div class="warn"><b>本页所有输出块都是 2026-12-17 在 Windows 本机（Python 3.13.14 / NumPy 2.5.5）实跑的原样输出。</b>你的 Mac 装同一版本结果一致；<b>耗时数字会不同</b>（机器不一样），但「循环比向量化慢几十倍」这个量级不变。涉及界面/显示效果的地方会标「应该看到」。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>广播机制：形状不同也能直接算</h2>
+<p>先看三组最常遇到的「形状不一样但能算」的例子。<b>本节输出均为本机实跑</b>：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import numpy as np
+
+a = np.arange(1, 13).reshape(3, 4)
+b = np.array([10, 20, 30, 40])
+print((a + b).shape)
+print(a + b)
+
+c = np.array([[100], [200], [300]])
+print((a + c).shape)
+print(a + c)</pre></div>
+<pre class="out act">(3, 4)
+[[11 22 33 44]
+ [15 26 37 48]
+ [19 30 41 52]]
+(3, 4)
+[[101 102 103 104]
+ [205 206 207 208]
+ [309 310 311 312]]</pre>
+<p><code>a</code> 是 3×4；<code>b</code> 只有 4 个数——不够 4 列，NumPy 就把它<b>沿行方向「复制」</b>成 3 行来加；<code>c</code> 是 3 行 1 列，就<b>沿列方向「复制」</b>成 4 列。<b>两个方向一起用的例子：<code>(3,1) + (1,4) → (3,4)</code>。</b></p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print((np.ones((3, 1)) + np.ones((1, 4))).shape)
+print((np.ones((3, 1)) + np.ones((1, 4))).astype(int))</pre></div>
+<pre class="out act">(3, 4)
+[[2 2 2 2]
+ [2 2 2 2]
+ [2 2 2 2]]</pre>
+<h3>规则只有三条：从右往左对齐，逐维比较</h3>
+<div class="note"><b>① 从最右边的维度开始对齐；② 对齐后两维相等，或其中一个是 1（也可以是缺失）；③ 是 1 的那一维被「拉伸」成另一边的大小。</b><b>只要有一维既不相等、又都不是 1，就报错。</b></div>
+<div class="tree">a      (3, 4)
+b         (4,)
+-----------------
+从右对齐：  4 vs 4  ✓ 相等
+再往左：    3 vs 缺  ✓ 缺失当 1，拉伸成 3
+结果：   (3, 4)
+
+a      (3, 4)
+c      (3, 1)
+-----------------
+从右对齐：  4 vs 1  ✓ 1 被拉伸成 4
+再往左：    3 vs 3  ✓
+结果：   (3, 4)</div>
+<p>那如果把 <code>a</code>（3×4）和一个长度 3 的数组相加呢？<b>看实测报错：</b></p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>a + np.array([1, 2, 3])</pre></div>
+<pre class="out act">ValueError: operands could not be broadcast together with shapes (3,4) (3,) </pre>
+<p><b>怎么读：从右往左，最右边是 4 vs 3——不相等、都不是 1 → 在这里就失败了，根本没走到左边。</b>你想加的可能是「每行加 1、2、3」——那就得把长度 3 的数组<b>变成列向量</b><code>(3, 1)</code> 再加：<code>a + np.array([1, 2, 3])[:, None]</code>。<b>一行报错里的 <code>(3,4) (3,)</code> 就是两个数组的真实形状，先对齐它俩，再想改哪边。</b></p>
+<h3>实战用法：每个学生减去自己的平均分</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>scores = np.array([[85, 92, 78, 90],
+                   [70, 65, 88, 76],
+                   [95, 88, 92, 94]])
+
+print(scores.mean(axis=0))
+print(scores - scores.mean(axis=0))</pre></div>
+<pre class="out act">[83.33333333 81.66666667 86.         86.66666667]
+[[  1.66666667  10.33333333  -8.           3.33333333]
+ [-13.33333333 -16.66666667   2.         -10.66666667]
+ [ 11.66666667   6.33333333   6.           7.33333333]]</pre>
+<p><code>scores</code> 是 (3, 4)，<code>scores.mean(axis=0)</code> 是 (4,) 的「每科平均」；(3,4) − (4,) 自动广播——每个学生每科减去该科平均，得到「比平均高/低多少」。<b>不用写任何循环。</b>（想减自己的平均分，用 <code>axis=1, keepdims=True</code>，第 3 节讲。）</p>
+<h3>广播不复制内存，但只读视图不能改</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>bt = np.broadcast_to(np.array([1, 2, 3]), (2, 3))
+print(bt, bt.flags.writeable)
+
+bt[0, 0] = 9</pre></div>
+<pre class="out act">[[1 2 3]
+ [1 2 3]] False
+ValueError: assignment destination is read-only</pre>
+<p><b>「拉伸」只是逻辑上的，内存里仍然只有那 4 个数。</b><code>broadcast_to</code> 给你看的是一张假表——所以它把数组标成只读（<code>writeable=False</code>），防止你改一个格子却影响一片。<b>你真需要一份可修改的 3×4 副本，就写 <code>np.tile(b, (3, 1))</code> 或者让运算自然产生新数组。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>矩阵运算：<code>*</code> 是逐元素，<code>@</code> 才是矩阵乘</h2>
+<p>这是 NumPy 里最容易写错的一处：<b>两个二维数组用 <code>*</code> 乘，是「对应位置相乘」，不是线性代数里的矩阵乘法。</b>本节输出均为本机实跑：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>A = np.array([[1, 2], [3, 4]])
+B = np.array([[5, 6], [7, 8]])
+print(A * B)        # 逐元素
+print(A @ B)        # 矩阵乘法
+print(A.dot(B))     # 等价写法</pre></div>
+<pre class="out act">[[ 5 12]
+ [21 32]]
+[[19 22]
+ [43 50]]
+[[19 22]
+ [43 50]]</pre>
+<table>
+<tr><th>写法</th><th>含义</th><th>要求</th><th>例：A(2×2) 与 B(2×2)</th></tr>
+<tr><td><code>A * B</code></td><td><b>逐元素相乘</b>（Hadamard 积）</td><td>形状可广播即可</td><td><code>[[5,12],[21,32]]</code></td></tr>
+<tr><td><code>A @ B</code></td><td><b>矩阵乘法</b>：左行 · 右列</td><td>左的列数 = 右的行数</td><td><code>[[19,22],[43,50]]</code></td></tr>
+<tr><td><code>np.dot(A, B)</code></td><td>同 <code>@</code>（二维时）</td><td>同上</td><td>同上</td></tr>
+</table>
+<p><b>维度规则：<code>(m, k) @ (k, n) → (m, n)</code></b>——中间的 <code>k</code> 必须相等并被消掉。看一个不是方阵的例子：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>P = np.arange(1, 7).reshape(2, 3)
+Q = np.arange(1, 7).reshape(3, 2)
+print(P @ Q)</pre></div>
+<pre class="out act">[[22 28]
+ [49 64]]</pre>
+<p><code>(2,3) @ (3,2)</code> 中间那个 3 对上，结果 <code>(2,2)</code>。算一下第一个元素 <code>22 = 1×1 + 2×3 + 3×5</code>——<b>第一行和第一列做点积</b>。<b>而 <code>P * Q</code> 会直接报错</b>，因为 (2,3) 和 (3,2) 从右往左对齐也对不上。</p>
+<h3>逆矩阵、行列式、解方程组</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(np.linalg.inv(A).round(2))
+print((A @ np.linalg.inv(A)).round(2))
+print(round(float(np.linalg.det(A)), 2))
+
+# 2x + y = 5
+#  x + 3y = 10
+M = np.array([[2, 1], [1, 3]])
+v = np.array([5, 10])
+sol = np.linalg.solve(M, v)
+print(sol, M @ sol)</pre></div>
+<pre class="out act">[[-2.   1. ]
+ [ 1.5 -0.5]]
+[[1. 0.]
+ [0. 1.]]
+-2.0
+[1. 3.] [ 5. 10.]</pre>
+<p><b><code>np.linalg.solve(M, v)</code> 解 <code>M @ x = v</code></b>，返回 <code>[1, 3]</code>——代回去 <code>M @ sol</code> 正是 <code>[5, 10]</code>。它比「先求逆再乘」数值更稳、更快，<b>线性方程组优先用 solve，不要自己 <code>inv</code> 再 <code>@</code></b>。行列式 <code>det(A) = -2</code>：非零说明矩阵可逆。</p>
+<h3>用矩阵乘法做「价格 × 数量」最省事</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>prices = np.array([59.5, 108.0, 64.5])
+qty = np.array([2, 1, 3])
+print(prices * qty, (prices * qty).sum(), prices @ qty)</pre></div>
+<pre class="out act">[119.  108.  193.5] 420.5 420.5</pre>
+<p><code>prices * qty</code> 是每本书的小计（逐元素），<code>.sum()</code> 加起来是 420.5；而两个一维向量的 <code>@</code> 就是<b>点积</b>：对应相乘再求和，直接得 420.5。<b>以后给一批订单算金额，<code>单价 @ 数量</code> 一行就完了。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">3</span>统计函数与 axis：结果少掉的是哪一维</h2>
+<p>还是那 3 个学生 × 4 门科的成绩表。本节下面的输出均为本机实跑：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>scores = np.array([[85, 92, 78, 90],
+                   [70, 65, 88, 76],
+                   [95, 88, 92, 94]])
+
+print(scores.sum(), scores.sum(axis=0), scores.sum(axis=1))
+print(scores.mean(axis=0).round(2))
+print(scores.mean(axis=1).round(2))
+print(round(float(scores.mean()), 2))
+print(scores.max(), scores.min(), round(float(scores.std()), 2))</pre></div>
+<pre class="out act">1013 [250 245 258 260] [345 299 369]
+[83.33 81.67 86.   86.67]
+[86.25 74.75 92.25]
+84.42
+95 65 9.46</pre>
+<div class="warn"><b><code>axis</code> 不是「沿哪边算」，而是「把哪一维消掉」。</b><code>scores</code> 形状是 <code>(3, 4)</code>：<br>· <code>sum(axis=0)</code> 把第 0 维（3 个学生）消掉 → 结果长度 4 → <b>「每门课的总分」</b>；<br>· <code>sum(axis=1)</code> 把第 1 维（4 门课）消掉 → 结果长度 3 → <b>「每个学生的总分」</b>。<br><b>记不住就这样试：<code>scores.sum(axis=0).shape</code> 是 <code>(4,)</code>，结果少掉的是 3 那一维。</b></div>
+<table>
+<tr><th>写法</th><th>返回</th><th>含义</th></tr>
+<tr><td><code>scores.sum(axis=0)</code></td><td>4 个数</td><td>每门课的总分（把 3 个学生压掉）</td></tr>
+<tr><td><code>scores.sum(axis=1)</code></td><td>3 个数</td><td>每个学生的总分（把 4 门课压掉）</td></tr>
+<tr><td><code>scores.sum()</code></td><td>1 个数</td><td>所有元素总和（不给 axis = 全消）</td></tr>
+</table>
+<h3>另外四个天天用的统计函数</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(scores.max(axis=1))
+print(scores.argmax(), scores.argmax(axis=1))
+print(np.median(scores), np.percentile(scores, 50))
+print(np.sort(scores, axis=1))
+print(scores)           # np.sort 返回副本，scores 没变</pre></div>
+<pre class="out act">[92 88 95]
+8 [1 2 0]
+88.0 88.0
+[[78 85 90 92]
+ [65 70 76 88]
+ [88 92 94 95]]
+[[85 92 78 90]
+ [70 65 88 76]
+ [95 88 92 94]]</pre>
+<ul>
+<li><b><code>argmax()</code> 返回值最大的位置</b>：不给 axis 是<b>展平后的下标</b>（8 = 第 9 个元素，即 95）；<code>argmax(axis=1)</code> 是每行最大值在第几列（<code>[1 2 0]</code>：第 1 个学生最高分在列 1，第 2 个在列 2，第 3 个在列 0）。<b>找「哪一行最怎么样」就要记得带 axis。</b></li>
+<li><b><code>np.sort(scores, axis=1)</code> 返回每行排好序的新数组</b>，原 <code>scores</code> 不变；<b><code>scores.sort(axis=1)</code>（不带 np.）才是原地排</b>——这和 Python 的 <code>sorted()</code> vs <code>list.sort()</code> 是同一个套路。</li>
+<li><b><code>median</code> 和 <code>percentile(x, 50)</code> 相同</b>（中位数就是 50 百分位）。60 个书价、几千条订单金额，先看中位数比看均值更抗极端值。</li>
+</ul>
+<h3>keepdims：保留被消掉的那一维，方便接着广播</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>m = scores.mean(axis=1, keepdims=True)
+print(m.shape)
+print(m.round(2))
+print((scores - m).round(2))</pre></div>
+<pre class="out act">(3, 1)
+[[86.25]
+ [74.75]
+ [92.25]]
+[[-1.25  5.75 -8.25  3.75]
+ [-4.75 -9.75 13.25  1.25]
+ [ 2.75 -4.25 -0.25  1.75]]</pre>
+<p><b>要「每个学生减自己的平均分」，就得用 <code>keepdims=True</code>：</b>不加它，<code>mean(axis=1)</code> 是 <code>(3,)</code>，和 <code>(3,4)</code> 从右对齐是 4 vs 3，广播失败；加了它，结果是 <code>(3,1)</code>，和 <code>(3,4)</code> 正好逐行广播。<b>「算完还要接着算」的聚合，一律加 keepdims。</b></p>
+<h3>NaN 的坑：均值遇到缺失直接变 NaN</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>x = np.array([1.0, np.nan, 3.0])
+print(x.mean(), np.nanmean(x), int(np.isnan(x).sum()))</pre></div>
+<pre class="out act">nan 2.0 1</pre>
+<p><code>np.nan</code> 是「不是数字」的占位。任何算术碰上它都变 <code>nan</code>——<code>x.mean()</code> 是 <code>nan</code>；<b>要用 <code>np.nanmean</code>（以及 <code>nanstd</code>、<code>nansum</code> 等）才会跳过缺失值</b>，算出 2.0。读进真实的 CSV 后（D046），空单元格变成的就是 NaN——<b>看到结果莫名其妙是 nan，先查有没有缺失。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>随机数：用 <code>default_rng</code>，别再用 <code>np.random.seed</code></h2>
+<p>随机数在数据分析里用来：抽样、打乱、模拟（蒙特卡洛）。NumPy 现在推荐的是<b>独立的生成器对象</b>：本节输出均为本机实跑：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>rng = np.random.default_rng(42)
+print(rng.integers(1, 7, size=10))      # 掷 10 次骰子：1~6，含 1 不含 7
+print(rng.random(5).round(3))           # [0, 1) 的浮点
+print(rng.normal(50, 10, 5).round(2))   # 均值 50、标准差 10 的正态</pre></div>
+<pre class="out act">[1 5 4 3 3 6 1 5 2 1]
+[0.976 0.761 0.786 0.128 0.45 ]
+[58.79 57.78 50.66 61.27 54.68]</pre>
+<p><b><code>rng.integers(low, high, size)</code> 左闭右开</b>——<code>integers(1, 7)</code> 才是 1 到 6，<code>integers(1, 6)</code> 只到 5。这个和 <code>arange</code>、Python 切片一样都是「含头不含尾」，别扭一两次就记住了。</p>
+<h3>种子：同一个种子，同一串随机数</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>rng2 = np.random.default_rng(42)
+print(rng2.integers(1, 7, size=10))     # 和上面第一行一模一样</pre></div>
+<pre class="out act">[1 5 4 3 3 6 1 5 2 1]</pre>
+<p><b><code>default_rng(42)</code> 里那个 42 是种子：种子相同，生成的序列就完全相同。</b>这不是「随机数不随机」，而是「可复现」——写作业、写测试、写报告都要求「别人重跑你的代码能拿到同一结果」，<b>涉及随机的地方必须固定种子。</b>生产环境想要的才是「不可预测」，那时不传种子（每次自动取系统熵）。</p>
+<h3>带概率抽样、打乱、模拟掷一万次</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(rng2.choice(["App", "小程序", "Web"], size=8, p=[0.56, 0.31, 0.13]))
+print(rng2.permutation(5))
+rolls = rng.integers(1, 7, size=10000)
+print(np.bincount(rolls)[1:])
+print((np.bincount(rolls)[1:] / 10000).round(3))</pre></div>
+<pre class="out act">['Web' '小程序' '小程序' 'App' 'App' 'App' 'Web' '小程序']
+[1 0 4 2 3]
+[1680 1722 1659 1673 1642 1624]
+[0.168 0.172 0.166 0.167 0.164 0.162]</pre>
+<ul>
+<li><b><code>rng2</code> 是我们刚建的第二个生成器（同一个种子 42）——注意它的第一条输出不是 1~6 的骰子，因为「已有的生成器状态」不受影响；</b><code>choice(值, size=, p=概率)</code> 按概率抽取，正好对应 D045 要读的真实订单里的「渠道占比」；</li>
+<li><b><code>permutation(5)</code> 把 0~4 打乱</b>（<code>shuffle</code> 是原地打乱一个数组）；</li>
+<li><b><code>np.bincount(rolls)</code> 数每个整数出现几次</b>——返回下标 0~6 的计数，所以取 <code>[1:]</code> 去掉 0。一万次掷骰子每个面约 1/6≈0.167，实测 0.162–0.172——<b>这就是「频率逼近概率」的直观演示。</b></li>
+</ul>
+<div class="warn"><b>旧写法 <code>np.random.seed(42)</code> / <code>np.random.randint()</code> 还能用，但它是全局状态：你的代码调一次、某个第三方库又调一次，随机序列就乱了。</b><code>default_rng()</code> 生成独立对象（一个种子控制一个 Generator），互不干扰——<b>新代码一律用它</b>。看到旧教程写 <code>np.random.seed</code> 知道它是什么就行。</div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>向量化性能对比：差距不是 10%，是 20–100 倍</h2>
+<p>昨天用 100 万个元素试了一下，今天把两种数据结构都跑一遍。<b>下面计时都是本机实测（Windows / Python 3.13 / NumPy 2.5.5），你的机器数字不同，但倍数同量级：</b></p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import time
+
+n = 1_000_000
+xs = list(range(n))
+arr = np.arange(n)
+
+t0 = time.perf_counter()
+r1 = [v * 2 + 1 for v in xs]
+t1 = time.perf_counter()
+
+t2 = time.perf_counter()
+r2 = arr * 2 + 1
+t3 = time.perf_counter()
+
+print("1d py", round(t1 - t0, 3), "np", round(t3 - t2, 4), "equal", r1[12345] == int(r2[12345]))</pre></div>
+<pre class="out act">1d py 0.075 np 0.0048 equal True</pre>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>grid = np.arange(1, 250001).reshape(500, 500)
+
+t0 = time.perf_counter()
+out2 = np.zeros((500, 500), dtype=np.int64)
+for i in range(500):
+    for j in range(500):
+        out2[i, j] = grid[i, j] * 2 + 1
+t1 = time.perf_counter()
+
+t2 = time.perf_counter()
+out3 = grid * 2 + 1
+t3 = time.perf_counter()
+
+print("2d py", round(t1 - t0, 3), "np", round(t3 - t2, 4), "equal", bool((out2 == out3).all()))</pre></div>
+<pre class="out act">2d py 0.114 np 0.0012 equal True</pre>
+<table>
+<tr><th>场景</th><th>Python 循环</th><th>NumPy 向量化</th><th>倍数</th><th>结果一致</th></tr>
+<tr><td>100 万个一维数：<code>x*2+1</code> <code>[x*2+1 for x in xs]</code></td><td>0.075 s</td><td><b>0.0048 s</b></td><td>≈ 16×</td><td><code>True</code></td></tr>
+<tr><td>500×500 网格：<code>grid*2+1</code>（两层 for）</td><td>0.114 s</td><td><b>0.0012 s</b></td><td>≈ 95×</td><td><code>True</code></td></tr>
+</table>
+<div class="ok"><b>为什么差这么多？不是 NumPy 用了什么黑魔法，是三件事叠在一起：</b><br>① Python 的 for 循环每跑一次都要过解释器：取元素、查类型、调用方法、装回结果——这些开销跟数字本身的计算量比大得多；<br>② NumPy 的循环在 C 层，一次读一整块连续内存，中途不回 Python；<br>③ 二维的嵌套循环更惨：下标 <code>grid[i, j]</code> 每次都要做地址计算和类型检查，95 倍差距主要吃在这。<br><b>所以：看到自己在写 for 循环处理数组，先停下来想一想能不能整个数组一起算。</b>后面 Pandas 的 <code>apply</code> 慢、列运算快，是同一个道理。</div>
+<div class="note"><b>矩阵乘法 <code>@</code> 比逐元素还快</b>——底层调用了 BLAS（专门优化过的线性代数库，带 SIMD 和多线程）。这就是为什么机器学习里的矩阵运算几乎全用 NumPy 这一层，而不是 Python 循环。</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>实战：把一张 900×600 的彩图变成灰度图</h2>
+<p><b>今天的产出就是这个：</b><code>day44/image_gray.ipynb</code>。步骤固定：生成/读入一张图 → 看懂它在 NumPy 里是什么 → 用循环写一遍 → 用 NumPy 写一遍 → 计时对比 → 验证结果 → 保存。<b>本节的输出都是本机实跑（耗时随机器变）。</b></p>
+<h3>第 1 步：没有图片素材？先用代码画一张</h3>
+<p>不想翻硬盘找照片，就用 Pillow 画一张 900×600 的测试图（渐变底 + 三个纯色块）。建 <code>day44/assets/</code> 和 <code>day44/output/</code> 两个子目录，把下面代码贴进 Notebook：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>from pathlib import Path
+from PIL import Image, ImageDraw
+
+Path("assets").mkdir(exist_ok=True)
+Path("output").mkdir(exist_ok=True)
+
+W, H = 900, 600
+img = Image.new("RGB", (W, H))
+d = ImageDraw.Draw(img)
+for x in range(W):
+    d.line([(x, 0), (x, H)], fill=(int(255 * x / W), 80, 255 - int(200 * x / W)))
+d.rectangle([100, 100, 350, 400], fill=(220, 60, 60))
+d.ellipse([500, 150, 800, 450], fill=(230, 220, 80))
+d.polygon([(450, 520), (600, 300), (750, 520)], fill=(60, 130, 230))
+img.save("assets/test_image.png")
+print("saved")</pre></div>
+<pre class="out act">saved</pre>
+<p>（这张图存到了 <code>day44/assets/test_image.png</code>，用自己的照片就把文件放进 <code>assets/</code>，后面把路径换掉即可。）</p>
+<h3>第 2 步：图像在 NumPy 眼里就是一个三维数组</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import numpy as np
+from PIL import Image
+
+arr_img = np.array(Image.open("assets/test_image.png"))
+print(arr_img.shape, arr_img.dtype, int(arr_img.min()), int(arr_img.max()))
+print(arr_img[0, 0], arr_img[100, 100], arr_img[300, 650], arr_img[599, 899])</pre></div>
+<pre class="out act">(600, 900, 3) uint8 0 255
+[  0  80 255] [220  60  60] [230 220  80] [254  80  56]</pre>
+<ul>
+<li><code>(600, 900, 3)</code>：<b>高 600 行 × 宽 900 列 × 3 个颜色通道</b>（R、G、B 依次排在最后那一维）；</li>
+<li><code>dtype=uint8</code>，值域 <b>0–255</b>——每个颜色分量就是一个字节；</li>
+<li><code>arr_img[0, 0]</code> 是左上角那个像素 <code>[0, 80, 255]</code>（渐变起点的蓝色），<code>arr_img[100, 100]</code> 落在红色块里是 <code>[220, 60, 60]</code>。<b>「第 y 行、第 x 列」——注意先上下后左右</b>（和数学里 x-y 坐标反着）。</li>
+</ul>
+<h3>第 3 步：灰度公式不是「三个数取平均」</h3>
+<p>人眼对绿色最敏感、蓝色最不敏感，所以国际标准（ITU-R BT.601）用加权：</p>
+<div class="note"><b>Y = 0.299 × R + 0.587 × G + 0.114 × B</b><br>手算第一个像素 <code>[0, 80, 255]</code>：<code>0.299×0 + 0.587×80 + 0.114×255 = 76.06 → 76</code>。<b>这个 76 后面用来验收。</b></div>
+<h3>第 4 步：版本 A —— 三重 for 循环，一个像素一个像素算</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>def to_gray_loop(img_arr):
+    h, w, _ = img_arr.shape
+    out = np.zeros((h, w), dtype=np.uint8)
+    for y in range(h):
+        for x in range(w):
+            r, g, b = int(img_arr[y, x, 0]), int(img_arr[y, x, 1]), int(img_arr[y, x, 2])
+            out[y, x] = int(0.299 * r + 0.587 * g + 0.114 * b)
+    return out</pre></div>
+<p><b>它是对的</b>——每个像素按公式算，结果放进同位置的 <code>out[y, x]</code>。但现在你该皱眉了：<code>600×900 = 54 万</code>个像素，每个都要过两层 Python 循环。</p>
+<h3>第 5 步：版本 B —— NumPy 一行</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>def to_gray_vec(img_arr):
+    weights = np.array([0.299, 0.587, 0.114])
+    return (img_arr[..., :3] @ weights).astype(np.uint8)</pre></div>
+<p><b>逐段拆开看这一行：</b></p>
+<table>
+<tr><th>片段</th><th>什么意思</th><th>得到的形状</th></tr>
+<tr><td><code>img_arr[..., :3]</code></td><td><code>...</code> 是「前面所有维度都保留」，<code>:3</code> 取最后三维的前 3 个（就是 RGB，丢掉可能的 alpha 通道）</td><td><code>(600, 900, 3)</code></td></tr>
+<tr><td><code>@ weights</code></td><td>(600,900,3) 与 (3,) 做矩阵乘法：<b>把最后那维和权重做点积</b>——对 54 万个像素同时算加权和</td><td>float64 <code>(600, 900)</code></td></tr>
+<tr><td><code>.astype(np.uint8)</code></td><td>浮点结果截断回 0–255 的字节</td><td><code>(600, 900) uint8</code></td></tr>
+</table>
+<p><b>「广播 + 矩阵乘法」一起用了</b>：<code>(H, W, 3) @ (3,)</code> 里那个 (3,) 自动广播到每个像素上，这行代码没有任何 for——循环全在 BLAS / C 里。</p>
+<h3>第 6 步：计时对比（本机实测）</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import time
+
+t0 = time.perf_counter(); g_loop = to_gray_loop(arr_img); t1 = time.perf_counter()
+t2 = time.perf_counter(); g_vec = to_gray_vec(arr_img); t3 = time.perf_counter()
+
+print("loop", round(t1 - t0, 3), "s | vec", round(t3 - t2, 4), "s | speedup", round((t1 - t0) / (t3 - t2), 1))
+print("shape", g_vec.shape, g_vec.dtype)</pre></div>
+<pre class="out act">loop 0.528 s | vec 0.0081 s | speedup 64.8
+shape (600, 900) uint8</pre>
+<p><b>同一张图、同一个公式：循环版 0.528 秒，NumPy 版 0.0081 秒，约 65 倍。</b>一张图 0.5 秒看着不多——<b>要是 1000 张图就是 9 分钟 vs 8 秒</b>。（你的 Mac 上两个数都会变，倍数量级一致。）</p>
+<h3>第 7 步：验证——别信「跑完了」，要核对数字</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>diff = np.abs(g_loop.astype(int) - g_vec.astype(int))
+print("maxdiff", int(diff.max()), "diffcount", int((diff &gt; 0).sum()))
+print("pixel checks", int(g_vec[0, 0]), int(g_vec[100, 100]), int(g_vec[300, 650]), int(g_vec[599, 899]))</pre></div>
+<pre class="out act">maxdiff 1 diffcount 687
+pixel checks 76 107 207 129</pre>
+<ul>
+<li><b><code>g_vec[0, 0] = 76</code>，和手算的 76 对上</b>（第 3 步那个像素）；</li>
+<li><b>最大差值 <code>maxdiff = 1</code></b>，54 万像素里 687 个差了 1——循环版用 <code>int()</code> 截断、向量版 <code>astype(uint8)</code> 也截断，差别只来自 float64 的末位误差。「差 1 个灰度级」肉眼完全看不出。<b>要逐位一致也行：两边都改成 <code>np.rint(...)</code> 四舍五入再转 uint8。</b></li>
+<li><b>这就是「数值算法要有误差容限」的第一次体验</b>：验证不是 <code>==</code>，是 <code>np.abs(a-b).max() &lt;= 1</code>。</li>
+</ul>
+<h3>第 8 步：保存，并和原图对照</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>Image.fromarray(g_vec).save("output/gray.png")
+print("saved output/gray.png")</pre></div>
+<pre class="out act">saved output/gray.png</pre>
+<p>在 Notebook 里想直接看图，新起一格写最后一行：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>Image.open("output/gray.png")</pre></div>
+<p>（<b>应该看到</b>：Notebook 把这张灰度图直接渲染出来。终端里跑脚本不会显示，只会在磁盘上生成文件。）想看原图就把路径换成 <code>assets/test_image.png</code>，上下对比着看。</p>
+<h3>顺手再验证一件事：加权灰度 vs 简单平均，差多少</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>gmean = arr_img[..., :3].mean(axis=2)
+d2 = np.abs(gmean.astype(int) - g_vec.astype(int))
+print("mean method maxdiff", int(d2.max()), "diffcount", int((d2 &gt; 0).sum()))</pre></div>
+<pre class="out act">mean method maxdiff 36 diffcount 540000</pre>
+<p><b>54 万个像素全都不同，最大差 36 个灰度级。</b>「直接 <code>mean(axis=2)</code>」把绿色和蓝色当同等重要——画面里的红块在平均法下会偏暗、蓝紫区域偏亮，和人眼看到的不一样。<b>能用一行写出来的不一定是对的，公式要讲「为什么是这三个权重」。</b></p>
+<div class="ok"><b>今天的交付 checklist：</b><code>day44/image_gray.ipynb</code> 里包含 ① 生成/读图 ② 看 shape/dtype/几个像素 ③ 循环版函数 ④ 向量版函数 ⑤ 两版计时对比结果（写进 Markdown 或 print）⑥ maxdiff/pixel check 结果 ⑦ 保存的 <code>output/gray.png</code>。<b>用你自己的照片也行，把 <code>assets/</code> 里的文件名换掉即可。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>五个坑（每一个都会在报错里原样出现）</h2>
+<p>这五个坑都踩过，报错原文照抄。本节两段代码均为本机实跑（NumPy 2.5.5）。</p>
+<h3>坑一：广播从右往左对齐，(3,4) + (3,) 不行</h3>
+<p>报错 <code>operands could not be broadcast together with shapes (3,4) (3,)</code>。你想加的是「每行一个数」就写 <code>a + np.array([1, 2, 3])[:, None]</code>，把 (3,) 变成 (3,1)；想加的是「每列一个数」直接用 (4,) 就对了。<b>先看报错里两个形状，再从右往左对齐，缺的那边补 None。</b></p>
+<h3>坑二：axis=0 和 axis=1 搞反</h3>
+<p>记法：<b>axis 指的是「被消掉的那一维」</b>。<code>scores</code> (3,4) 里 <code>axis=0</code> 消掉 3 → 剩 4 个数（每科）；<code>axis=1</code> 消掉 4 → 剩 3 个数（每人）。真拿不准就 <code>scores.sum(axis=0).shape</code> 跑一下看结果长度，比背口诀可靠。</p>
+<h3>坑三：mean 碰上 NaN 直接变 nan</h3>
+<p><code>np.array([1.0, np.nan, 3.0]).mean()</code> 是 <code>nan</code>，不是 2.0。要么先 <code>fillna</code>（Pandas 里）/ 过滤掉，要么用 <code>np.nanmean</code>。<b>看到平均值/最大值是 nan，第一反应是「数据里有空」</b>——D046 就要专门处理它。</p>
+<h3>坑四：还用 np.random.seed 那套全局随机</h3>
+<p><code>np.random.seed(42)</code> 影响整个进程的全局状态；第三方库一调你的序列就变。改用 <code>rng = np.random.default_rng(42)</code>，之后都用 <code>rng.integers / rng.normal / rng.choice</code>。<b>新代码不要写 <code>np.random.*</code>。</b></p>
+<h3>坑五：uint8 的加法和乘法会回绕</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>u = np.array([200], dtype=np.uint8)
+print(u * 2, (u * 2).dtype)
+print(u + 100, (u + 100).dtype)
+print(u.astype(np.int16) + 100)
+print(u * 0.299)</pre></div>
+<pre class="out act">[144] uint8
+[44] uint8
+[300]
+[59.8]</pre>
+<p><b>200×2=400 存不进 uint8，回绕成 144；200+100=300 变成 44——而且不一定每次都弹 warning。</b>要想做算术：先 <code>.astype(np.int16)</code> 或 <code>int</code>，算完再转回来。<b>不过乘浮点（<code>u * 0.299</code>）会自动升成 float64（59.8），不会回绕</b>——所以灰度公式直接乘权重是安全的，拿 uint8 去加加减减才是危险的。</p>
+</section>
+
+<section>
+  <h2><span class="n">8</span>八道练习</h2>
+<p>都在 <code>day44/</code> 下做，前四道可以写进同一个 <code>day44-practice.ipynb</code>，后四道接着今天的 <code>image_gray.ipynb</code> 做。</p>
+<details><summary>1. 用广播算 3 个学生「每行减自己的平均分」（keepdims）</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>scores = np.array([[85, 92, 78, 90],\n                   [70, 65, 88, 76],\n                   [95, 88, 92, 94]])\nprint((scores - scores.mean(axis=1, keepdims=True)).round(2))</pre></div>', '<p><b>本机实测：</b></p>', '<pre class="out act">[[-1.25  5.75 -8.25  3.75]\n [-4.75 -9.75 13.25  1.25]\n [ 2.75 -4.25 -0.25  1.75]]</pre>')</details>
+<details><summary>2. 用广播打印一张乘法表：(3,1) × (1,4)</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>row = np.arange(1, 4)[:, None]   # (3,1)\ncol = np.arange(1, 5)             # (4,)\nprint((row * col).shape)\nprint(row * col)</pre></div>', '<pre class="out act">(3, 4)\n[[ 1  2  3  4]\n [ 2  4  6  8]\n [ 3  6  9 12]]</pre>')</details>
+<details><summary>3. 解方程组 3x + 2y = 12、x + y = 5，并代回验证</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>A = np.array([[3, 2], [1, 1]])\nb = np.array([12, 5])\nx = np.linalg.solve(A, b)\nprint(x, A @ x)</pre></div>', '<pre class="out act">[2. 3.] [12.  5.]</pre>', '<p><b>x=2、y=3</b>，代回 <code>A @ x</code> 正好是 <code>[12, 5]</code>。</p>')</details>
+<details><summary>4. seed=0 生成 100 个 N(50, 10) 随机数，打印均值和标准差（保留 2 位）</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>rng = np.random.default_rng(0)\nv = rng.normal(50, 10, 100)\nprint(round(float(v.mean()), 2), round(float(v.std()), 2))\nprint(v[:5].round(2))</pre></div>', '<p><b>本机实测（NumPy 2.5.5，seed=0）：</b></p>', '<pre class="out act">50.81 9.62\n[51.26 48.68 56.4  51.05 44.64]</pre>', '<p>样本均值接近 50、标准差接近 10 但不完全相等——<b>这是「随机样本统计量」的正常波动</b>，100 个不算多。</p>')</details>
+<details><summary>5. 1,000,000 个元素的平方：列表推导 vs arr ** 2，各计时一次</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import time\nxs = list(range(1_000_000))\narr = np.arange(1_000_000)\nt0 = time.perf_counter(); r1 = [x * x for x in xs]; t1 = time.perf_counter()\nt2 = time.perf_counter(); r2 = arr ** 2; t3 = time.perf_counter()\nprint(round(t1 - t0, 3), round(t3 - t2, 4), r1[999] == int(r2[999]))</pre></div>', '<p><b>本机实测：</b></p>', '<pre class="out act">0.11 0.0071 True</pre>', '<p>记录你的两个数：列表循环约 0.1 秒、NumPy 约 0.007 秒，差 15 倍以上；结果一致（<code>True</code>）。</p>')</details>
+<details><summary>6. 把测试图隔行隔列取一半（缩小一半），看 shape</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>small = arr_img[::2, ::2]\nprint(small.shape)\nImage.fromarray(small).save("output/small.png")</pre></div>', '<pre class="out act">(300, 450, 3)</pre>', '<p>600×900 → 300×450：<code>[::2, ::2]</code> 是「行、列都每隔一个取一个」——切片的步长写法。<b>注意 <code>small</code> 是 <code>arr_img</code> 的视图</b>（D043 学过），这里只是保存成新图，不改原图。</p>')</details>
+<details><summary>7. 把灰度图二值化：>=128 的置 255，其余置 0，保存 output/binary.png</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>bw = np.where(g_vec &gt;= 128, 255, 0).astype(np.uint8)\nprint(bw.shape, bw.dtype, int((bw &gt; 0).sum()), round((bw &gt; 0).mean(), 3))\nImage.fromarray(bw).save("output/binary.png")</pre></div>', '<p><b>本机实测：</b></p>', '<pre class="out act">(600, 900) uint8 72428 0.134</pre>', '<p>54 万像素里 72,428 个是白（13.4%）——大部分是暗色（渐变右端和红块/蓝块偏暗），亮区只有黄色椭圆那些。<b><code>np.where</code> 返回 int64，要 <code>.astype(np.uint8)</code> 才能存图</b>。</p>')</details>
+<details><summary>8. 换自己的照片：灰度化并对比加权法与简单平均法</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>photo = np.array(Image.open("assets/your_photo.jpg").convert("RGB"))\nprint(photo.shape, photo.dtype)\ng1 = to_gray_vec(photo)\ng2 = photo[..., :3].mean(axis=2).astype(np.uint8)\nprint("maxdiff", int(np.abs(g1.astype(int) - g2.astype(int)).max()))\nImage.fromarray(g1).save("output/my_gray.png")</pre></div>', '<p><b>应该看到</b>：一行 shape/dtype（你的照片尺寸）、一个 maxdiff（一般会到几十）、以及 <code>output/my_gray.png</code>。说明：手机照片可能有 4 个通道（RGBA 或 EXIF），<code>.convert("RGB")</code> 先转成标准 3 通道最省事；如果你的照片是 4000×3000，循环版可能要跑十几秒，正常。</p>')</details>
+</section>
+
+<section>
+  <h2><span class="n">9</span>笔记模板与验收标准</h2>
+<h3>笔记模板：<code>day44-note.md</code></h3>
+<div class="codebox"><button class="copy">复制</button><pre># D044 NumPy 进阶与图像灰度化
+
+## 广播三条规则
+从右往左对齐；对应维相等或其一为 1（缺失当 1）；为 1 的维被拉伸
+(3,4)+(4,) ✓   (3,4)+(3,1) ✓   (3,4)+(3,) ✗ 报 shapes (3,4) (3,)
+想加每行一个数：arr[:, None] 先变列向量
+
+## * 与 @
+* 逐元素相乘（同形状或可广播）
+@ 矩阵乘法：(m,k) @ (k,n) -&gt; (m,n)，左行·右列
+np.linalg.solve(A, b) 解方程组；det / inv；一维 @ = 点积
+
+## axis
+axis = 被消掉的那一维
+(3,4).sum(axis=0) -&gt; (4,) 每列；sum(axis=1) -&gt; (3,) 每行
+keepdims=True 保留那一维（算完还要接着广播时用）
+argmax() 展平下标；argmax(axis=1) 每行最大值的位置
+np.sort 返回副本；arr.sort() 原地
+nan 会污染 mean；用 np.nanmean
+
+## 随机数
+rng = np.random.default_rng(seed)
+rng.integers(low, high, size) 左闭右开
+rng.random / rng.normal / rng.choice(p=) / rng.permutation
+同 seed 同序列；新代码不用 np.random.seed
+
+## 向量化
+100 万：list 0.075s vs ndarray 0.0048s（约 16 倍，本机）
+500x500 双层 for：0.114s vs 0.0012s（约 95 倍）
+循环交给 C，别在 Python 里逐元素
+
+## 图像灰度化
+图像 = (H, W, 3) uint8 0-255
+Y = 0.299R + 0.587G + 0.114B
+向量版：img[..., :3] @ weights，astype(uint8)
+循环版 0.528s vs 向量版 0.0081s（约 65 倍，本机）
+maxdiff 1（687 个像素差 1，浮点截断）；加权 vs mean maxdiff 36
+
+## 踩过的坑
+1. ...</pre></div>
+<h3>验收标准：六条全过</h3>
+<ul class="task">
+<li><code>day44/image_gray.ipynb</code> 存在，<b>Restart Kernel and Run All Cells 不报错</b>，生成 <code>output/gray.png</code></li>
+<li>Notebook 里有<b>循环版和向量版两个函数</b>，并在 Markdown 里记录了本机测到的两个耗时与倍数</li>
+<li>能说出 <code>img_arr[..., :3] @ weights</code> 里 <code>...</code>、<code>:3</code>、<code>@</code> 各做了什么</li>
+<li>能解释 <code>maxdiff 1</code> 为什么不是 0（浮点截断）以及怎么做到逐位一致</li>
+<li>能说出 <code>axis=0</code> 与 <code>axis=1</code> 在 (3,4) 数组上的含义，并现场用 <code>.shape</code> 证明</li>
+<li>八道练习至少做完前 6 道，第 8 题换成自己的照片</li>
+</ul>
+<div class="ok"><b>今天最值钱的一句话：</b>「先问能不能整个数组一起算；不能，再考虑循环。」后面 Pandas 的列运算、groupby、merge 全建在「向量化」这个思维上——<b>D047 的销售分析里没有一处 for 循环</b>，靠的就是今天这几板斧。</div>
+<div class="purple"><b>明天 D045：Pandas 入门。</b>今天我们处理的是「一个数字矩阵」；明天开始处理「带列名、有不同 dtype、可能还有空值的表格」——「青柠书店」的 <code>books.csv</code> / <code>customers.csv</code> / <code>orders.csv</code> 三张表已经在今天的作业目录外等你：<b>真实的数据不会整齐，明天先学会筛选，后天再学会清洗。</b></div>
+</section>
+
+<footer>
+  <p>📌 D044 的产出是 <b><code>02_practice_and_note/day44/image_gray.ipynb</code></b>、<b><code>assets/test_image.png</code></b>、<b><code>output/gray.png</code></b> 和 <b><code>day44-note.md</code></b>。</p>
+  <p>明天 D045：<b>Pandas 入门 + 10 组筛选查询</b>——先认「青柠书店」的三张真表（books / customers / orders），然后加载它、筛它。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

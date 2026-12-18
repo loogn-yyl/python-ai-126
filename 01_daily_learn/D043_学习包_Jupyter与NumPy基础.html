@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D043 学习包 · Jupyter 与 NumPy 基础</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.nb::before{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 043 · 第 7 周 · 星期一</div>
+  <h1>Jupyter + NumPy：换到数据分析这条赛道</h1>
+  <p>前六周你在写接口、跑容器、连数据库。今天起换到数据——先用 Notebook 把「写一步看一步」变成习惯，再用 NumPy 把 for 循环从 Python 里赶出去。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>📓 JupyterLab</span>    <span>🔢 NumPy 2.5.5</span>    <span>🎯 20 道操作题</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：四个小时，先学会用工具，再学数组</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:30</b><span>装 JupyterLab 并启动，写出第一个单元格</span></div>
+<div class="tl"><b>0:30–1:20</b><span>Notebook 的五个规矩 + 快捷键</span></div>
+<div class="tl"><b>1:20–2:10</b><span>NumPy 数组：创建、dtype、和 list 的三个差别</span></div>
+<div class="tl"><b>2:10–3:00</b><span>索引、切片、布尔索引、视图</span></div>
+<div class="tl"><b>3:00–3:40</b><span>形状变换：reshape / ravel / T / newaxis / 拼接</span></div>
+<div class="tl"><b>3:40–4:00</b><span>开做 20 道操作题，先做前 10 道</span></div>
+</div>
+<div class="note"><b>前六周你写的是服务：接口、数据库、容器、部署。从今天起换到数据的赛道，但底座没变——还是 Python，还是 <code>02_practice_and_note/dayNN/</code>。</b><br><br>今天没有接口、没有数据库、没有 Docker。只有两件事：<b>① 学会在 Jupyter 里干活；② 学会 NumPy 的 ndarray。</b>之后五天（D044–D047）的广播、Pandas、数据清洗、销售分析全都建在这两个东西上。</div>
+<div class="warn"><b>本页所有「输出」块都是 2026-12-17 在 Windows 本机（Python 3.13.14 / NumPy 2.5.5）实跑的原样输出。</b>你的 Mac（Python 3.12）装同一版本，<b>数值结果一致</b>；只有两样会不同：<b>耗时数字</b>（机器不同）和<b>自己动手抽的随机数</b>（今天还用不到）。Notebook 界面截图类的步骤只能写「应该看到」，会明确标出来。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>今天换一种写法：Notebook 是什么</h2>
+<p>前六周的工作流是固定的：在编辑器里写 <code>api.py</code> → 终端 <code>python api.py</code> → 看报错 → 回去改。数据分析不是这么干的——你会想「先看看这几行长什么样」「改一个条件再算一遍」<b>来回几十次</b>。这时候脚本就跑不动了：<b>每改一次都要从头重跑，中间结果还得靠 print。</b></p>
+<table>
+<tr><th></th><th>脚本 .py（前六周）</th><th>Notebook .ipynb（今天起）</th></tr>
+<tr><td>怎么跑</td><td>终端一行命令跑完整份</td><td>一个单元格一个单元格跑</td></tr>
+<tr><td>看中间结果</td><td>只能 <code>print</code></td><td><b>最后一行直接显示在代码下面</b></td></tr>
+<tr><td>改一行</td><td>从头重跑</td><td><b>只重跑那一格</b>（但要注意执行顺序）</td></tr>
+<tr><td>适合</td><td>服务、脚本、定时任务</td><td><b>探索数据、做分析、出报告</b></td></tr>
+<tr><td>产出物</td><td>一个能运行的程序</td><td><b>一份别人打开就能重跑的文档</b>（代码 + 表 + 结论）</td></tr>
+</table>
+<h3>安装：五个包一次装完</h3>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -m pip install jupyterlab numpy pandas openpyxl matplotlib</pre></div>
+<div class="note"><b>确认提示符前面有 <code>(.venv)</code> 再装。</b>装到项目的虚拟环境里，不是系统 Python。<br>这五个包：<code>jupyterlab</code> 是界面；<code>numpy</code> / <code>pandas</code> 是后面五天的两件主武器；<code>openpyxl</code> 让 pandas 能读写 <code>.xlsx</code>；<code>matplotlib</code> 画图（D047 用）。一次装完，后面几天不用再动。</div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python -c "import numpy, pandas; print('numpy', numpy.__version__, '| pandas', pandas.__version__)"</pre></div>
+<p>本机实测输出：</p>
+<pre class="out act">numpy 2.5.5 | pandas 3.1.2</pre>
+<div class="warn"><b>版本很重要，尤其是 pandas。</b>本文按 <b>pandas 3.1.2</b> 写：字符串列的 <code>dtype</code> 显示为 <code>str</code>（2.x 是 <code>object</code>），<code>applymap</code> 已经删掉、<code>groupby().apply()</code> 默认不把分组列带进去。<b>网上旧教程跟你看到的输出对不上，多半是版本差异。</b></div>
+<h3>启动：在 day43 目录下敲 jupyter lab</h3>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>mkdir -p ~/python-learn/02_practice_and_note/day43
+cd ~/python-learn/02_practice_and_note/day43
+jupyter lab</pre></div>
+<p>终端会打印一个类似 <code>http://localhost:8888/lab?token=...</code> 的地址，浏览器一般会自动打开；没打开就复制那行地址到浏览器。<b>浏览器里第一眼看到的界面（应该看到）：</b>左侧是文件浏览器，右边是 Launcher——上面一排「Notebook / Console / Terminal」，选 <b>Python 3 (ipykernel)</b> 新建一个 Notebook。<br>（界面按钮随 JupyterLab 版本略有差异，能新建出 Notebook 就对了。）</p>
+<p>新建后第一件事：<b>把文件名改成 <code>numPy_basics.ipynb</code></b>（左键重命名或右键 Rename）。这是今天的交付物。</p>
+<h3>第一格：确认 import 用的是哪套环境</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import sys
+print(sys.version)
+print(sys.executable)</pre></div>
+<p>你会看到类似 <code>3.12.x ...</code> 和一条 <code>.../.venv/bin/python</code> 的路径。<b>路径里带 <code>.venv</code> 才对</b>；显示系统 Python 或找不到 numpy，说明内核选错了环境——右上角内核名称点开可以换，或者退出后在激活的 venv 里重跑 <code>jupyter lab</code>。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import numpy as np
+print(np.__version__)</pre></div>
+<p>本机实测输出：</p>
+<pre class="out act">2.5.5</pre>
+<div class="ok"><b>以后每次进 Notebook，先跑这两格。</b>三秒钟买一个确定：「我这个 Notebook 连的是哪个 Python、numpy 哪个版本」。比跑出结果才发现 import 到了别的环境强。</div>
+<h3>两个和普通 Python 不一样的写法</h3>
+<table>
+<tr><th>写法</th><th>在哪用</th><th>效果</th></tr>
+<tr><td><code>%pip install 包名</code></td><td>单元格第一行</td><td>把包装进<b>当前内核</b>对应的环境里（和 <code>!pip</code> 不同，不用猜 pip 是哪个）</td></tr>
+<tr><td><code>%timeit 表达式</code></td><td>单元格第一行</td><td>自动跑多轮，报平均耗时和标准差；<b>只适合一行表达式</b></td></tr>
+<tr><td><code>!pwd</code></td><td>单元格任意行</td><td>在系统 shell 里执行一行命令；<code>!ls</code>、<code>!cat</code> 同理</td></tr>
+</table>
+<div class="note"><b><code>%timeit</code> 的输出长这样：</b><code>1.24 ms ± 18.6 µs per loop (mean ± std. dev. of 7 runs, 1,000 loops each)</code>。具体数字随机器变，<b>本文不用它的数字，只用它演示「同一件事跑很多轮取平均」的写法</b>；后面比较循环和向量化时，我们用 <code>time.perf_counter()</code> 计时，两种环境都能跑。</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Notebook 的五条规矩：会用 1 分钟，用对要懂这五条</h2>
+<h3>① 单元格分两种：Code 和 Markdown</h3>
+<p><b>Code 格</b>写 Python（左上角 <code>[]</code>，运行后变成 <code>[1]</code>、<code>[2]</code>…）；<b>Markdown 格</b>写标题和说明（用 <code>#</code> 一级标题、<code>##</code> 二级标题、<code>- 列表</code>）。<b>按 Esc 进命令模式，再按 Y 变 Code、按 M 变 Markdown</b>；双击变成编辑模式。一份好的交付 Notebook 是「Markdown 标题 + 代码 + 输出」交替读下来像一篇文章。</p>
+<h3>② 变量住在内核里，重启就全没了</h3>
+<p>内核（Kernel）是背后那个 Python 进程；你在某一格定义的 <code>a</code>，下面的格都能用。<b>但 Kernel → Restart 之后，所有变量清零</b>——就像把终端关掉重开。所以看到 <code>NameError: name 'total' is not defined</code>，第一反应是「刚才有没有跑定义它的那一格」，不是「我刚才不是写过吗」。</p>
+<h3>③ 执行顺序跟着编号走，不是从上往下</h3>
+<p>这是新手最容易栽的一条：<b>你按什么顺序运行，Python 就按什么顺序执行。</b>先跑下面的格，再改上面的格、却没重跑下面的格——你看到的是「旧变量 + 新代码」混出来的结果，<b>而且它不报错</b>。所以：</p>
+<ul>
+<li>每个格左边的 <code>In [5]</code>、<code>Out [5]</code> 是执行序号，<b>同一序号一家亲</b>；</li>
+<li><b>交付之前必须做一次：菜单 <code>Run → Restart Kernel and Run All Cells</code></b>，从头到尾按顺序跑一遍<b>不报错</b>才算写完；</li>
+<li>如果你重启后结果变了，说明之前的好结果依赖了「手滑的执行顺序」——这两个结果里只有一个是真的。</li>
+</ul>
+<div class="warn"><b>「重启并全部运行」不是可选步骤。</b>你今天写完 20 题、明天写完灰度化，都要按一次它；<b>这一步能抓出 90% 的「在我电脑上能跑」式伪成功</b>。推 GitHub 之前也按一次，把保存下来的输出变成干净的。</div>
+<h3>④ 当前目录是启动 jupyter 的地方，不是 notebook 在的地方</h3>
+<p>在 <code>day43/</code> 下敲的 <code>jupyter lab</code>，内核的当前目录就是 <code>day43/</code>。以后文件放子目录，路径就相对它写（<code>data/books.csv</code>）。<b>不确定就加一格：</b></p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>from pathlib import Path
+print(Path.cwd())</pre></div>
+<p>应该看到你的 <code>.../02_practice_and_note/day43</code>。如果不对，退出 jupyter、<code>cd</code> 到正确的目录重新启动。</p>
+<h3>⑤ 快捷键：记住 8 个就够用</h3>
+<table>
+<tr><th>想干什么</th><th>快捷键</th><th>当前在哪个模式</th></tr>
+<tr><td>运行当前格，跳到下一格</td><td><code>Shift+Enter</code></td><td>任意</td></tr>
+<tr><td>运行当前格，留在原地</td><td><code>Ctrl+Enter</code></td><td>任意</td></tr>
+<tr><td>上面 / 下面插入一格</td><td><code>A</code> / <code>B</code></td><td>命令（按 Esc）</td></tr>
+<tr><td>删除当前格</td><td><code>D D</code>（连按两次）</td><td>命令</td></tr>
+<tr><td>Code ↔ Markdown</td><td><code>Y</code> / <code>M</code></td><td>命令</td></tr>
+<tr><td>补全 / 看函数参数</td><td><code>Tab</code> / <code>Shift+Tab</code></td><td>编辑</td></tr>
+<tr><td>注释 / 取消注释</td><td><code>Ctrl+/</code></td><td>编辑</td></tr>
+<tr><td>重启内核</td><td>菜单 <code>Kernel → Restart</code></td><td>—</td></tr>
+<tr><td>全部重跑</td><td>菜单 <code>Run → Restart Kernel and Run All Cells</code></td><td>—</td></tr>
+<tr><td>保存</td><td><code>Ctrl+S</code>（或 <code>Cmd+S</code>）</td><td>任意</td></tr>
+</table>
+<div class="note"><b>操作模式看左上角光标：</b>光标在格子里闪 = 编辑模式（敲字进代码）；框选变蓝、没光标 = 命令模式（按键是命令）。<b>分不清就按一下 Esc</b>，一定是命令模式。<b>「按 A 却打出了一个 a」</b>几乎都是因为在编辑模式。</div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>NumPy 数组：和 list 的三个差别</h2>
+<p>NumPy 的核心就一个东西：<b>ndarray</b>（N 维数组）。先看它和 Python list 的差别——下面三段都在 Notebook 里跑，输出是本机实测：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import numpy as np
+
+lst = [1, 2, 3]
+print(lst * 3)
+
+arr = np.array([1, 2, 3])
+print(arr * 3)
+print(arr + 1)</pre></div>
+<pre class="out act">[1, 2, 3, 1, 2, 3, 1, 2, 3]
+[3 6 9]
+[2 3 4]</pre>
+<p><b><code>lst * 3</code> 把列表重复了三遍；<code>arr * 3</code> 才是每个元素乘 3。</b>这就是第一个差别：<b>逐元素运算</b>——不用写循环，整个数组一起算，连 <code>+ 1</code> 都是每个元素加 1。</p>
+<table>
+<tr><th>差别</th><th>list</th><th>ndarray</th></tr>
+<tr><td>运算</td><td><code>[1,2,3] * 3</code> → 重复三遍</td><td><code>arr * 3</code> → <b>逐元素乘 3</b></td></tr>
+<tr><td>类型</td><td>每个位置可以是任意对象</td><td><b>所有元素同一个 dtype</b>（全 int64 或全 float64）</td></tr>
+<tr><td>内存</td><td>一串指向 Python 对象的指针</td><td><b>一段连续的内存</b>，元素紧挨着放</td></tr>
+<tr><td>速度</td><td>循环在 Python 里逐条执行</td><td><b>循环在 C 里跑</b>（第 8 节实测）</td></tr>
+</table>
+<h3>dtype：一个数组里只能有一种类型</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>arr = np.array([1, 2, 3])
+print(arr.dtype, arr.nbytes, arr.itemsize)
+
+b = np.array([1, 2, 3.5])
+print(b.dtype, b)
+
+c = np.array([1, 2, 3], dtype=np.int8)
+print(c.dtype, c.nbytes, c.itemsize)</pre></div>
+<pre class="out act">int64 24 8
+float64 [1.  2.  3.5]
+int8 3 1</pre>
+<ul>
+<li><code>arr</code> 三个整数，默认 <code>int64</code>：每个 8 字节（<code>itemsize 8</code>），一共 24 字节；</li>
+<li><code>[1, 2, 3.5]</code> 里混进一个 float，<b>整个数组被抬成 <code>float64</code></b>：<code>1</code> 显示成 <code>1.</code>；</li>
+<li><code>dtype=np.int8</code> 时每个只占 1 字节——<b>代价是上限 127</b>。</li>
+</ul>
+<h3>溢出：从 C 带来的定长思维，在这里成立</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(np.int8(127) + 1)</pre></div>
+<pre class="out act">RuntimeWarning: overflow encountered in scalar add
+-128</pre>
+<p><b>127 + 1 = -128。</b>numpy 会先给一条 <code>RuntimeWarning</code>，然后结果按 8 位回绕——和你写 C 的 <code>int8_t</code> 溢出一样。<b>Python 的 <code>int</code> 不会这样</b>（任意精度，多大都行），但换成 numpy 的定长类型就要按 C 的规矩想。所以<b>默认用 int64 / float64 就别乱改</b>；确实要省内存才用 int8、int32。</p>
+<h3>多维：shape 是每个维度的大小</h3>
+<p>本机实测：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>d2 = np.array([[1, 2], [3, 4]])
+print(d2.shape, d2.ndim, d2.size, d2.dtype)
+print(d2)
+print(np.array(42).shape)</pre></div>
+<pre class="out act">(2, 2) 2 4 int64
+[[1 2]
+ [3 4]]
+()</pre>
+<p><code>shape</code> 是元组：<code>(2, 2)</code> 读作「2 行 2 列」；<code>ndim</code> 是维数（2）；<code>size</code> 是元素总数（4）。一个纯数字 <code>np.array(42)</code> 是 0 维，<code>shape</code> 是<b>空元组 <code>()</code></b>——这在你后面做广播、做 <code>sum(axis=...)</code> 时会出现，认得它就行。</p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>创建数组的九种写法</h2>
+<p>下面每一段都是 Notebook 单元格，输出为本机实跑：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(np.zeros((3, 3), dtype=int))
+print(np.ones((2, 4)))
+print(np.full((2, 3), 7))</pre></div>
+<pre class="out act">[[0 0 0]
+ [0 0 0]
+ [0 0 0]]
+[[1. 1. 1. 1.]
+ [1. 1. 1. 1.]]
+[[7 7 7]
+ [7 7 7]]</pre>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(np.arange(5))
+print(np.arange(3, 10, 2))
+print(np.linspace(0, 1, 5))
+print(np.eye(5, dtype=int))</pre></div>
+<pre class="out act">[0 1 2 3 4]
+[3 5 7 9]
+[0.   0.25 0.5  0.75 1.  ]
+[[1 0 0 0 0]
+ [0 1 0 0 0]
+ [0 0 1 0 0]
+ [0 0 0 1 0]
+ [0 0 0 0 1]]</pre>
+<table>
+<tr><th>写法</th><th>例子</th><th>默认 dtype</th><th>说明</th></tr>
+<tr><td><code>np.array(列表)</code></td><td><code>np.array([1, 2, 3])</code></td><td>按元素推</td><td>最常用：从现成的 list 建</td></tr>
+<tr><td><code>np.zeros(形状)</code></td><td><code>np.zeros((3, 3))</code></td><td><b>float64</b></td><td>全 0；要整数写 <code>dtype=int</code></td></tr>
+<tr><td><code>np.ones(形状)</code></td><td><code>np.ones((2, 4))</code></td><td><b>float64</b></td><td>全 1</td></tr>
+<tr><td><code>np.full(形状, 值)</code></td><td><code>np.full((2, 3), 7)</code></td><td>按值推</td><td>全填同一个值</td></tr>
+<tr><td><code>np.arange(起, 止, 步长)</code></td><td><code>np.arange(3, 10, 2)</code></td><td>int64</td><td><b>不含终点</b>，左闭右开</td></tr>
+<tr><td><code>np.linspace(起, 止, 个数)</code></td><td><code>np.linspace(0, 1, 5)</code></td><td>float64</td><td><b>含终点</b>，等间距取固定个数</td></tr>
+<tr><td><code>np.eye(n)</code></td><td><code>np.eye(5)</code></td><td>float64</td><td>单位矩阵（n×n）</td></tr>
+<tr><td><code>np.identity(n)</code></td><td><code>np.identity(3)</code></td><td>float64</td><td>同单位矩阵，只能方阵</td></tr>
+<tr><td><code>np.empty(形状)</code></td><td><code>np.empty((2, 2))</code></td><td>float64</td><td><b>不初始化</b>，里面是内存残值，别当 0 用</td></tr>
+</table>
+<h3>arange 和 linspace：差一个终点，差很多</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(len(np.arange(0, 1, 0.1)), np.arange(0, 1, 0.1)[-1])
+print(np.linspace(0, 1, 11))
+print(np.arange(0, 1, 0.1))</pre></div>
+<pre class="out act">10 0.9
+[0.  0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1. ]
+[0.  0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9]</pre>
+<div class="warn"><b><code>np.arange(0, 1, 0.1)</code> 只有 10 个数，没有 1.0</b>（left-closed right-open），而 <code>linspace(0, 1, 11)</code> 有 11 个数、包含 1.0。<br><br><b>更隐蔽的是浮点步长：<code>arange</code> 算的是「起 + i × 步长」，0.1 在二进制里不是精确值，所以有时会多一个数、有时少一个数。</b><b>「我要 0 到 1 之间等距 11 个点」用 <code>linspace</code>；「我要从 3 到 9 的奇数」用 <code>arange</code>。</b>不要在浮点步长的 arange 上数个数。</div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>索引与切片：先认准轴，再看视图</h2>
+<p>今天的基准数组，<b>后面所有例子都用它</b>；本节输出均为本机实测：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>a = np.arange(1, 13).reshape(3, 4)
+print(a.shape)
+print(a)</pre></div>
+<pre class="out act">(3, 4)
+[[ 1  2  3  4]
+ [ 5  6  7  8]
+ [ 9 10 11 12]]</pre>
+<p>它长这样：3 行 4 列——<b>第 0 行是 1–4，第 1 行是 5–8，第 2 行是 9–12</b>。下表每个写法都实跑过：</p>
+<table>
+<tr><th>想要什么</th><th>写法</th><th>实测结果</th></tr>
+<tr><td>右下角（第 3 行第 4 列）</td><td><code>a[-1, -1]</code> 或 <code>a[2, 3]</code></td><td><code>12</code></td></tr>
+<tr><td>第 2 行整行</td><td><code>a[1]</code> 或 <code>a[1, :]</code></td><td><code>[5 6 7 8]</code></td></tr>
+<tr><td>第 3 列整列</td><td><code>a[:, 2]</code></td><td><code>[ 3  7 11]</code></td></tr>
+<tr><td>第 1–2 行 × 第 2–3 列</td><td><code>a[0:2, 1:3]</code></td><td>2×2 子块 <code>[[2 3] [6 7]]</code></td></tr>
+<tr><td>每行倒过来</td><td><code>a[:, ::-1]</code></td><td><code>[[ 4 3 2 1] [8 7 6 5] [12 11 10 9]]</code></td></tr>
+</table>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(a[-1, -1], a[2, 3])
+print(a[1], a[1, :])
+print(a[:, 2])
+print(a[0:2, 1:3])
+print(a[:, ::-1])</pre></div>
+<pre class="out act">12 12
+[5 6 7 8] [5 6 7 8]
+[ 3  7 11]
+[[2 3]
+ [6 7]]
+[[ 4  3  2  1]
+ [ 8  7  6  5]
+ [12 11 10  9]]</pre>
+<h3>四句话记住读法</h3>
+<ul>
+<li><b>逗号左边是行、右边是列</b>：<code>a[行, 列]</code>；只写一个 <code>a[1]</code> 是取第 1 行。</li>
+<li><b>冒号 <code>:</code> 是「这一维全要」</b>：<code>a[:, 2]</code> 是「所有行、第 2 列」。</li>
+<li><b>切片左闭右开</b>：<code>0:2</code> 是 0、1 两行，不含 2——和 Python list 一样。</li>
+<li><b>负数从后往前数</b>：<code>-1</code> 是最后一个。</li>
+</ul>
+<h3>最重要的一件事：切片是视图，不是副本</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>m = a.copy()
+v = m[1:3, 1:3]     # 切片，没有 copy
+v[0, 0] = 99
+print(m)
+
+m2 = a.copy()
+c2 = m2[1:3, 1:3].copy()   # 显式拷贝
+c2[0, 0] = -1
+print(m2)
+
+print(np.shares_memory(a, a[1:3, 1:3]))</pre></div>
+<pre class="out act">[[ 1  2  3  4]
+ [ 5 99  7  8]
+ [ 9 10 11 12]]
+[[ 1  2  3  4]
+ [ 5  6  7  8]
+ [ 9 10 11 12]]
+True</pre>
+<div class="danger"><b>改 <code>v[0, 0]</code> 竟然把 <code>m</code> 的 <code>6</code> 变成了 <code>99</code>。</b>因为 <code>v = m[1:3, 1:3]</code> <b>没有复制任何数据</b>——它只是一个「指向原数组那块内存」的新视图。<code>np.shares_memory(a, a[1:3, 1:3])</code> 返回 <code>True</code>，就是在说「它俩共用一块内存」。<br><br><b>为什么 NumPy 要这么设计？</b>数据可能有几个 GB，切一刀就复制一份，慢且吃内存。<b>要独立副本就显式 <code>.copy()</code>。</b>同理，<b>布尔索引和花式索引（下一节）返回的是副本</b>——只有「基本切片」才是视图。</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>布尔索引与花式索引：用条件挑元素</h2>
+<p>比「第几行第几列」更常用的是「<b>满足条件的都拿出来</b>」——把条件写进方括号里。本节输出均为本机实跑：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(a[a &gt; 6])
+print(a[a % 2 == 0])
+print(a[(a &gt; 3) &amp; (a &lt; 10)])
+
+mask = a &gt; 6
+print(mask.dtype, mask.sum())</pre></div>
+<pre class="out act">[ 7  8  9 10 11 12]
+[ 2  4  6  8 10 12]
+[4 5 6 7 8 9]
+bool 6</pre>
+<p><code>a &gt; 6</code> 不是「真的假的」一个值，而是一张<b>和 <code>a</code> 同形状的布尔表</b>（<code>mask</code>）：每个位置一个 True/False；<code>a[mask]</code> 就是把 True 的位置取出来，拍平成一维。<code>mask.sum()</code> 数的是 True 的个数（6 个）——True 在求和时当 1。</p>
+<div class="warn"><b>多个条件：<code>&amp;</code>（且）、<code>|</code>（或）、<code>~</code>（非），而且每个条件都要用括号包起来。</b>不能写 <code>and</code> / <code>or</code> / <code>not</code>：</div>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(a &gt; 3 and a &lt; 10)</pre></div>
+<pre class="out act">ValueError: The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()</pre>
+<p><b>报错的意思是：一个数组里有好几个 True/False，你到底想让我拿哪个当整体？</b>Python 的 <code>and</code> 只会看一个布尔值；数组要按位运算 <code>&amp;</code>。<b>另外 <code>&amp;</code> 的优先级比比较运算符高</b>，所以 <code>a &gt; 3 &amp; a &lt; 10</code> 是错的，必须是 <code>(a &gt; 3) &amp; (a &lt; 10)</code>。</p>
+<h3>布尔索引还能直接赋值</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>b = a.copy()
+b[b % 2 == 0] = 0
+print(b)
+
+print(np.where(a &gt; 6, a, 0))</pre></div>
+<pre class="out act">[[ 1  0  3  0]
+ [ 5  0  7  0]
+ [ 9  0 11  0]]
+[[ 0  0  0  0]
+ [ 0  0  7  8]
+ [ 9 10 11 12]]</pre>
+<p><code>b[b % 2 == 0] = 0</code>：把满足条件的位置全部改成 0。清洗数据时「把异常值改成缺失」「把超范围的价格置空」都是这个写法。<code>np.where(条件, 满足时取的值, 不满足时取的值)</code> 是另一个同一思路的工具——<b>注意它返回新数组，不改原数组</b>（上面 <code>a</code> 没被改）。</p>
+<h3>花式索引：用下标数组挑元素</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(a[[0, 2], [1, 3]])
+print(a[[0, 2]][:, [1, 3]])</pre></div>
+<pre class="out act">[ 2 12]
+[[ 2  4]
+ [10 12]]</pre>
+<div class="note"><b><code>a[[0, 2], [1, 3]]</code> 得到 <code>[2, 12]</code>，不是 2×2 的子块。</b>因为两个下标数组是<b>成对配对</b>的：取 <code>(0,1)</code> 和 <code>(2,3)</code> 两个点。<b>要「先选行、再选列」的子矩阵，就分两步：<code>a[[0, 2]][:, [1, 3]]</code></b>；或者用 <code>a[np.ix_([0, 2], [1, 3])]</code>。记不住就记这一句：<b>逗号两边各给一组下标 = 配对取点；想取行×列就分两步。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>形状变换：reshape / ravel / T / newaxis / 拼接</h2>
+<p>做数据分析时，数据经常是「扁的」要摆成表、「横的」要竖过来、一维要变成列向量才能广播。下面这些操作<b>大部分不复制数据，只是换个看法</b>（和切片是视图同一个道理）。本节输出均为本机实测：</p>
+<h3>reshape：换形状，元素总数不能变</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(a.reshape(4, 3))
+print(a.reshape(-1))
+print(a.reshape(2, -1).shape, a.reshape(-1, 2).shape)
+print(a.reshape(2, 6))</pre></div>
+<pre class="out act">[[ 1  2  3]
+ [ 4  5  6]
+ [ 7  8  9]
+ [10 11 12]]
+[ 1  2  3  4  5  6  7  8  9 10 11 12]
+(2, 6) (6, 2)
+[[ 1  2  3  4  5  6]
+ [ 7  8  9 10 11 12]]</pre>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>a.reshape(5, 2)</pre></div>
+<pre class="out act">ValueError: cannot reshape array of size 12 into shape (5,2)</pre>
+<ul>
+<li><b>规则只有一条：换完形状元素总数不变。</b>12 个元素只能摆成 3×4、4×3、2×6、6×2、12×1……<b>5×2=10 不行</b>，报错会告诉你「size 12 摆不成 (5,2)」。</li>
+<li><b>填的顺序是「行优先」</b>：先按原顺序把 1–12 排成一行，再一行一行填进新形状——所以 <code>reshape(4,3)</code> 第一行是 1、2、3。</li>
+<li><b><code>-1</code> 是「你帮我算」</b>：<code>reshape(2, -1)</code> 自动得 (2, 6)。一次只能写一个 <code>-1</code>，写两个它不知道各填多少。</li>
+</ul>
+<h3>ravel 和 flatten：都能展平，一个共享内存一个复制</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>r = a.ravel()
+fl = a.flatten()
+print(r.shape, fl.shape)
+print(np.shares_memory(a, r), np.shares_memory(a, fl))
+
+r[0] = 777
+print("after ravel modify, a[0,0] =", a[0, 0])
+a[0, 0] = 1</pre></div>
+<pre class="out act">(12,) (12,)
+True False
+after ravel modify, a[0,0] = 777</pre>
+<p><b><code>ravel</code> 能共享内存就共享（返回视图）</b>，所以改 <code>r</code> 会改到 <code>a</code>；<b><code>flatten</code> 永远返回副本</b>（<code>shares_memory</code> 是 False）。<b>不想意外改到原数组就用 <code>flatten()</code>；只是临时看一眼用 <code>ravel()</code> 省内存。</b></p>
+<h3>转置、升维、去维</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(a.T.shape)
+print(a.T)
+
+x = np.array([1, 2, 3])
+print(x[:, None].shape)
+print(x[:, None])
+print(x[None, :].shape)
+
+y = np.array([[1, 2, 3]])
+print(y.shape, y.squeeze().shape)
+print(np.array([[[1, 2]]]).squeeze().shape)</pre></div>
+<pre class="out act">(4, 3)
+[[ 1  5  9]
+ [ 2  6 10]
+ [ 3  7 11]
+ [ 4  8 12]]
+(3, 1)
+[[1]
+ [2]
+ [3]]
+(1, 3)
+(1, 3) (3,)
+(2,)</pre>
+<ul>
+<li><b><code>a.T</code> 是转置</b>：3×4 变 4×3，行列互换。注意它<b>没搬数据</b>，只是换了行/列的读法（第 8 节用 strides 解释）。</li>
+<li><b><code>x[:, None]</code> 把一维 <code>(3,)</code> 变成列向量 <code>(3, 1)</code></b>；<code>x[None, :]</code> 变成行向量 <code>(1, 3)</code>。<code>None</code> 的位置就是「在这里插一个新轴」。明天学广播时，<code>a[:, None] - a[None, :]</code> 能一次造出一张两两差值的表，就靠这一手。</li>
+<li><b><code>squeeze()</code> 去掉长度为 1 的轴</b>：<code>(1, 3)</code> → <code>(3,)</code>；<code>(1, 1, 2)</code> → <code>(2,)</code>。读 CSV、算聚合结果时常会多出一层 <code>(1, n)</code>，squeeze 一下就好了。</li>
+</ul>
+<h3>拼接与切分</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(np.concatenate([a, a], axis=0).shape)
+print(np.concatenate([a, a], axis=1).shape)
+print(np.vstack([a, a]).shape)
+print(np.hstack([a, a]).shape)
+print(np.stack([x, x]).shape, np.stack([x, x], axis=1).shape)
+
+parts = np.split(np.arange(10), [3])
+print([q.size for q in parts])
+print(parts[0], parts[1])</pre></div>
+<pre class="out act">(6, 4)
+(3, 8)
+(6, 4)
+(3, 8)
+(2, 3) (3, 2)
+[3, 7]
+[0 1 2] [3 4 5 6 7 8 9]</pre>
+<table>
+<tr><th>函数</th><th>干什么</th><th>例子结果</th></tr>
+<tr><td><code>concatenate(列表, axis=0)</code></td><td>沿第 0 轴（行）接：上下叠</td><td>(6, 4)</td></tr>
+<tr><td><code>concatenate(列表, axis=1)</code></td><td>沿第 1 轴（列）接：左右拼</td><td>(3, 8)</td></tr>
+<tr><td><code>vstack</code> / <code>hstack</code></td><td>上下叠 / 左右拼的简写</td><td>(6, 4) / (3, 8)</td></tr>
+<tr><td><code>stack([x, x])</code></td><td><b>新增一个轴</b>叠（x 是 3 个元素）</td><td>(2, 3)；<code>axis=1</code> → (3, 2)</td></tr>
+<tr><td><code>split(数组, [切点])</code></td><td>在索引 3 处切一刀</td><td>两段长度 3 和 7</td></tr>
+</table>
+<div class="note"><b>区分 <code>concatenate</code> 和 <code>stack</code>：</b><code>concatenate</code> 是<b>把已有的轴拉长</b>（3 行 + 3 行 = 6 行）；<code>stack</code> 是<b>新开一个轴</b>（两个 3 元素的向量 → 2×3 的矩阵）。把一列数字变成「一列」还是「一行」，选错形状后面广播就会炸——而报错信息会直接告诉你形状对不上。</div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>从 C 看 NumPy：strides 与「循环不在 Python 里」</h2>
+<p>你在 C 里写过 <code>int a[3][4]</code>：<b>连续内存、逐行摆放、&amp;a[0][0] 加一就是下一个元素</b>。NumPy 的 ndarray 就是「C 数组 + 形状 + 类型」的封装。下面属性输出为本机实测，看三个属性：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(a.shape, a.dtype, a.itemsize)
+print(a.strides)
+print(a.T.strides)</pre></div>
+<pre class="out act">(3, 4) int64 8
+(32, 8)
+(8, 32)</pre>
+<p><code>strides</code> 是<b>「沿每个轴走一步，地址跳多少字节」</b>：<code>a</code> 是 <code>(32, 8)</code>——同一行里往下一列跳 <b>8 字节</b>（一个 int64），换到下一行跳 <b>32 字节</b>（4 列 × 8）。<br><b><code>a.T</code> 的 strides 变成了 <code>(8, 32)</code>，只是对调了一下</b>——这就是为什么转置几乎不花时间：<b>元素一个没动，改的是「怎么数地址」。</b>「连续内存 + 步长」这套东西你在 D002 讲 Python 引用语义时其实已经碰过反面教材：list 存的是一串指针，每个 int 对象散在堆上、还带 28 字节对象头，所以没法像 C 那样一口气扫过去。</p>
+<h3>实测：100 万个元素的同一件事，两种写法</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import time
+
+xs = list(range(1_000_000))
+arr = np.arange(1_000_000)
+
+t0 = time.perf_counter()
+r1 = [x * 2 + 1 for x in xs]
+t1 = time.perf_counter()
+
+t2 = time.perf_counter()
+r2 = arr * 2 + 1
+t3 = time.perf_counter()
+
+print("py", round(t1 - t0, 3), "np", round(t3 - t2, 4), r1[12345] == int(r2[12345]))</pre></div>
+<p>本机实测输出（耗时数字随机器变，量级不会变）：</p>
+<pre class="out act">py 0.087 np 0.0036 True</pre>
+<p><b>同一个计算：Python 列表循环 0.087 秒，NumPy 0.0036 秒（约 24 倍）。</b>两边的结果 <code>r1[12345] == r2[12345]</code> 是 <code>True</code> —— 说明快的那个没算错。差别来自三件事：</p>
+<ol>
+<li><b>循环在 C 里跑</b>：Python 那版每个元素都要过一遍解释器（取对象、判类型、调乘法）；NumPy 那版是一次 C 层循环，中间不回 Python；</li>
+<li><b>连续内存 + 无类型检查</b>：C 循环里知道「这是一串 int64」，CPU 缓存命中也高；</li>
+<li><b>临时数组少</b>：<code>arr * 2 + 1</code> 最多两步，不像列表推导那样一个个造对象。</li>
+</ol>
+<div class="ok"><b>一句话：NumPy 不是「更快的 Python」，是「让你别在 Python 里写循环」。</b>后面 Pandas 的底层也是它——所以这个观念直接决定你后面数据分析写出来快不快。写循环之前先想：这件事能不能整个数组一起算？</div>
+</section>
+
+<section>
+  <h2><span class="n">9</span>今天的产出：20 道 NumPy 操作练习 notebook</h2>
+<div class="warn"><b>在 <code>day43/numPy_basics.ipynb</code> 里做，不要另开文件。</b>每题一格：Markdown 格写题号 + 题目，Code 格写代码 + <code>print</code>。<b>做完必须 <code>Run → Restart Kernel and Run All Cells</code>，从头跑到尾不报错、答案与预期一致才算完成。</b>直接看参考答案等于没做——这 20 题就是 D044–D047 的地基，切数组、改形状是后面每天都在干的事。</div>
+<p>统一的基准数组：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>a = np.arange(1, 13).reshape(3, 4)</pre></div>
+<ul class="task">
+<li>创建上面的 <code>a</code>，打印它的 shape 和内容。</li>
+<li>创建 3×3 全 0 矩阵（dtype 为 int）和 5×5 单位矩阵，分别打印。</li>
+<li>用 <code>linspace</code> 生成 0 到 1 之间等距的 5 个数。</li>
+<li>打印 <code>a</code> 的 shape、ndim、size、dtype。</li>
+<li>取 <code>a</code> 的右下角元素（值应为 12）。</li>
+<li>取 <code>a</code> 的第 2 行，用两种写法（<code>a[1]</code> 和 <code>a[1, :]</code>）。</li>
+<li>取 <code>a</code> 的第 3 列。</li>
+<li>取 <code>a</code> 的第 1–2 行、第 2–3 列（2×2 子块）。</li>
+<li>把 <code>a</code> 的每一行倒过来（不改原数组），打印结果。</li>
+<li>取出 <code>a</code> 里所有大于 6 的元素。</li>
+<li>取出 <code>a</code> 里所有偶数。</li>
+<li>取出 <code>a</code> 里 3 &lt; x &lt; 10 的元素（注意括号）。</li>
+<li>把 <code>a</code> 的副本里所有偶数改成 0，打印副本（原 <code>a</code> 不能变）。</li>
+<li>把 <code>a</code> reshape 成 4×3，打印结果。</li>
+<li>用 <code>ravel</code> 和 <code>flatten</code> 展平 <code>a</code>：打印两个形状，并判断哪个共享内存。</li>
+<li>创建 <code>x = np.array([10, 20, 30])</code>，用 <code>newaxis</code> 做出列向量 (3,1) 和行向量 (1,3)，打印形状。</li>
+<li>创建 <code>cube = np.arange(1, 25).reshape(2, 3, 4)</code>：取「第 2 个板块的第 1 行」（结果应为 <code>[13 14 15 16]</code>）；再把 <code>a</code> 转置，打印形状。</li>
+<li>把一列全 1 拼到 <code>a</code> 右边得到 3×5，再把一行全 9 叠到下面得到 4×5，打印最终矩阵。</li>
+<li>把 <code>np.arange(10)</code> 在索引 3 处切成两份，打印两段的长度和内容。</li>
+<li>视图 vs 副本：在 <code>a</code> 的副本上切一片、改一个值、看原数组变化；再对 <code>.copy()</code> 的切片改值、看原数组不变。用输出说明区别。</li>
+</ul>
+<details><summary>参考答案（先自己做，做完再对）</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre># 1\na = np.arange(1, 13).reshape(3, 4)\nprint(a.shape)\nprint(a)\n\n# 2\nprint(np.zeros((3, 3), dtype=int))\nprint(np.eye(5, dtype=int))\n\n# 3\nprint(np.linspace(0, 1, 5))\n\n# 4\nprint(a.shape, a.ndim, a.size, a.dtype)\n\n# 5\nprint(a[-1, -1])\n\n# 6\nprint(a[1], a[1, :])\n\n# 7\nprint(a[:, 2])\n\n# 8\nprint(a[0:2, 1:3])\n\n# 9\nprint(a[:, ::-1])\n\n# 10\nprint(a[a &gt; 6])\n\n# 11\nprint(a[a % 2 == 0])\n\n# 12\nprint(a[(a &gt; 3) &amp; (a &lt; 10)])\n\n# 13\nb = a.copy()\nb[b % 2 == 0] = 0\nprint(b)\n\n# 14\nprint(a.reshape(4, 3))\n\n# 15\nprint(a.ravel().shape, a.flatten().shape)\nprint(np.shares_memory(a, a.ravel()), np.shares_memory(a, a.flatten()))\n\n# 16\nx = np.array([10, 20, 30])\nprint(x[:, None].shape, x[None, :].shape)\n\n# 17\ncube = np.arange(1, 25).reshape(2, 3, 4)\nprint(cube[1, 0])\nprint(a.T.shape)\n\n# 18\nh = np.hstack([a, np.ones((3, 1), dtype=int)])\nprint(h.shape)\nv2 = np.vstack([h, np.full((1, 5), 9)])\nprint(v2.shape)\nprint(v2)\n\n# 19\nparts = np.split(np.arange(10), [3])\nprint([p.size for p in parts], parts[0], parts[1])\n\n# 20\nm = a.copy()\nv = m[0, :2]\nv[0] = 99\nprint(m[0])\n\nc = a[0, :2].copy()\nc[0] = -1\nprint(a[0], c)</pre></div>', '<p><b>关键结果核对（本机实测）：</b>第 5 题 <code>12</code>；第 7 题 <code>[ 3  7 11]</code>；第 8 题两行 <code>[2 3]</code> / <code>[6 7]</code>；第 10 题 <code>[ 7  8  9 10 11 12]</code>；第 11 题 <code>[ 2  4  6  8 10 12]</code>；第 12 题 <code>[4 5 6 7 8 9]</code>；第 15 题 <code>(12,) (12,)</code> 后跟 <code>True False</code>；第 16 题 <code>(3, 1) (1, 3)</code>；第 17 题 <code>[13 14 15 16]</code> 和 <code>(4, 3)</code>；第 19 题 <code>[3, 7] [0 1 2] [3 4 5 6 7 8 9]</code>；第 20 题第一次 <code>m[0]</code> 变成 <code>[99  2  3  4]</code>，第二次 <code>a[0]</code> 仍是 <code>[1 2 3 4]</code>、<code>c</code> 是 <code>[-1  2]</code>。</p>')</details>
+<div class="note"><b>交之前对照检查：</b>整份 notebook 从上到下顺序执行无报错；第 20 题两段输出解释了「视图改原数组、副本不改」；第 15 题不只是打印形状，还答了 <code>True False</code> 的含义。<b>如果第 13 题忘了 <code>.copy()</code>，第 14 题之后的 <code>a</code> 就带着 0 了</b>——视图的坑在第一份作业里就得撞一次，记住它。</div>
+</section>
+
+<section>
+  <h2><span class="n">10</span>五个坑（都在这份教材里出现）</h2>
+<h3>坑一：切片是视图，不是副本</h3>
+<p>改 <code>b = a[1:3, 1:3]</code> 的元素会改到 <code>a</code>。要独立副本就 <code>.copy()</code>。这是今天最重要的一个坑——第 5 节和第 20 题都在考它。</p>
+<h3>坑二：arange 不含终点，浮点步长还会飘</h3>
+<p><code>np.arange(0, 1, 0.1)</code> 是 10 个数（到 0.9 为止），不是 11 个；步长 0.1 是二进制无限小数，个别情况下长度会出人意料。<b>要「固定个数、包含终点」就用 <code>np.linspace(起, 止, 个数)</code>。</b></p>
+<h3>坑三：布尔条件用 and/or</h3>
+<p><code>a &gt; 3 and a &lt; 10</code> 报 <code>ValueError: The truth value of an array ... is ambiguous</code>。必须写 <code>(a &gt; 3) &amp; (a &lt; 10)</code>——用 <code>&amp;</code> / <code>|</code> / <code>~</code>，每个条件带括号。<b>优先级：<code>&amp;</code> 比 <code>&gt;</code> 高，不加括号一定错。</b></p>
+<h3>坑四：reshape 的元素总数对不上，或者写了两个 -1</h3>
+<p><code>a.reshape(5, 2)</code> → <code>ValueError: cannot reshape array of size 12 into shape (5,2)</code>。<b>先算总数</b>：原数组 size 必须等于新形状各维之积；<code>-1</code> 一次最多一个。</p>
+<h3>坑五：从 C 带来的定长溢出，numpy 也有</h3>
+<p><code>np.int8(127) + 1</code> 是 <code>-128</code>（带 <code>RuntimeWarning</code>）。Python 的 int 不会溢出，但 numpy 的 int8/int16/int32 是按位宽定长的。<b>别为了省几字节乱选小 dtype；默认 int64/float64 最安全。</b></p>
+<div class="purple"><b>五个坑里有三个能写进你的「踩坑笔记」</b>（视图、布尔 and、arange 终点）——面试聊到 NumPy 时，能说出「切片是视图、改它会影响原数组」的人比会说「NumPy 很快」的人少得多。</div>
+</section>
+
+<section>
+  <h2><span class="n">11</span>笔记模板与验收标准</h2>
+<h3>笔记模板：<code>day43-note.md</code></h3>
+<div class="codebox"><button class="copy">复制</button><pre># D043 Jupyter 与 NumPy 基础
+
+## Notebook 三句话
+- 单元格分 Code / Markdown；Shift+Enter 运行并跳下一格
+- 变量住在内核里，Restart 会清空；交付前必须 Restart Kernel and Run All Cells
+- 当前目录 = 启动 jupyter 的目录（Path.cwd() 看）
+
+## ndarray vs list
+- 逐元素运算：arr * 3 是每个元素乘 3；list * 3 是重复
+- 类型统一：一个数组只有一种 dtype；混入 float 全部升 float64
+- 连续内存：strides 说「走一步跳几个字节」；转置只改 strides
+
+## 创建
+array / zeros / ones / full / arange(不含终点) / linspace(含终点) / eye / identity / empty
+默认 dtype：zeros/ones float64，arange int64
+
+## 索引
+a[行, 列]；a[:, 2] 第 3 列；a[0:2, 1:3] 子块（左闭右开）；a[:, ::-1] 倒序
+布尔：a[a &gt; 6]；多条件 (a &gt; 3) &amp; (a &lt; 10)；b[b % 2 == 0] = 0
+花式：a[[0, 2], [1, 3]] 是配对取点，不是子矩阵
+
+## 视图 vs 副本
+基本切片返回视图（shares_memory True），改它 = 改原数组
+布尔/花式索引返回副本；要独立就 .copy()
+ravel 视图 / flatten 副本
+
+## 形状变换
+reshape(总数不变，-1 自动算一个轴)；T 转置；x[:, None] 升列向量；squeeze 去长度为 1 的轴
+concatenate 拉长已有轴；stack 新开一个轴
+
+## 踩过的坑
+1. ...
+2. ...</pre></div>
+<h3>验收标准：五条全过</h3>
+<ul class="task">
+<li><code>day43/numPy_basics.ipynb</code> 存在，<b>Restart Kernel and Run All Cells 从头跑到尾不报错</b></li>
+<li>20 题都有 Markdown 题号 + Code 单元格 + 可见输出（不是只贴答案）</li>
+<li>第 20 题能口头说清：为什么切片修改影响原数组、<code>.copy()</code> 不影响</li>
+<li>能说出 <code>arange</code> 和 <code>linspace</code> 的两个区别（含不含终点、个数谁定）</li>
+<li>能说出 <code>a &gt; 3 and a &lt; 10</code> 为什么报错、正确写法是什么</li>
+</ul>
+<div class="ok"><b>今天做完你手里有：一个能跑 20 题的 Notebook + 一个能开 Jupyter 的环境。</b>别小看「能开 Jupyter」——后面六天每天打开它，路径、内核、执行顺序的坑今天一次性踩完。</div>
+<div class="purple"><b>明天 D044：NumPy 进阶 + 图像灰度化。</b>把今天学的「整数组一起算」推到实战：广播（不同形状怎么直接加减）、矩阵乘法（<code>@</code>）、统计函数和 <code>axis</code>、随机数，最后写两个版本把一张 900×600 的彩色图变灰度——<b>一个三重 for 循环，一个 NumPy 一行；比一比 0.5 秒和 0.008 秒的差距。</b></div>
+</section>
+
+<footer>
+  <p>📌 D043 的产出是 <b><code>02_practice_and_note/day43/numPy_basics.ipynb</code></b>（20 道操作题）和 <b><code>day43-note.md</code></b>。推 GitHub 前先 <b>Restart Kernel and Run All Cells</b> 一遍。</p>
+  <p>明天 D044：<b>广播、矩阵运算、统计函数、随机数、向量化性能对比</b>——产出是用 NumPy 做图像灰度化，对比 for 循环耗时。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

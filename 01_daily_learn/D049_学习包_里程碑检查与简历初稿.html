@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D049 学习包 · 里程碑检查与简历初稿</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.nb::before{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 049 · 第 7 周 · 星期日</div>
+  <h1>里程碑 1 检查：盘点 3 个作品，交出作品集页面与简历 v0.1</h1>
+  <p>2 小时，不学新东西：把 CLI 小工具、todo-api、青柠书店问答机器人（+ 销售分析）各压缩成一张项目卡；用单文件 HTML 做出作品集页面、用三段带数字的项目经历写出简历 v0.1。</p>
+  <div class="hmeta">
+    <span>⏱ 2 小时</span>    <span>🏁 里程碑 1</span>    <span>🗂 3 个作品盘点</span>    <span>📄 作品集 + 简历 v0.1</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：2 小时，只做两件事——盘点与定稿</h2>
+<p>今天是里程碑 1 的检查日：<b>第 7 周末，你应该拿得出 3 个能给别人看的作品</b>。今天不学新东西，只做「把学过的东西整理成别人能看懂的交付」。</p>
+<div class="timeline">
+<div class="tl"><b>0:00–0:25</b><span><b>盘点</b>：三个作品各填一张项目卡（一句话定位 / 技术栈 / 关键决策 / 可验证产出 / 数字）</span></div>
+<div class="tl"><b>0:25–0:35</b><span>缺口检查：每个作品能不能 3 分钟演示？缺 README、缺链接、缺截图的，记下补的清单（本周内补完）</span></div>
+<div class="tl"><b>0:35–1:15</b><span><b>作品集页面</b>：单文件 <code>00_portfolio/index.html</code>（教材给全文，改文字即可），本机浏览器打开验收 → 提交到仓库</span></div>
+<div class="tl"><b>1:15–1:50</b><span><b>简历 v0.1</b>：技能清单 + 3 段项目经历（STAR、动词开头、带数字）+ 教育经历 → 导出 PDF</span></div>
+<div class="tl"><b>1:50–2:00</b><span>里程碑自查清单 + 写 <code>day49-note.md</code> + 看下一阶段（D050 起：大模型基础）</span></div>
+</div>
+<div class="note"><b>为什么里程碑日只给 2 小时：</b>前面 6 天已经把东西做出来了，今天不是「再做一遍」，而是「<b>换到招聘方 / 用户的视角，检查它能不能被看见、被看懂</b>」。作品集和简历 v0.1 都是「初稿」，<b>初稿的唯一目标是「有你真实做过的东西 + 每个数字都对」</b>，排版以后再迭代。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>里程碑 1 验收：三个作品，现在就摆到桌面上</h2>
+<p>按学习计划的里程碑 1：<b>第 7 周末要有 3 个可展示作品</b>。三个都来自你已经学过的内容：</p>
+<table>
+<tr><th>#</th><th>作品</th><th>来自哪几天</th><th>它证明你会什么</th><th>可验证的产出</th></tr>
+<tr><td>1</td><td><b>CLI 小工具</b><br>（二选一：D007 通讯录 / D020 日志分析）</td><td>W1 D007 或 W4 D020</td><td>Python 基础：函数、文件读写、异常处理、命令行参数</td><td>GitHub 仓库 + 一个 3 分钟演示（录屏或口头）</td></tr>
+<tr><td>2</td><td><b>todo-api</b><br>FastAPI + MySQL + Redis + Docker 的待办事项接口</td><td>W5–W6：D036–D042</td><td>后端：REST 接口、分层、鉴权、CORS、数据库、缓存、容器化部署</td><td>GitHub 仓库 + README（一行启动命令）+ 接口截图 / curl 输出</td></tr>
+<tr><td>3</td><td><b>青柠书店问答机器人</b><br>Coze 与 Dify 双平台</td><td>W7：D045–D048</td><td>数据与大模型应用：Pandas 分析 → 知识库 → 工作流 → 发布</td><td>Coze 发布链接 + Dify WebApp / API 返回 + 8 题验收表</td></tr>
+<tr><td>＋</td><td><b>青柠书店销售分析</b>（可作第 3 个作品的数据背景，也可单列）</td><td>W7：D045–D047</td><td>数据分析：清洗、口径、拆解、结论</td><td><code>day47-note.md</code> 的 5 条结论 + <code>monthly_gmv.png</code></td></tr>
+</table>
+<p><b>是不是「看起来东西很多」？</b>把每个作品按下面的模板压缩成一张「项目卡」——<b>卡片上的每一行都必须能被「演示」或「证据」验证</b>：</p>
+<table>
+<tr><th>栏位</th><th>写什么</th><th>反例（别这么写）</th></tr>
+<tr><td>一句话定位</td><td>它是什么 + 给谁 + 解决什么问题（≤ 30 字）</td><td>「一个基于 Python 的项目」</td></tr>
+<tr><td>技术栈</td><td>真实用到的库 / 工具，5 个以内</td><td>把学过的全写上去</td></tr>
+<tr><td>关键决策 / 难点</td><td>1–2 个你真正踩过并解决的（数据库保留字、缓存双删、混合日期格式、分段太大……）</td><td>「使用了先进的技术」</td></tr>
+<tr><td>可验证产出</td><td>链接 / 仓库 / 截图 / 一行启动命令 / 一段输出</td><td>「做完了，效果很好」</td></tr>
+<tr><td>一个数字</td><td>行数 / 接口数 / 答对题数 / GMV / 清洗掉多少行</td><td>「有多年经验」（没有就留空）</td></tr>
+</table>
+<h3>三分钟演示的检查：每个作品都必须能这样演一遍</h3>
+<ol>
+<li><b>CLI 工具</b>：终端敲一条命令 → 增一条、查一条、删一条（30 秒）；</li>
+<li><b>todo-api</b>：<code>git clone</code> → 照 README 一行命令 / <code>docker compose up -d</code> → 打开接口文档页或贴一条 curl 返回（2 分钟）；<b>如果现在起不来，今天的缺口清单第一项就是它——把 README 的启动命令补齐到能复制粘贴就跑</b>；</li>
+<li><b>问答机器人</b>：点开 Coze 链接 → 问「金卡会员有什么权益」→ 再问一句「支持货到付款吗」→ 展示它承认查不到（1 分钟）。</li>
+</ol>
+<div class="warn"><b>缺口清单怎么记：</b>用下面三行检查每个作品，有缺口的写进 <code>day49-note.md</code> 的「待补」区（不用今天全补完，但必须写下来）：① <b>README</b> 有没有「是什么 + 一行怎么跑 + 截图」？② <b>链接 / 截图</b> 别人点得开吗？③ <b>3 分钟演示</b>你能不能一口气说完？</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>作品集页面：单文件 HTML，改完文字即可用</h2>
+<p>作品集页面就是一个 <code>index.html</code>——<b>单文件、无外部依赖、双击就能在浏览器打开</b>，不需要框架。把下面整段保存到仓库的 <code>00_portfolio/index.html</code>，<b>把所有 【】 占位换成你真实的内容</b>：带【】的必须自己填，<b>没做过的整行删掉——简历和作品集都不写没做过的</b>。</p>
+<div class="codebox run web" data-run="保存为 00_portfolio/index.html"><button class="copy">复制</button><pre>&lt;!DOCTYPE html&gt;
+&lt;html lang="zh-CN"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+&lt;title&gt;作品集 · 【你的名字】&lt;/title&gt;
+&lt;style&gt;
+  :root{--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#f8fafc;--accent:#2563eb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+       color:var(--ink);background:var(--bg);line-height:1.7}
+  .wrap{max-width:880px;margin:0 auto;padding:48px 24px 64px}
+  header h1{margin:0 0 6px;font-size:30px;letter-spacing:.5px}
+  header p{margin:0;color:var(--muted)}
+  .tag{display:inline-block;padding:2px 10px;border-radius:999px;background:#e0f2fe;
+       color:#075985;font-size:12.5px;margin:14px 8px 0 0}
+  h2{font-size:20px;margin:40px 0 14px;padding-left:10px;border-left:4px solid var(--accent)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;
+        padding:22px 24px;margin:16px 0;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .card h3{margin:0 0 4px;font-size:18px}
+  .card .sub{color:var(--muted);font-size:13.5px;margin:0 0 10px}
+  .card ul{margin:8px 0 12px;padding-left:20px}
+  .card li{margin:4px 0}
+  .stack span{display:inline-block;font-size:12px;padding:2px 8px;border:1px solid var(--line);
+              border-radius:6px;color:#334155;margin:0 6px 6px 0;background:#f1f5f9}
+  .links a{color:var(--accent);text-decoration:none;font-size:13.5px;margin-right:14px}
+  .links a:hover{text-decoration:underline}
+  table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:#f1f5f9;font-weight:600;white-space:nowrap}
+  footer{margin-top:44px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class="wrap"&gt;
+  &lt;header&gt;
+    &lt;h1&gt;【你的名字】 · 作品集&lt;/h1&gt;
+    &lt;p&gt;Python 开发 / 数据分析方向 · 126 天学习计划进行中（第 7 周 / 共 18 周）&lt;/p&gt;
+    &lt;span class="tag"&gt;Python&lt;/span&gt;&lt;span class="tag"&gt;Pandas 数据分析&lt;/span&gt;
+    &lt;span class="tag"&gt;FastAPI&lt;/span&gt;&lt;span class="tag"&gt;MySQL / Redis&lt;/span&gt;
+    &lt;span class="tag"&gt;Docker&lt;/span&gt;&lt;span class="tag"&gt;Coze / Dify&lt;/span&gt;
+  &lt;/header&gt;
+
+  &lt;h2&gt;项目&lt;/h2&gt;
+
+  &lt;div class="card"&gt;
+    &lt;h3&gt;① 青柠书店 2026 销售分析（Pandas）&lt;/h3&gt;
+    &lt;p class="sub"&gt;把 1,508 行带脏数据的订单明细清洗成 1,489 行分析宽表，输出 5 条业务结论&lt;/p&gt;
+    &lt;ul&gt;
+      &lt;li&gt;清洗：去重 8 行、统一 8 种渠道写法、删 11 行越界值（折扣 / 数量 / 单价）、
+          缺失折扣按 1.0 填充、混合日期格式解析 → 1508 → 1489 行，NaN 0&lt;/li&gt;
+      &lt;li&gt;分析：GMV 100,816.70 元 / 984 单 / 客单价 102.46 元；
+          11 月峰值 13,063.03 元（占全年 13.0%，环比 +79.2%），10 月 −42.3%&lt;/li&gt;
+      &lt;li&gt;拆解：计算机类占 32.0%、App 渠道占 61.5%、复购率 58.7%；
+          定位 Web 取消率 9.0%、历史类退款率 14.1% 两个问题点&lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;div class="stack"&gt;&lt;span&gt;Python&lt;/span&gt;&lt;span&gt;Pandas&lt;/span&gt;&lt;span&gt;NumPy&lt;/span&gt;&lt;span&gt;Matplotlib&lt;/span&gt;&lt;/div&gt;
+    &lt;div class="links"&gt;&lt;a href="#"&gt;notebook&lt;/a&gt;&lt;a href="#"&gt;趋势图&lt;/a&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div class="card"&gt;
+    &lt;h3&gt;② 待办事项 API（FastAPI + MySQL + Redis + Docker）&lt;/h3&gt;
+    &lt;p class="sub"&gt;一个可部署的 RESTful 后端：待办增删改查、鉴权、CORS、缓存&lt;/p&gt;
+    &lt;ul&gt;
+      &lt;li&gt;分层：路由 → 服务 → 模型（SQLAlchemy），依赖注入管理数据库会话与配置&lt;/li&gt;
+      &lt;li&gt;鉴权：令牌校验 + CORS；写接口需要登录态&lt;/li&gt;
+      &lt;li&gt;存储：MySQL 持久化 + Redis 缓存（提交成功后删缓存）；Docker Compose 一起拉起应用与依赖&lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;div class="stack"&gt;&lt;span&gt;FastAPI&lt;/span&gt;&lt;span&gt;SQLAlchemy&lt;/span&gt;&lt;span&gt;MySQL&lt;/span&gt;&lt;span&gt;Redis&lt;/span&gt;&lt;span&gt;Docker Compose&lt;/span&gt;&lt;/div&gt;
+    &lt;div class="links"&gt;&lt;a href="#"&gt;GitHub 仓库&lt;/a&gt;&lt;a href="#"&gt;README（一行启动）&lt;/a&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div class="card"&gt;
+    &lt;h3&gt;③ 青柠书店购书规则问答机器人（Coze + Dify）&lt;/h3&gt;
+    &lt;p class="sub"&gt;把一份 6 节的购书规则文档做成会答疑的机器人，两个低代码平台各搭一遍&lt;/p&gt;
+    &lt;ul&gt;
+      &lt;li&gt;知识库：文档按主题分 6 节、一句一事实、数字明确；检索召回前 3 段&lt;/li&gt;
+      &lt;li&gt;工作流：开始（question）→ 知识库检索（hits）→ 大模型（只依据资料回答）→ 结束（answer）&lt;/li&gt;
+      &lt;li&gt;评测：8 个测试问题（含 2 个「查不到 / 无关」陷阱题），查不到时明确说不知道&lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;div class="stack"&gt;&lt;span&gt;Coze&lt;/span&gt;&lt;span&gt;Dify&lt;/span&gt;&lt;span&gt;RAG&lt;/span&gt;&lt;span&gt;知识库&lt;/span&gt;&lt;span&gt;工作流&lt;/span&gt;&lt;/div&gt;
+    &lt;div class="links"&gt;&lt;a href="#"&gt;Coze 链接&lt;/a&gt;&lt;a href="#"&gt;Dify WebApp（本机）&lt;/a&gt;&lt;a href="#"&gt;截图&lt;/a&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div class="card"&gt;
+    &lt;h3&gt;④ 命令行小工具：【通讯录管理 / 日志分析】&lt;/h3&gt;
+    &lt;p class="sub"&gt;【一句话：它替谁解决了什么麻烦】&lt;/p&gt;
+    &lt;ul&gt;
+      &lt;li&gt;功能：【add / list / find / delete …】&lt;/li&gt;
+      &lt;li&gt;我用到的： 【argparse / 文件读写 / 异常处理 …】&lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;div class="stack"&gt;&lt;span&gt;Python&lt;/span&gt;&lt;span&gt;【argparse】&lt;/span&gt;&lt;span&gt;【JSON】&lt;/span&gt;&lt;/div&gt;
+    &lt;div class="links"&gt;&lt;a href="#"&gt;GitHub 仓库&lt;/a&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;h2&gt;技能清单&lt;/h2&gt;
+  &lt;table&gt;
+    &lt;tr&gt;&lt;th&gt;方向&lt;/th&gt;&lt;th&gt;具体内容&lt;/th&gt;&lt;/tr&gt;
+    &lt;tr&gt;&lt;td&gt;语言&lt;/td&gt;&lt;td&gt;Python（有 C 语言基础）、SQL、Shell 常用命令&lt;/td&gt;&lt;/tr&gt;
+    &lt;tr&gt;&lt;td&gt;数据分析&lt;/td&gt;&lt;td&gt;NumPy 向量化、Pandas 清洗 / 分组 / 合并 / 透视、Matplotlib 基础图表&lt;/td&gt;&lt;/tr&gt;
+    &lt;tr&gt;&lt;td&gt;后端&lt;/td&gt;&lt;td&gt;FastAPI、Pydantic、SQLAlchemy、鉴权、RESTful 设计&lt;/td&gt;&lt;/tr&gt;
+    &lt;tr&gt;&lt;td&gt;数据与部署&lt;/td&gt;&lt;td&gt;MySQL、Redis、Docker / Docker Compose、Git / GitHub&lt;/td&gt;&lt;/tr&gt;
+    &lt;tr&gt;&lt;td&gt;大模型应用&lt;/td&gt;&lt;td&gt;Coze / Dify 知识库与工作流、RAG 基本概念&lt;/td&gt;&lt;/tr&gt;
+  &lt;/table&gt;
+
+  &lt;h2&gt;联系&lt;/h2&gt;
+  &lt;p&gt;GitHub：&lt;a href="https://github.com/loogn-yyl"&gt;github.com/loogn-yyl&lt;/a&gt; · 邮箱：【your@email】&lt;/p&gt;
+
+  &lt;footer&gt;本页为单文件 HTML，无外部依赖；更新于 2026-12。&lt;/footer&gt;
+&lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre></div>
+<h3>改完之后：本机验收三件事</h3>
+<ol>
+<li>在 Finder 里双击 <code>00_portfolio/index.html</code>，浏览器打开——<b>标题、四个项目卡、技能表、联系四块都在，且没有一个【】残留</b>；</li>
+<li>把十个【】占位全部搜一遍（编辑器 Ctrl/Cmd+F 搜「【」），换成你的真实内容；</li>
+<li>窄窗口 / 手机上打开看看：卡片会不会溢出、表格会不会挤（CSS 已经做了 <code>max-width:880px</code> 自适应，一般没问题）。</li>
+</ol>
+<h3>提交到仓库 + GitHub Pages 上线</h3>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn
+git add 00_portfolio/index.html
+git commit -m "add portfolio v0.1"
+git push</pre></div>
+<p>推送后等约 1 分钟（Pages 构建需要时间），访问：<code>https://loogn-yyl.github.io/python-ai-126/00_portfolio/</code> ——<b>「应该看到」：作品集页面正常显示</b>（这一步没有本机输出，以你浏览器打开为准）。想让学习首页也能点到它，可以在仓库根 <code>index.html</code> 的卡片区加一张「作品集」卡片，链接写 <code>00_portfolio/index.html</code>。</p>
+<div class="note"><b>截图想放进作品集：</b>把截图存 <code>00_portfolio/screenshots/</code>，卡片里加 <code>&lt;img src="screenshots/todo_api.png" style="max-width:100%;border-radius:8px"&gt;</code>。注意仓库的 <code>.gitignore</code> 里有 <code>*.png</code> 规则——截图会被忽略，要入库得在 <code>.gitignore</code> 末尾加一行 <code>!00_portfolio/screenshots/*.png</code>，或者 <code>git add -f</code> 强制加。</div>
+<p><b>这一版作品集不做的事：</b>不买域名、不写 JS、不搞深色模式切换、不接统计。<b>v0.1 的完成标准是「打开能看到 4 个真项目 + 1 张真技能表」</b>，把时间留给简历。</p>
+</section>
+
+<section>
+  <h2><span class="n">3</span>简历 v0.1：一页纸、三段项目、每条 bullet 都有数字</h2>
+<p><b>简历不要从零发明，用下面这份 Markdown 模板填空</b>（存 <code>00_portfolio/简历_v0.1.md</code>，用 Typora / VS Code 预览或导出 PDF；本教材的页面也能对照看）。带【】的是必须自己填的，没有的整行删掉。</p>
+<div class="codebox run off" data-run="复制到自己的文件里再改"><button class="copy">复制</button><pre># 【你的名字】
+【所在城市】 · 【手机】 · 【邮箱】 · github.com/loogn-yyl
+
+## 求职意向
+Python 开发 / 数据分析（实习 / 初级）｜可到岗时间：【随时 / 具体日期】
+
+## 技能清单
+- **语言**：Python（熟悉，有 C 语言基础）、SQL、Shell 常用命令
+- **数据分析**：NumPy、Pandas（清洗 / 分组 / 合并 / 透视）、Matplotlib
+- **后端**：FastAPI、SQLAlchemy、Pydantic、RESTful、鉴权、CORS
+- **数据与工具**：MySQL、Redis、Docker / Docker Compose、Git / GitHub
+- **大模型应用**：Coze、Dify（知识库 / 工作流 / RAG 基础）
+
+## 项目经历
+
+### 青柠书店销售数据分析（个人项目）｜2026.11 – 2026.12
+- 用 Pandas 清洗 1,508 行订单明细（去重、统一 8 种渠道写法、处理 25 条缺失与 11 条越界值），产出 1,489 行 × 21 列分析宽表，清洗过程 100% 可复现
+- 对 984 笔成交订单完成 GMV / 客单价 / 复购 / 类目 / 渠道 / 城市 / 会员 / 折扣 / 库存九维分析：GMV 100,816.70 元、客单价 102.46 元、复购率 58.7%
+- 输出 5 条业务结论并定位 2 个问题点：Web 渠道取消率 9.0%（App 5.5%）、历史类退款率 14.1%（心理 6.4%），提出大促节奏与补货建议
+
+### 待办事项 API（FastAPI + MySQL + Redis + Docker）｜2026.11 – 2026.12
+- 基于 FastAPI + SQLAlchemy 实现待办事项的增删改查与用户鉴权，按「路由 → 服务 → 模型」分层，依赖注入管理会话
+- MySQL 持久化 + Redis 缓存（提交成功后再删缓存）；用 Docker Compose 一键启动应用与依赖服务
+- 【一条可验证的结果：如 R 个接口全部用 curl 跑通 / 写接口压测 xx req/s（没做过就不写这行）】
+
+### 青柠书店购书规则问答机器人（Coze + Dify）｜2026.12
+- 将 6 节购书规则文档做成 RAG 知识库（按主题分段、召回 TopK=3），在 Coze 和 Dify 上各搭建「开始 → 知识库检索 → 大模型 → 结束」工作流并发布
+- 设计 8 个测试问题（含 2 个查不到 / 无关陷阱题）做验收，两平台各答对 ≥6 题；为「查不到」补写提示词约束，避免编造答案
+- 【加分项：Dify 在本机用 Docker Compose 部署，并通过 API（curl）调用通】
+
+### 命令行通讯录小工具（Python）｜【2026.10 – 2026.11】
+- 用 Python 实现通讯录增删改查与 JSON 文件持久化，argparse 解析子命令，对非法输入给出提示
+
+## 教育经历
+【学校 · 专业 · 学历 · 起止时间】
+
+## 自我评价（可选，1–2 行）
+有 C 语言基础，正在按 126 天计划系统学习 Python 与数据分析应用；习惯把过程记录下来、把结果量化。</pre></div>
+<h3>写简历的六条规矩（每条都对照检查一遍）</h3>
+<table>
+<tr><th>规矩</th><th>为什么</th><th>自查</th></tr>
+<tr><td><b>一页</b></td><td>初级 / 转行简历超过一页，第二页没人看</td><td>导出 PDF 后数页数，必须 = 1</td></tr>
+<tr><td><b>倒序</b></td><td>最近做的放最前（青柠书店分析 → todo-api → 问答机器人 → CLI）</td><td>第一个项目是不是你最近做的？</td></tr>
+<tr><td><b>每条 bullet = 动词开头 + 技术 + 结果</b></td><td>「用 Pandas 清洗 1,508 行…产出 1,489 行宽表」比「负责数据清洗工作」强十倍</td><td>随机挑一条：有没有动词、技术、结果三样？</td></tr>
+<tr><td><b>数字优先，但只能写跑出来的</b></td><td>数字是面试官提问的引子；<b>编一个数，面试时会被追问怎么算的</b></td><td>每个数字你都能说出「怎么算的、口径是什么」吗？</td></tr>
+<tr><td><b>没做过的不写</b></td><td>简历上每一个词都可能被问「这个你熟吗」</td><td>「熟悉/了解」后面跟的每一样，能聊 3 分钟吗？</td></tr>
+<tr><td><b>不堆「精通」</b></td><td>刚转行写「精通 MySQL」只会招来深挖</td><td>全篇有没有「精通」？删掉，改成具体做了什么</td></tr>
+</table>
+<h3>「青柠书店」这段为什么能写成这样：回看 D047 的结论</h3>
+<p>简历第一段是<b>直接搬 D047 第 9 节的数字</b>：<code>1508 → 1489</code>（D046 清洗七步）、<code>GMV 100,816.70 / 客单价 102.46 / 复购 58.7%</code>（D047 KPI）、<code>Web 取消率 9.0% vs App 5.5%</code>、<code>历史退款率 14.1% vs 心理 6.4%</code>（D047 渠道 / 类目拆解）。<b>如果你在 D046/D047 里自己改过数据或加过新分析，这里的数字要换成你自己的，口径也要跟着改。</b>这也是为什么那两天反复强调「每个百分比背后都要有分母口径」：<b>简历上的数字，面试官一定会问「怎么算的」。</b></p>
+<h3>导出 PDF（二选一）</h3>
+<ul>
+<li><b>Typora / VS Code 导 PDF</b>：用 Markdown 预览插件导出，打印边距选「最小」，字号 10–11pt；导出后数一下页数（必须 1 页）；</li>
+<li><b>浏览器打印</b>：把 Markdown 渲染成 HTML 后 <code>Cmd + P</code> → 存为 PDF，缩放选 90% 试一下。<br><b>文件名用</b><code>姓名_Python开发_简历.pdf</code>——HR 下载一堆「简历(3).pdf」时，你的会被第一眼看到。</li>
+</ul>
+<div class="warn"><b>简历先不要投。</b>v0.1 是「骨架 + 真实数字」的初稿：D050 以后还会学大模型应用（API 调用、提示词工程），到第 8–10 周会有两个更像样的项目加进来，到时候再出 v0.2 / v0.3。<b>初稿的意义是：让你发现「哪里写不出来」——写不出来的地方，就是接下来要补的。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>里程碑 1 自查清单（十条，逐条打勾）</h2>
+<ul class="task">
+<li>① 三个作品（CLI 工具 / todo-api / 问答机器人）各有一张项目卡：一句话定位、技术栈、关键决策、可验证产出、一个数字</li>
+<li>② 每个作品都能 <b>3 分钟演示</b>：CLI 敲三条命令、todo-api 一行启动、机器人点链接问两个问题</li>
+<li>③ todo-api 的 README 有「是什么 + 一行怎么跑 + 截图 / curl 示例」，别人照着能起来</li>
+<li>④ 问答机器人的 Coze 链接别人打开能对话；Dify 本机 WebApp 能打开、API 用 curl 调通过</li>
+<li>⑤ <code>00_portfolio/index.html</code> 本机双击能打开，<b>无【】占位残留</b>，已 push，Pages 地址能访问</li>
+<li>⑥ 作品集 4 个卡片的数字与 D047 / D048 的实测输出一致（随机抽 3 个数对一下）</li>
+<li>⑦ <code>00_portfolio/简历_v0.1.md</code> 写完并导出 PDF，<b>恰好 1 页</b></li>
+<li>⑧ 简历里没有「精通」、没有没做过的技术；每个数字都能说出口径</li>
+<li>⑨ <code>day49-note.md</code> 写完：缺口清单（每个作品缺什么、什么时候补）列成表</li>
+<li>⑩ 打开仓库确认：<code>00_portfolio/</code>、<code>01_daily_learn/</code>、<code>02_practice_and_note/</code> 三个目录都在，根 <code>index.html</code> 没坏</li>
+</ul>
+<div class="ok"><b>第 7 周结束，你现在手里的东西：</b>1 个单文件作品集页 + 1 份一页简历 + 3 个能演示的作品 + 9 张能被追问「怎么算的」的数据分析结论。第 1–7 周把「Python 基础 → 数据分析 → 后端 → 低代码大模型应用」走完了一遍，<b>接下来第 8 周开始，进入大模型应用开发的深水区——从会「用平台」变成会「写代码调模型」。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>下一阶段预告：D050 大模型基础</h2>
+<div class="tree">第 8 周（D050 起）· 大模型应用基础
+D050  大模型基础：Token、上下文窗口、温度、OpenAI 兼容接口、
+      DeepSeek / 通义千问、费用与限流
+D051+ 提示词工程 / 结构化输出 / 函数调用 → 自己写代码接大模型
+      （不再是 Coze / Dify 里拖节点，而是用 Python 的 openai 兼容 SDK 直接调）
+      之后：RAG 进阶、Agent / 工具调用……（详见 18 周规划与逐日清单）</div>
+<p><b>D050 先建立五个概念</b>（都是今天在 Coze / Dify 里「被平台藏起来」的东西）：</p>
+<table>
+<tr><th>概念</th><th>一句话</th><th>跟你今天做的事的关系</th></tr>
+<tr><td>Token</td><td>模型把文字切成的最小单位（中文约 1 字 ≈ 1–2 个 token，以模型分词器为准）；<b>计费和限流都按 token 算</b></td><td>知识库召回 3 段资料塞进提示词 → 那段上下文就是 token</td></tr>
+<tr><td>上下文窗口</td><td>模型一次能「看到」的最大 token 数（输入 + 输出）；超了就要截断</td><td>为什么分段不能太大、TopK 不能太高——塞爆窗口就报错 / 变贵</td></tr>
+<tr><td>温度 temperature</td><td>控制输出的随机性：0 最稳定、越高越发散</td><td>客服机器人的提示词里为什么不希望它「发挥」——温度要低</td></tr>
+<tr><td>OpenAI 兼容接口</td><td>一套事实标准的 HTTP 接口：<code>POST /v1/chat/completions</code>，国内 DeepSeek、通义千问等都提供兼容入口</td><td>D050 起你会用 Python 直接调它，不再依赖平台界面</td></tr>
+<tr><td>费用与限流</td><td>按 token 计费（输入 / 输出单价不同）；超出速率返回 429</td><td>坑五里 API 报 401 / 402 / 429 的来由</td></tr>
+</table>
+<p><b>D050 之前你可以做的准备（5 分钟）：</b>到 <code>platform.deepseek.com</code> 把钱充好、把 API Key 拿到手（如果 D048 还没拿的话），D049 之后的第一天就要用它写第一行「自己调大模型」的代码。</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span>笔记模板与验收标准</h2>
+<p><code>day49-note.md</code> 照骨架写（今天两小时，笔记只有三块）：</p>
+<div class="codebox run off" data-run="复制到自己的文件里再改"><button class="copy">复制</button><pre># D049 · 里程碑 1 检查
+
+## 三个作品 · 项目卡
+### ① CLI 小工具（【通讯录 / 日志分析】）
+- 一句话：
+- 技术栈：
+- 关键决策 / 难点：
+- 可验证产出（链接 / 命令 / 录屏）：
+- 一个数字：
+
+### ② todo-api
+- 一句话：
+- 技术栈：
+- 关键决策 / 难点：
+- 可验证产出：README 启动命令：______；截图：______
+- 一个数字：
+
+### ③ 青柠书店问答机器人
+- 一句话：
+- 技术栈：
+- 关键决策 / 难点（提示词约束 / 分段 / 变量）：
+- 可验证产出：Coze 链接：______；Dify WebApp：______
+- 一个数字（8 题答对几题）：
+
+## 缺口清单（每个作品缺什么、什么时候补）
+| 作品 | 缺什么 | 怎么补 | 截止 |
+|---|---|---|---|
+| todo-api | 例：README 没有启动命令 | 照 D042 命令贴 | 本周末 |
+|  |  |  |  |
+
+## 作品集与简历
+- 作品集地址：https://loogn-yyl.github.io/python-ai-126/00_portfolio/
+- 简历 PDF：__ 页（必须 1）
+- 我删掉的「没做过 / 不敢被问」的句子：
+- 下一版简历（v0.2）要加的项目：</pre></div>
+<p>写完之后对一下验收：</p>
+<ul class="task">
+<li><code>day49-note.md</code> 写完：三张项目卡 + 缺口清单（带截止时间）+ 作品集与简历的状态</li>
+<li><code>00_portfolio/index.html</code> 已提交并推送，Pages 地址打开正常，无【】残留</li>
+<li><code>00_portfolio/简历_v0.1.md</code> 与导出的 PDF 都在 <code>00_portfolio/</code>，PDF 恰好 1 页</li>
+<li>第 4 节十条自查清单，至少 8 条打勾；没打勾的都进了缺口清单</li>
+<li>DeepSeek（或你选的模型平台）API Key 已到手，为 D050 做好准备</li>
+</ul>
+<div class="purple"><b>第 7 周完。下周 D050 起：大模型基础 → 用 Python 直接调大模型。</b>今天把作品集和简历收尾之后，把 <code>git status</code> 确认干净、推送成功——<b>每个里程碑收尾都做一次「推送 + 线上看一眼」，这是你的作品能被别人看到的唯一保证。</b></div>
+</section>
+
+<footer>
+  <p>📌 D049 的产出：<b><code>00_portfolio/index.html</code></b>（作品集页面）、<b><code>00_portfolio/简历_v0.1.md</code></b>（+ 导出的 PDF）、<b><code>day49-note.md</code></b>（三张项目卡 + 缺口清单）。记得 <code>git push</code> 后在 Pages 地址看一眼。</p>
+  <p>下周 D050：<b>大模型基础</b>——Token、上下文窗口、温度、OpenAI 兼容接口、DeepSeek / 通义千问、费用与限流。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

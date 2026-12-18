@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D047 学习包 · 销售数据分析实战</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.nb::before{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 047 · 第 7 周 · 星期五</div>
+  <h1>销售数据分析实战：从 1489 行宽表到 5 条简历级结论</h1>
+  <p>GMV 100,816.70 元、984 单、客单价 102.46 元；11 月峰值 13,063.03 元占全年 13.0%、环比 +79.2%，10 月却 −42.3%；计算机占 32.0%、App 占 61.5%、复购率 58.7%。今天不学新语法，练的是「口径」和「把数字讲成人话」。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>📈 GMV 10.08 万</span>    <span>🧮 5 个维度拆解</span>    <span>📝 5 条简历结论</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：从宽表出发，指标 → 趋势 → 拆解 → 结论</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:35</b><span>读 <code>orders_wide.csv</code>（1489×21），<b>先定口径</b>：订单级还是明细级、GMV 算不算退款/取消、客单价除以什么</span></div>
+<div class="tl"><b>0:35–1:15</b><span>KPI 总览 + 月度趋势：GMV / 订单 / 件数 / 客单价 / 买家数；11 个月 GMV、环比、峰值谷底，画一张月度柱状图</span></div>
+<div class="tl"><b>1:15–2:05</b><span>拆解四连：类目、渠道（含退款率/取消率）、用户与会员（复购、人均）、城市</span></div>
+<div class="tl"><b>2:05–2:40</b><span>折扣与库存：各折扣档的 GMV、11 月 vs 其他月的平均折扣；销量榜、滞销、断货、周转率</span></div>
+<div class="tl"><b>2:40–3:20</b><span><b>写 5 条能直接进简历的业务结论</b>（每条 = 结论 + 数字依据 + 动作建议）</span></div>
+<div class="tl"><b>3:20–3:50</b><span>五个分析坑 + 八道练习</span></div>
+<div class="tl"><b>3:50–4:00</b><span><code>day47-note.md</code>（含 5 条结论的定稿）</span></div>
+</div>
+<div class="note"><b>今天的位置：</b>D045 会筛、D046 会洗，今天做「<b>从数据到能拿去做决策的结论</b>」。全程只读 D046 产出的 <code>output/orders_wide.csv</code>，<b>不再碰原始数据</b>——分析脚本只依赖清洗好的宽表，这是数据工作的基本卫生。今天没有新语法要学（除了画图和 <code>.dt.to_period</code>），难点全在<b>口径</b>和<b>怎么把数字讲成一句人话</b>。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>起点：读宽表，先把口径写在前面</h2>
+<p><b>本节输出均为本机实测。</b>在 <code>day47/</code> 下新建 Notebook，数据直接用 D046 的产物：<code>output/orders_wide.csv</code>。先看它长什么样：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note
+mkdir -p day47/output &amp;&amp; cp ../day46/output/orders_wide.csv day47/output/ &amp;&amp; cd day47 &amp;&amp; jupyter lab</pre></div>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import pandas as pd
+import numpy as np
+
+wide = pd.read_csv("output/orders_wide.csv", encoding="utf-8-sig", parse_dates=["order_time"])
+print(wide.shape)
+print(wide["order_time"].min(), "-&gt;", wide["order_time"].max())</pre></div>
+<pre class="out act">(1489, 21)
+2026-01-01 10:33:23 -&gt; 2026-11-28 18:15:11</pre>
+<p>1489 行 × 21 列、时间是完整的 <code>datetime64</code>（读的时候用 <code>parse_dates=["order_time"]</code> 转回来，D046 存的 CSV 里它又变回了字符串）。<b>注意 <code>wide</code> 是「明细行」粒度：一单买了 2 本书就是 2 行。</b>所以算任何按订单统计的指标之前，必须先想清楚用什么粒度。</p>
+<h3>订单级 vs 明细级：同一份数据，两个分母</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>orders = wide.drop_duplicates("order_id")
+print("订单数:", len(orders))
+print(orders["status"].value_counts().to_string())
+print("退款率: %.1f%% | 取消率: %.1f%%" % ((orders["status"] == "已退款").mean() * 100,
+                                          (orders["status"] == "已取消").mean() * 100))</pre></div>
+<pre class="out act">订单数: 1145
+status
+已完成    984
+已退款     89
+已取消     72
+退款率: 7.8% | 取消率: 6.3%</pre>
+<p><code>wide.drop_duplicates("order_id")</code> 把一单多行压成一单一行——得到 <b>1145 张订单</b>（= D045 的订单数，说明清洗没丢订单），状态分布 984 / 89 / 72。<b>退款率 7.8%、取消率 6.3% 都是「订单级」的</b>：退款退的是整张单，按订单算才说得通（按明细行算会变成 7.3%，坑一会演示）。</p>
+<h3>口径表：每个指标写清定义、用哪张表、本期数值</h3>
+<table>
+<tr><th>指标</th><th>定义</th><th>口径</th><th>本期值</th></tr>
+<tr><td>明细行</td><td>一次成交中的一本书</td><td>wide 全量</td><td>1489</td></tr>
+<tr><td>订单一览</td><td>每张订单一行</td><td><code>wide.drop_duplicates("order_id")</code></td><td>1145（已完成 984 / 已退款 89 / 已取消 72）</td></tr>
+<tr><td>GMV（成交总额）</td><td><code>status == "已完成"</code> 的 <code>amount</code> 合计</td><td><b>已完成订单的明细行</b>（valid）</td><td>100,816.70</td></tr>
+<tr><td>成交订单数</td><td>valid 里 order_id 去重计数</td><td>valid</td><td>984</td></tr>
+<tr><td>成交件数</td><td>valid 的 quantity 合计</td><td>valid</td><td>1,620</td></tr>
+<tr><td>客单价 AOV</td><td><b>GMV ÷ 成交订单数</b>（不是 ÷ 明细行）</td><td>valid</td><td>102.46</td></tr>
+<tr><td>买家数</td><td>valid 的 user_id 去重计数</td><td>valid</td><td>208</td></tr>
+<tr><td>退款率 / 取消率</td><td>订单级：该状态订单 ÷ 全部订单</td><td>orders（1145）</td><td>7.8% / 6.3%</td></tr>
+<tr><td>复购率</td><td>买过 ≥ 2 单的买家 ÷ 买家</td><td>valid 的订单数按买家</td><td>58.7%</td></tr>
+</table>
+<div class="warn"><b>口径先写、数字后算。</b>同一份数据「GMV 多少」可以算出 117,063.21（全量）和 100,816.70（只算已完成）两个数，「退款率」可以算出 7.8%（订单级）和 7.3%（明细级）两个数——<b>没有对错，只有说没说清</b>。今天的报告第一段就写：<b>GMV 只统计 status=已完成 的明细行；订单级指标用 order_id 去重；金额单位元。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>KPI 总览：五个数说清青柠书店 2026 年卖了什么水平</h2>
+<p><b>本节输出为本机实测。</b>先把「一句话汇报」要用的五个数算出来：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>valid = wide.loc[wide["status"] == "已完成"].copy()
+print("valid 明细行:", len(valid), "| 占全部明细:", f"{len(valid) / len(wide):.1%}")</pre></div>
+<pre class="out act">valid 明细行: 1286 | 占全部明细: 86.4%</pre>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>gmv = valid["amount"].sum()
+n_orders = valid["order_id"].nunique()
+qty = valid["quantity"].sum()
+buyers = valid["user_id"].nunique()
+print(f"GMV {gmv:,.2f} 元 | 成交订单 {n_orders} 单 | 件数 {qty} 件 | 客单价 {gmv / n_orders:.2f} 元 | 买家 {buyers} 人")</pre></div>
+<pre class="out act">GMV 100,816.70 元 | 成交订单 984 单 | 件数 1620 件 | 客单价 102.46 元 | 买家 208 人</pre>
+<p><b>这五个数就是全套分析的总分母：</b>GMV 100,816.70 元、984 单、1,620 件、客单价 102.46 元、208 位买家。后面所有拆解（类目、渠道、城市、会员）的「占比」都是除以这里的 GMV，所以 <code>gmv</code> 先存成变量。顺便对一下：<code>gmv / n_orders</code> = 102.46 元，这就是客单价；<code>1,620 / 984</code> = 1.65 件/单，平均每单选了不到 2 本。</p>
+</section>
+
+<section>
+  <h2><span class="n">3</span>月度趋势：11 月峰值 13,063 元，10 月挖了个坑</h2>
+<p><b>本节输出为本机实测</b>（图为 matplotlib 生成的趋势图）。把 <code>order_time</code> 用 <code>.dt.to_period("M")</code> 截到「月」，按 11 个月分组：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>valid["month"] = valid["order_time"].dt.to_period("M")
+m = valid.groupby("month").agg(gmv=("amount", "sum"), orders=("order_id", "nunique"), qty=("quantity", "sum"))
+m["gmv"] = m["gmv"].round(2)
+m["mom%"] = (m["gmv"].pct_change() * 100).round(1)
+print(m.to_string())</pre></div>
+<pre class="out act">              gmv  orders  qty  mom%
+month                               
+2026-01   7756.75      79  123   NaN
+2026-02   7269.21      68  117  -6.3
+2026-03   6085.51      68   98 -16.3
+2026-04   8483.24      80  139  39.4
+2026-05   8007.12      77  125  -5.6
+2026-06   9195.43      98  153  14.8
+2026-07  11143.21      98  168  21.2
+2026-08   9895.45      95  159 -11.2
+2026-09  12628.55     120  203  27.6
+2026-10   7289.20      70  115 -42.3
+2026-11  13063.03     131  220  79.2</pre>
+<p><code>.dt.to_period("M")</code> 把时间截成 <code>2026-01</code> 这样的「月份」（比 <code>dt.month</code> 纯数字更好：自带年份、能排序）。<code>agg</code> 三个量，<code>pct_change()</code> 自动算环比（本月 vs 上月）：<b><code>mom%</code> 第一个月是 NaN，因为没有上月可比。</b></p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print("峰值:", m["gmv"].idxmax(), m["gmv"].max(), "| 谷底:", m["gmv"].idxmin(), m["gmv"].min())
+print("11 月占全年:", f"{m.loc[pd.Period('2026-11'), 'gmv'] / gmv:.1%}")</pre></div>
+<pre class="out act">峰值: 2026-11 13063.03 | 谷底: 2026-03 6085.51
+11 月占全年: 13.0%</pre>
+<p><b>11 月 13,063.03 元是全年峰值，占全年 GMV 的 13.0%；3 月 6,085.51 元是谷底，峰值是谷底的 2.15 倍。</b>波动的节奏值得记住：<b>10 月 7,289.20 元环比 −42.3%（全年最大跌幅）→ 11 月 13,063.03 元环比 +79.2%（全年最大涨幅）</b>——典型的「双 11 前憋着不买、双 11 一把买」。这个数字后面第 8 节会用折扣来解释：11 月平均折扣 0.907，是全年唯一低于 0.93 的月份。</p>
+<h3>画一张月度 GMV 趋势图</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(9, 3.8))
+ax.bar([str(p) for p in m.index], m["gmv"], color="#2563EB")
+for x, v in enumerate(m["gmv"]):
+    ax.text(x, v + 200, f"{v / 1000:.1f}k", ha="center", fontsize=8)
+ax.set_ylabel("GMV (CNY)")
+ax.set_title("Monthly GMV - completed orders (2026)")
+ax.tick_params(axis="x", rotation=45)
+fig.tight_layout()
+fig.savefig("output/monthly_gmv.png", dpi=120)
+plt.close(fig)
+print("图已保存：output/monthly_gmv.png")</pre></div>
+<pre class="out">图已保存：output/monthly_gmv.png</pre>
+<p><b>「应该看到」：</b>代码跑完 <code>day47/output/monthly_gmv.png</code> 出现，11 根柱子，11 月最高、3 月最低、10 月凹下去。要点：<code>to_period</code> 的索引是 <code>Period</code> 对象，画图前先 <code>str(p)</code> 转字符串；标题、轴标签这里用英文，是因为 macOS 默认字体不含中文字形，<b>写中文可能显示成方块</b>（要中文就 <code>plt.rcParams["font.sans-serif"] = ["PingFang SC"]</code> 之类指定中文字体，不同系统字体名不同，自行试）。</p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>类目拆解：计算机一类吃掉三分之一 GMV，客单价还最高</h2>
+<p><b>本节输出为本机实测。</b>按类目汇总 GMV、件数、订单数，再算占比与客单价——<b>这三列是每个拆解表的固定结构</b>：规模（GMV）+ 占比 + 效率（客单价）。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>cat = valid.groupby("category").agg(gmv=("amount", "sum"), qty=("quantity", "sum"), orders=("order_id", "nunique"))
+cat["share%"] = (cat["gmv"] / gmv * 100).round(1)
+cat["aov"] = (cat["gmv"] / cat["orders"]).round(2)
+cat["gmv"] = cat["gmv"].round(2)
+print(cat.sort_values("gmv", ascending=False).to_string())</pre></div>
+<pre class="out act">               gmv  qty  orders  share%     aov
+category                                       
+计算机       32224.90  368     277    32.0  116.34
+文学        18185.20  365     276    18.0   65.89
+经管        15210.03  265     197    15.1   77.21
+科幻        14100.71  214     161    14.0   87.58
+心理        10166.93  188     143    10.1   71.10
+历史         6060.81   92      77     6.0   78.71
+童书         4868.12  128      95     4.8   51.24</pre>
+<p><code>cat["share%"] = cat["gmv"] / gmv * 100</code> 里 <code>gmv</code> 是第 2 节的总盘子——<b>占比一律用「类目 GMV ÷ 总 GMV」，不要用 ÷ 全量（含退款）</b>，否则各项占比加起来不到 100%。看表说话：<b>计算机 32,224.90 元占 32.0%，是第二名文学（18.0%）的近两倍；客单价 116.34 元也最高。童书占 4.8% 最小，客单价 51.24 元最低。</b>文学靠「量」撑到第二（件数 365 与计算机 368 几乎持平），但客单价只有 65.89 元——<b>「量」和「价」两条腿，一眼能看出每个类目的角色</b>。</p>
+<div class="note"><b>类目表里顺带能读出的一句话：</b>计算机件数 368 件、订单 277 单，平均每单 1.33 本（368/277）；文学件数 365 件、订单 276 单，也是 1.32 本/单。<b>「件数 ÷ 订单数」= 每单件数</b>，这个比值在 D046 的 named agg 里就是 <code>qty / n</code>。</div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>渠道拆解：App 占六成，Web 又少又贵气还最爱取消</h2>
+<p><b>本节输出为本机实测。</b>渠道看三件事：贡献多少 GMV、客单价多少、退款/取消率高不高。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>ch = valid.groupby("channel").agg(gmv=("amount", "sum"), orders=("order_id", "nunique"), qty=("quantity", "sum"))
+ch["share%"] = (ch["gmv"] / gmv * 100).round(1)
+ch["aov"] = (ch["gmv"] / ch["orders"]).round(2)
+print(ch.sort_values("gmv", ascending=False).round(2).to_string())</pre></div>
+<pre class="out act">              gmv  orders  qty  share%     aov
+channel                                       
+App      61974.99     599  996    61.5  103.46
+小程序      28408.85     280  457    28.2  101.46
+Web      10432.86     115  167    10.3   90.72</pre>
+<p><b>App 61.5%（61,974.99 元、599 单）、小程序 28.2%、Web 10.3%。</b>App 的客单价 103.46 元最高，Web 只有 90.72 元最低。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print("渠道退款率%:", orders.groupby("channel")["status"].apply(lambda s: round((s == "已退款").mean() * 100, 1)).to_dict())
+print("渠道取消率%:", orders.groupby("channel")["status"].apply(lambda s: round((s == "已取消").mean() * 100, 1)).to_dict())</pre></div>
+<pre class="out act">渠道退款率%: {'App': 7.6, 'Web': 7.5, '小程序': 8.3}
+渠道取消率%: {'App': 5.5, 'Web': 9.0, '小程序': 6.8}</pre>
+<p><b>注意这里换回了订单级表 <code>orders</code>（1145 张单）：</b>退款/取消是按订单发生的。<code>groupby("channel")["status"].apply(函数)</code> 的读法是「按渠道把每一组的 status 这一列交给函数」——函数里 <code>(s == "已退款").mean()</code> 就是「这一组里退款的占比」。<b>结果：小程序退款率 8.3% 最高（App 7.6%、Web 7.5% 差不多）；Web 取消率 9.0% 明显最高（App 5.5%、小程序 6.8%）。</b><b>Web 的量已经最小（10.3%），取消率还最高、客单价还最低</b>——三个「最」叠在一起，是今天报告里最值得写的一条。</p>
+<h3>交叉表：类目 × 渠道的 GMV 长什么样</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>pv = pd.pivot_table(valid, index="category", columns="channel", values="amount",
+                    aggfunc="sum", fill_value=0, margins=True).round(0)
+print(pv.to_string())</pre></div>
+<pre class="out act">channel       App      Web      小程序       All
+category                                     
+历史         4213.0    387.0   1461.0    6061.0
+心理         6412.0   1249.0   2505.0   10167.0
+文学        10468.0   2211.0   5507.0   18185.0
+科幻         8607.0   1131.0   4363.0   14101.0
+童书         2906.0    425.0   1537.0    4868.0
+经管         9991.0   1500.0   3719.0   15210.0
+计算机       19378.0   3530.0   9317.0   32225.0
+All       61975.0  10433.0  28409.0  100817.0</pre>
+<p><code>aggfunc="sum"</code> 换成了金额（D046 用的是数量），<code>round(0)</code> 四舍五入到元。<b>看合计行：App 61,975、Web 10,433、小程序 28,409，加起来 100,817 ≈ GMV。</b>再找亮点：<b>计算机 × App 19,378 元一骑绝尘；除了计算机之外的最大格是「文学 × App」10,468 元；而「历史 × Web」只有 387 元</b>——历史类本来就小（6.0%）又在 Web 上几乎没量。</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span>用户与会员：58.7% 的买家回头，金卡 26 人贡献 15.9%</h2>
+<p><b>本节输出为本机实测。</b>先算每人下了多少单（订单级，valid 里 order_id 去重计数），再看复购和消费额。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>uc = valid.groupby("user_id")["order_id"].nunique()
+print("买家:", len(uc), "| 买过 &gt;=2 单:", int((uc &gt;= 2).sum()), f"({(uc &gt;= 2).mean():.1%})")
+print("人均订单:", round(uc.mean(), 2), "| 中位数:", uc.median())
+print("订单数分布:", uc.value_counts().sort_index().to_dict())</pre></div>
+<pre class="out act">买家: 208 | 买过 &gt;=2 单: 122 (58.7%)
+人均订单: 4.73 | 中位数: 2.0
+订单数分布: {1: 86, 2: 34, 3: 21, 4: 15, 5: 17, 6: 5, 13: 3, 14: 2, 15: 2, 16: 2, 17: 2, 18: 1, 19: 3, 20: 2, 21: 4, 23: 1, 24: 3, 25: 1, 26: 1, 27: 1, 28: 1, 29: 1}</pre>
+<p><b>208 位买家里 122 位买过 2 单及以上，复购率 58.7%；人均 4.73 单，但中位数只有 2 单。</b><b>均值远大于中位数 = 少数重度用户把均值拉高了</b>——分布里买 1 单的 86 人（41.3%）、买 2 单的 34 人，而买 13 单及以上的有 30 人（中间的 7–12 单一个都没有）。后面 TOP10 的账单会印证这一点：<b>看人均一定要同时看中位数，否则被头部用户带偏。</b></p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>spend = valid.groupby("user_id")["amount"].sum().sort_values(ascending=False)
+print(spend.head(10).round(2).to_dict())</pre></div>
+<pre class="out act">{1027: 3355.94, 1016: 3315.86, 1022: 3111.81, 1002: 2862.2, 1014: 2816.31, 1023: 2662.24, 1029: 2643.06, 1019: 2449.06, 1015: 2289.79, 1004: 2257.78}</pre>
+<p>消费额 TOP10 门槛是 2,257.78 元（第 10 名），第一名的账单 3,355.94 元。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print("类目退款率%:", orders.groupby("category")["status"].apply(lambda s: round((s == "已退款").mean() * 100, 1)).sort_values(ascending=False).to_dict())
+print("会员退款率%:", orders.groupby("member_level")["status"].apply(lambda s: round((s == "已退款").mean() * 100, 1)).to_dict())</pre></div>
+<pre class="out act">类目退款率%: {'历史': 14.1, '科幻': 8.7, '计算机': 7.5, '经管': 7.4, '文学': 7.0, '童书': 6.5, '心理': 6.4}
+会员退款率%: {'普通': 8.7, '金卡': 8.0, '银卡': 5.2}</pre>
+<p>同一招再按类目、会员等级套一遍（仍是订单级）：<b>历史类退款率 14.1% 最高，是心理 6.4% 的两倍多</b>；会员里银卡退款率最低（5.2%），金卡 8.0%、普通 8.7%。<b>历史类既小（6.0% GMV）又爱退（14.1%）——两条一合，就是第 9 节结论 2 里的排查建议。</b></p>
+<h3>会员分层：按等级看 GMV、订单数、人数、人均 GMV</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>mem = valid.groupby("member_level").agg(gmv=("amount", "sum"), orders=("order_id", "nunique"), users=("user_id", "nunique"))
+mem["share%"] = (mem["gmv"] / gmv * 100).round(1)
+mem["gmv_per_user"] = (mem["gmv"] / mem["users"]).round(2)
+print(mem.round(2).sort_values("gmv", ascending=False).to_string())</pre></div>
+<pre class="out act">                   gmv  orders  users  share%  gmv_per_user
+member_level                                               
+普通            60057.80     565    125    59.6        480.46
+银卡            24732.62     239     57    24.5        433.91
+金卡            16026.28     180     26    15.9        616.40</pre>
+<p><b>人少但人均高的金卡：26 人贡献 16,026.28 元（15.9%），人均 616.40 元；普通会员 125 人贡献 59.6%，人均 480.46 元；银卡 57 人 24.5%，人均 433.91 元。</b>「人均 GMV」这列是 <code>gmv / users</code> 算出来的——<b>同样一个 groupby，就看你能不能想到多算一列人均</b>，这才是拆解的深度。</p>
+</section>
+
+<section>
+  <h2><span class="n">7</span>城市拆解：前 5 城贡献 68.2%</h2>
+<p><b>本节输出为本机实测。</b>城市列在 D046 已经 <code>str.strip().fillna("未知")</code> 过，这里可以直接分组——否则带空格的「上海 」会被分成另一组、20 个缺失用户会整个消失。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>ct = valid.groupby("city").agg(gmv=("amount", "sum"), orders=("order_id", "nunique"))
+ct["share%"] = (ct["gmv"] / gmv * 100).round(1)
+ct["gmv"] = ct["gmv"].round(2)
+ct = ct.sort_values("gmv", ascending=False)
+print(ct.to_string())
+print("前 5 城占比:", round(float(ct["share%"].head(5).sum()), 1), "%")</pre></div>
+<pre class="out act">           gmv  orders  share%
+city                          
+上海    17453.76     192    17.3
+北京    15984.34     144    15.9
+深圳    14588.03     137    14.5
+杭州    11377.47     103    11.3
+武汉     9268.28      86     9.2
+广州     8426.55      81     8.4
+成都     6333.07      59     6.3
+南京     5908.47      58     5.9
+西安     4274.96      48     4.2
+重庆     4153.99      43     4.1
+未知     3047.78      33     3.0
+前 5 城占比: 68.2 %</pre>
+<p><b>上海 17.3%、北京 15.9%、深圳 14.5%、杭州 11.3%、武汉 9.2%——前 5 城占 68.2%。</b>城市分布和用户基数的分布基本同构（D045 见过 top 城市：上海 58 人、北京 54、深圳 51……），所以「上海第一」更多是「上海人多」，而不是「上海人买得多」；要判是否「买得多」得看人均——城市 × 人均 GMV 留给你当练习的延伸。<b>「未知」3.0% 对应 20 个没填城市的用户</b>：如果 D046 没填「未知」而是直接删行，这 3.0% 的 GMV 就没了——这也是为什么选「未知」类别而不是删。</p>
+</section>
+
+<section>
+  <h2><span class="n">8</span>折扣与库存：11 月靠 0.907 的平均折扣换来的峰值</h2>
+<p><b>本节输出为本机实测。</b>先看各折扣档的明细行数、件数、GMV、每单件数；再对比 11 月和其他月的平均折扣。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>dd = valid.groupby("discount").agg(rows=("quantity", "size"), qty=("quantity", "sum"),
+                                   gmv=("amount", "sum"), avg_qty=("quantity", "mean"))
+dd["gmv"] = dd["gmv"].round(2)
+dd["avg_qty"] = dd["avg_qty"].round(2)
+print(dd.to_string())</pre></div>
+<pre class="out act">          rows  qty       gmv  avg_qty
+discount                              
+0.80        31   35   1815.60     1.13
+0.85       176  213  11711.86     1.21
+0.90       231  288  17021.70     1.25
+0.95       248  318  19480.10     1.28
+1.00       600  766  50787.44     1.28</pre>
+<p><b>无折扣（1.00）的明细行占 600 行、GMV 50,787.44 元（约占一半）；打 0.80 的只有 31 行、1,815.60 元。</b>看 <code>avg_qty</code>（每行平均件数）：各档都在 1.13–1.28 之间，<b>折扣越大每单件数并没有明显变高</b>——「打折并没有带来更多件数」，这是数据说出来的，不一定符合直觉。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>nov = valid[valid["month"] == pd.Period("2026-11")]
+print("11 月平均折扣:", round(nov["discount"].mean(), 3), "| 其他月:", round(valid.loc[valid["month"] != pd.Period("2026-11"), "discount"].mean(), 3))
+print("各月平均折扣:", valid.groupby("month")["discount"].mean().round(3).to_dict())
+print("一单多本占比:", f"{(valid.groupby('order_id')['book_id'].count() &gt; 1).mean():.1%}")</pre></div>
+<pre class="out act">11 月平均折扣: 0.907 | 其他月: 0.953
+各月平均折扣: {Period('2026-01', 'M'): 0.954, Period('2026-02', 'M'): 0.966, Period('2026-03', 'M'): 0.954, Period('2026-04', 'M'): 0.959, Period('2026-05', 'M'): 0.96, Period('2026-06', 'M'): 0.938, Period('2026-07', 'M'): 0.95, Period('2026-08', 'M'): 0.95, Period('2026-09', 'M'): 0.955, Period('2026-10', 'M'): 0.956, Period('2026-11', 'M'): 0.907}
+一单多本占比: 30.7%</pre>
+<p><b>11 月平均折扣 0.907，其他月 0.953——11 月是全年的「折扣月」；11 个月里只有 11 月的均值低于 0.92（6 月 0.938 最低第二）。</b><b>把第 3 节和这张表连起来读：GMV 峰值（+79.2%）与折扣峰值（0.907）出现在同一个月</b>——这能「提示」大促有效，但注意坑五：<b>同一月份同时发生，不等于折扣是增长的原因</b>。<code>一单多本占比 30.7%</code>：三成订单一次买了两本以上（和 D046「订单 1145 张 vs 明细 1489 行」对得上：多出来的 302 单是两本书的订单，302/984 = 30.7%）。</p>
+<h3>库存：卖得最好的书、高库存滞销、断货 4 本、周转率</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>books = pd.read_csv("data/books.csv")
+sold = valid.groupby("book_id")["quantity"].sum()
+b2 = books.merge(sold.rename("sold"), left_on="book_id", right_index=True, how="left")
+b2["sold"] = b2["sold"].fillna(0).astype(int)
+print("一本都没卖出的书:", int((b2["sold"] == 0).sum()))
+print(b2.sort_values("sold", ascending=False)[["title", "category", "price", "stock", "sold"]].head(8).to_string(index=False))</pre></div>
+<pre class="out act">一本都没卖出的书: 0
+      title category  price  stock  sold
+    山茶花开的时候       文学   59.5     73    51
+     程序员的数学      计算机  108.0     80    48
+     数据库入门课      计算机  114.0     22    46
+       冬日书店       文学   55.0     31    45
+      纸上的星光       文学   42.0     78    45
+     代码里的世界      计算机   64.5     50    43
+Python 工程实践      计算机   84.5    119    43
+      风从海上来       文学   57.0      9    42</pre>
+<p>这里把 books（60 本，含库存）和「已完成订单的销量」按 book_id 拼起来：<code>merge(..., left_on="book_id", right_index=True, how="left")</code>——右表是 <code>groupby</code> 出来的 Series，<b>它的索引就是 book_id</b>，用 <code>right_index=True</code> 直接对上。<b>60 本书全都有成交（0 本滞销到「一本没卖」），销量第一是《山茶花开的时候》51 件。</b></p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>slow = b2.loc[b2["stock"] &gt;= 80].sort_values("sold")
+print("高库存(&gt;=80)且销量最低的 5 本:")
+print(slow[["title", "category", "stock", "sold"]].head(5).to_string(index=False))
+print("断货的 4 本:")
+print(b2.loc[b2["stock"] == 0, ["title", "category", "sold"]].to_string(index=False))
+print("总库存:", int(b2["stock"].sum()), "| 已售:", int(b2["sold"].sum()), "| 周转率:", f"{b2['sold'].sum() / b2['stock'].replace(0, np.nan).sum():.1%}")</pre></div>
+<pre class="out act">高库存(&gt;=80)且销量最低的 5 本:
+ title category  stock  sold
+ 近代风云录       历史    130     7
+地图上的中国       历史     86    11
+ 恐龙博物馆       童书     86    18
+  月背基地       科幻     81    18
+  银河邮差       科幻    121    20
+断货的 4 本:
+  title category  sold
+ 前沿架构笔记      计算机    29
+财务入门十二讲       经管    34
+  云朵面包店       童书    13
+最后一个观测者       科幻    16
+总库存: 3192 | 已售: 1620 | 周转率: 50.8%</pre>
+<p><b>高库存滞销第一名《近代风云录》：库存 130 件、只卖了 7 件；断货 4 本（前沿架构笔记 / 财务入门十二讲 / 云朵面包店 / 最后一个观测者）合计已售 92 件却补不上货。</b><b>周转率 = 已售 1,620 ÷（有库存的书的库存合计 3,192）≈ 50.8%</b>——<code>replace(0, np.nan)</code> 是为了把 4 本断货（库存 0）排除在分母外，否则除以 0 得 <code>inf</code>。这组数字放到报告里就是两条动作建议：<b>《近代风云录》清库存/调拨；断货 4 本优先补货。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">9</span>五条能直接写进简历的业务结论（STAR 版本）</h2>
+<p>前面 8 节的表格都是「素材」。<b>简历和面试要的是「结论 + 数字 + 动作」</b>。下面五条每条都是「一句话结论 + 两个以上数字 + 一条下一步建议」，你在 <code>day47-note.md</code> 里照这个结构写自己的版本（可以改写措辞，数字不能错）：</p>
+<table>
+<tr><th>#</th><th>结论（一句话）</th><th>数字依据</th><th>动作建议</th></tr>
+<tr><td>1</td><td><b>全年 GMV 10.08 万元、984 单、客单价 102.46 元；双 11 是全年最大增长引擎，也透支了 10 月</b></td><td>11 月 GMV 13,063.03 元占全年 13.0%、环比 +79.2% 为峰值；10 月 7,289.20 元环比 −42.3% 为最大跌幅；11 月平均折扣 0.907（其他月 0.953）</td><td>把大促预热提前到 10 月下旬，平滑 10 月低谷；复盘 11 月折扣档位（0.80 档只有 31 行）</td></tr>
+<tr><td>2</td><td><b>计算机类是绝对支柱：占 32.0% GMV、客单价最高；历史类退款率最高</b></td><td>计算机 GMV 32,224.90 元（32.0%）、AOV 116.34 元；童书仅 4.8%、AOV 51.24 元；历史退款率 14.1%（心理 6.4% 最低）</td><td>计算机类扩 SKU / 做套装提客单；历史类排查退款原因（内容描述不符？物流？）</td></tr>
+<tr><td>3</td><td><b>App 贡献 61.5% GMV；Web 量小、客单价最低、取消率最高</b></td><td>App 61,974.99 元（61.5%）、AOV 103.46；Web 仅 10.3%、AOV 90.72 元、取消率 9.0%（App 5.5%）；小程序退款率 8.3% 最高</td><td>Web 下单流程排查（取消率 9.0%），把 Web 流量引导到 App；小程序退款原因专项</td></tr>
+<tr><td>4</td><td><b>复购是基本盘：近六成买家回头；金卡以 12.5% 的买家贡献 15.9% GMV</b></td><td>208 位买家、122 位复购 ≥2 单（58.7%）、人均 4.73 单（中位数 2）；金卡 26 人、GMV 16,026.28 元（15.9%）、人均 616.40 元 vs 普通 480.46 元</td><td>建会员升级路径（银卡→金卡），对 86 位只买 1 单的用户做二次触达</td></tr>
+<tr><td>5</td><td><b>库存周转 50.8%：断货 4 本丢了销量、高库存单品的滞销明显</b></td><td>总库存 3,192 件、售出 1,620 件；《近代风云录》库存 130 仅售 7；断货 4 本合计已售 92 件</td><td>断货 4 本优先补货；《近代风云录》清库存；按「已售 ÷ 库存」排补货优先级</td></tr>
+</table>
+<div class="ok"><b>这五条为什么能写进简历：</b>每一条都有「<b>规模数字 + 对比数字 + 动作</b>」，不是「我分析了销售数据」这种空话。简历上压成一行，比如：<br><code>用 Pandas 清洗 1,500+ 行订单数据（去重/统一格式/异常值处理），产出 1,489 行宽表；完成 GMV 10.08 万、类目/渠道/会员/城市四维拆解，定位 Web 渠道取消率 9.0%、历史类退款率 14.1% 两个问题点，提出大促节奏与补货建议。</code><br><b>面试官一问数字，你每一个都能说出怎么算的——这就是 D047 这张表的价值。</b></div>
+<div class="note"><b>写结论的三条纪律：</b>① 每个数字后面交代口径（GMV 只算已完成 / 退款率按订单）——「7.8% 退款率」被追问「按订单还是按行」你要能答；② 一个结论最多两个数字，多了没人看；③ <b>「建议」必须是从数据能推出来的</b>——历史退款率高就写「排查原因是哪个」，而不是「加强质量管控」这种正确的废话。</div>
+</section>
+
+<section>
+  <h2><span class="n">10</span>五个分析坑（报错/输出原文照抄）</h2>
+<p><b>本节代码均为本机实跑。</b>分析阶段踩的坑和清洗阶段不一样：不是报错，而是「算出来一个错的数自己不知道」。</p>
+<h3>坑一：订单级指标用了明细行做分母</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print("退款率 按订单:", f"{(orders['status'] == '已退款').mean():.1%}", "| 按明细行:", f"{(wide['status'] == '已退款').mean():.1%}")
+print("客单价 用订单数:", round(gmv / n_orders, 2), "| 误用明细行数:", round(gmv / len(valid), 2))</pre></div>
+<pre class="out act">退款率 按订单: 7.8% | 按明细行: 7.3%
+客单价 用订单数: 102.46 | 误用明细行数: 78.4</pre>
+<p><b>同一个「退款率」，按订单 7.8%，按明细行 7.3%——因为买了两本书的订单在明细里算两行。同一个「客单价」，用订单数是 102.46 元，误用明细行数变成 78.4 元。</b>数字都算得出来，但只有一个对。<b>规则：按「事件」发生的东西（退款、取消、订单数、客单价）用订单级；按「商品」发生的东西（件数、GMV、类目销量）用明细行。</b></p>
+<h3>坑二：<code>pct_change()</code> 第一个月是 NaN</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(m["mom%"].head(2).to_dict())
+print("环比为 NaN 的月数:", int(m["mom%"].isna().sum()))</pre></div>
+<pre class="out act">{Period('2026-01', 'M'): nan, Period('2026-02', 'M'): -6.3}
+环比为 NaN 的月数: 1</pre>
+<p>1 月没有上月可比，<code>pct_change()</code> 给的是 NaN。<b>NaN 在后续求和/画图/排序里会被安静地跳过或传播</b>：<code>m["mom%"].mean()</code> 实际只平均了 10 个月；如果拿它算「全年平均环比」记得说明分母。想抹平就 <code>fillna(0)</code> 或者算同比（需要去年同期数据，我们没有）。</p>
+<h3>坑三：<code>groupby</code> 默认丢掉 NaN 分组</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>demo = pd.DataFrame({"city": ["上海", "北京", None, "上海"], "amount": [100, 50, 30, 20]})
+print("默认:", demo.groupby("city")["amount"].sum().to_dict())
+print("dropna=False:", demo.groupby("city", dropna=False)["amount"].sum().to_dict())</pre></div>
+<pre class="out act">默认: {'上海': 120, '北京': 50}
+dropna=False: {'上海': 120, '北京': 50, nan: 30}</pre>
+<p>默认分组键为 NaN 的那行（金额 30）<b>直接消失</b>，不加 <code>dropna=False</code> 你根本不知道少了它。<b>所以 D046 把 20 个缺失城市填成「未知」而不是留 NaN，就是让它们能正常出现在分组结果里（第 7 节「未知」占 3.0%）。</b>以后任何 <code>groupby</code> 前先想一句：分组列有没有空值？</p>
+<h3>坑四：读 CSV 忘了 parse_dates —— <code>.dt</code> 直接报错</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>w2 = pd.read_csv("output/orders_wide.csv")
+try:
+    w2["order_time"].dt.month
+except Exception as e:
+    print(type(e).__name__ + ":", e)
+w3 = pd.read_csv("output/orders_wide.csv", parse_dates=["order_time"])
+print("带 parse_dates:", w3["order_time"].dtype)</pre></div>
+<pre class="out act">AttributeError: Can only use .dt accessor with datetimelike values
+带 parse_dates: datetime64[us]</pre>
+<p>CSV 里存不下 datetime，<code>to_csv</code> 写出去再读回来就是字符串。忘了 <code>parse_dates</code>，<code>.dt</code> 访问器直接报 <code>AttributeError</code>（原文见上）；读的时候加上 <code>parse_dates=["order_time"]</code> 就恢复成 <code>datetime64[us]</code>。<b>「先看 dtype 再算」——<code>print(df.dtypes)</code> 只要一秒。</b></p>
+<h3>坑五：同月同涨 ≠ 因果 —— 11 月折扣最大、GMV 也最高</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print("11 月 GMV:", round(float(m.loc[pd.Period("2026-11"), "gmv"]), 2),
+      "| 平均折扣:", round(float(nov["discount"].mean()), 3),
+      "| 订单:", int(m.loc[pd.Period("2026-11"), "orders"]))</pre></div>
+<pre class="out act">11 月 GMV: 13063.03 | 平均折扣: 0.907 | 订单: 131</pre>
+<p><b>11 月 GMV 13,063.03 元、平均折扣 0.907、订单 131 单——三个数同时是全年最高/最小。</b>直觉会说「折扣拉动了 GMV」；但严格说，你只看到了<b>同一个月里两件事一起发生</b>：可能是折扣驱动，也可能 11 月有节日效应、也可能是 10 月被憋到 11 月才买。<b>证明因果需要对比/实验/更细的数据（比如往年同期、同款书不同折扣的销量）——没有这些，结论只能写「11 月大促与 GMV 峰值重合，建议……」而不是「折扣带来了 79% 的增长」。</b>数据分析和数据分析师的分界线，就在这句「能说到什么程度为止」。</p>
+</section>
+
+<section>
+  <h2><span class="n">11</span>八道练习（输出为本机实测，答案点开看）</h2>
+<p>接着在 <code>day47.ipynb</code> 里写（<code>wide / orders / valid / m / cat / ch / mem / ct / dd / uc / b2</code> 都还在内存里）。<b>每道题的参考答案都真实跑过并贴了输出</b>；先自己写，写完再点开。</p>
+<details><summary>练习 1 · 11 月 GMV 比 9 月高多少元？增长百分之几？</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(round(m.loc[pd.Period("2026-11"), "gmv"] - m.loc[pd.Period("2026-09"), "gmv"], 2),
+      f"{(m.loc[pd.Period('2026-11'), 'gmv'] / m.loc[pd.Period('2026-09'), 'gmv'] - 1):.1%}")</pre></div><pre class="out act">434.48 3.4%</pre></details>
+<details><summary>练习 2 · 客单价最高的类目是哪个、多少元</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(cat["aov"].idxmax(), cat["aov"].max())</pre></div><pre class="out act">计算机 116.34</pre></details>
+<details><summary>练习 3 · 取消率最高的渠道（订单级）</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>cc = orders.groupby("channel")["status"].apply(lambda s: round((s == "已取消").mean() * 100, 1))
+print(cc.idxmax(), cc.max())</pre></div><pre class="out act">Web 9.0</pre></details>
+<details><summary>练习 4 · 金卡人均 GMV 是普通会员的几倍</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(round(mem.loc["金卡", "gmv_per_user"] / mem.loc["普通", "gmv_per_user"], 2))</pre></div><pre class="out act">1.28</pre></details>
+<details><summary>练习 5 · 无折扣（discount=1.00）的明细行贡献了 GMV 的百分之多少</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(f"{dd.loc[1.0, 'gmv'] / gmv:.1%}")</pre></div><pre class="out act">50.4%</pre></details>
+<details><summary>练习 6 · 买过 10 单及以上的用户有多少人</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(int((uc &gt;= 10).sum()))</pre></div><pre class="out act">30</pre></details>
+<details><summary>练习 7 · 前 3 城的 GMV 占比合计</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(round(float(ct["share%"].head(3).sum()), 1))</pre></div><pre class="out act">47.7</pre></details>
+<details><summary>练习 8 · 断货 4 本书合计已经卖出多少件</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(int(b2.loc[b2["stock"] == 0, "sold"].sum()))</pre></div><pre class="out act">92</pre></details>
+</section>
+
+<section>
+  <h2><span class="n">12</span>笔记模板与验收标准</h2>
+<p><code>day47-note.md</code> 照骨架写，<b>5 条结论用你自己的话重写一遍</b>（改措辞不改数字）：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># D047 · 青柠书店 2026 销售分析
+
+## 口径（先写这一段）
+- GMV = status=="已完成" 的 amount 合计 = 100,816.70 元
+- 订单级（退款率/取消率/客单价分母）用 order_id 去重：1145 张，已完成 984
+- 金额单位：元；时间范围 2026-01-01 ~ 2026-11-28
+
+## KPI
+- GMV 100,816.70 | 订单 984 | 件数 1,620 | 客单价 102.46 | 买家 208
+- 退款率 7.8% | 取消率 6.3% | 复购率 58.7%
+
+## 三个最有意思的发现
+1. 10 月环比 -42.3%、11 月 +79.2%，11 月平均折扣 0.907 —— 我的解释：
+2. Web 占 10.3% 但取消率 9.0% 最高、客单价 90.72 最低 —— 我的解释：
+3. 金卡 26 人贡献 15.9% GMV，人均 616.40 vs 普通 480.46 —— 我的解释：
+
+## 五条简历结论（每条：结论 + 2 个数字 + 动作）
+1. ...
+2. ...
+3. ...
+4. ...
+5. ...
+
+## 我踩的坑 / 差点算错的数
+- 例：退款率按明细行算是 7.3%，按订单是 7.8%，我一开始用了______
+
+## 图表
+- output/monthly_gmv.png：11 根柱，峰值 11 月（13.1k），谷底 3 月（6.1k）</pre></div>
+<h3>验收标准：六条全过</h3>
+<ul class="task">
+<li><code>day47.ipynb</code> 从读宽表到 KPI、月度趋势、类目 / 渠道 / 用户会员 / 城市 / 折扣 / 库存八段全部跑通，输出与教材一致</li>
+<li><code>day47/output/monthly_gmv.png</code> 存在（11 根柱，11 月最高、3 月最低）</li>
+<li>能在 notebook 第一格 Markdown 里写出三条口径：GMV 只算已完成、订单级指标用 order_id 去重、客单价 = GMV ÷ 订单数</li>
+<li>能当场区分：退款率按订单 7.8% vs 按明细 7.3%、客单价 102.46 vs 误算 78.4——并说明为什么</li>
+<li><b><code>day47-note.md</code> 里 5 条结论写完</b>：每条都有结论 + 至少 2 个数字 + 1 条动作建议</li>
+<li>八道练习至少做完 6 道；能说出至少 1 个「数据提示了但不能证明因果」的例子（11 月折扣与峰值）</li>
+</ul>
+<div class="ok"><b>今天最值钱的一句话：</b>「<b>每个百分比背后都要有分母口径</b>——7.8% 还是 7.3%、102.46 还是 78.4，差的那一点就是专业和不专业的距离。」今天产出的五条结论，D049 写简历时会原样搬进去——先把数字和口径背熟。</div>
+<div class="purple"><b>明天 D048：Coze 与 Dify 双平台实操——搭一个上线可用的问答机器人。</b>把今天/昨天最熟的东西做成知识库：<b>青柠书店的购书规则、配送与退换货政策、会员权益</b>（教材会给一份现成的知识库文档），在 Coze 和 Dify 上各搭一遍「知识库 + 工作流 + 变量」，发布成一个能分享链接的机器人。这是里程碑 1 的第三个作品——前两个是 D007 的 CLI 小工具和 D042 的 todo-api。</div>
+</section>
+
+<footer>
+  <p>📌 D047 的产出在 <b><code>02_practice_and_note/day47/</code></b>：<b><code>day47.ipynb</code></b>、<b><code>output/monthly_gmv.png</code></b>、<b><code>day47-note.md</code></b>（含 5 条结论定稿）。</p>
+  <p>明天 D048：<b>Coze 与 Dify 低代码平台</b>——知识库搭建、工作流编排、变量与节点、发布渠道，两个平台都实操，产出一个上线的问答机器人。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

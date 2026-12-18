@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D045 学习包 · Pandas 入门与筛选查询</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.nb::before{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 045 · 第 7 周 · 星期三</div>
+  <h1>Pandas 入门：三张表、十组查询，把表筛明白</h1>
+  <p>「青柠书店」的三张 CSV 上场：books 60×8、customers 400×5、orders 1508×9，原始态里带着 7 类脏数据。今天只做一件事——把它原样读进来、看清结构、用 loc / iloc / 布尔过滤想筛哪行筛哪行。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🐼 pandas 3.1.2</span>    <span>🔎 loc / iloc / 布尔过滤</span>    <span>📝 10 组查询</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：先认表，再筛它</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:20</b><span>准备目录，跑 <code>make_shop_data.py</code> 生成三张 CSV（books / customers / orders），核对行数</span></div>
+<div class="tl"><b>0:20–0:55</b><span>Series 与 DataFrame：shape / dtypes / head / describe / value_counts，和 ndarray 逐条对照</span></div>
+<div class="tl"><b>0:55–1:20</b><span>读写：read_csv 六个常用参数、to_csv 必须 index=False、to_excel / read_excel</span></div>
+<div class="tl"><b>1:20–1:55</b><span>选数据：[] / loc / iloc / at / iat，切片含不含右端点</span></div>
+<div class="tl"><b>1:55–2:30</b><span>布尔过滤：条件组合 &amp; | ~，三个糖 isin / between / str.contains，还有 query()</span></div>
+<div class="tl"><b>2:30–3:35</b><span><b>十组筛选查询</b>（今天的交付，写进 <code>day45.ipynb</code>）</span></div>
+<div class="tl"><b>3:35–3:50</b><span>五个坑：链式赋值、and/or、NaN 比较、单双括号、看不见的空格</span></div>
+<div class="tl"><b>3:50–4:00</b><span>加练 8 道选做，写 <code>day45-note.md</code></span></div>
+</div>
+<div class="note"><b>今天的位置：</b>D043–D044 处理的是「一个数字矩阵」；从今天起处理的是「<b>带列名、每列类型不同、还有空值和脏值</b>的表格」。三大件（NumPy / Pandas / matplotlib）里，<b>Pandas 是后面数据分析、清洗、画图、甚至大模型喂数据都绕不开的那一个</b>。昨天已经在 Python 里装好了 <code>pandas 3.1.2</code>，今天不用再 <code>pip install</code>。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>原料：青柠书店的三张表（先跑一次生成器）</h2>
+<p><b>本节输出为本机实测</b>（Python 3.13 标准库 + 固定种子 <code>SEED=20261217</code>；纯标准库、不依赖第三方包，在你 Mac 上重跑会得到<b>逐字节一致</b>的三份 CSV，所以后面所有输出你都会拿到同一批数字）。</p>
+<p>在 <code>day45/</code> 下建好目录，把下面的生成器保存成 <code>make_shop_data.py</code>，然后在终端跑一次：</p>
+<div class="tree">day45/
+├── make_shop_data.py      ← 数据生成器（204 行，跑一次，不用读懂）
+├── data/
+│   ├── books.csv          60 行 × 8 列    图书档案
+│   ├── customers.csv      400 行 × 5 列   用户档案
+│   └── orders.csv         1508 行 × 9 列  订单明细（故意留了脏数据）
+├── output/                ← 今天 to_csv / to_excel 的落点
+├── day45.ipynb            ← 今天的 Notebook（自己新建）
+└── day45-note.md          ← 笔记</div>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day45
+python make_shop_data.py</pre></div>
+<pre class="out act">books.csv: 60 行
+customers.csv: 400 行
+orders.csv: 1508 行</pre>
+<p>跑完 <code>ls data/</code> 应该看到三个文件。<b>这三张表就是 D045–D047 全部三天共用的数据</b>——D046 清洗它、D047 分析它，别删。接下去三天都只读不写 <code>data/</code> 里的原始文件，所有产出都写到 <code>output/</code>。</p>
+<details><summary>make_shop_data.py 全文（204 行，点开复制，<b>不用读懂</b>）</summary><div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># -*- coding: utf-8 -*-
+"""固定种子生成「青柠书店」三张 CSV：books / customers / orders。
+
+重跑结果逐字节一致（seed 固定）；orders 里故意留了脏数据，D046 清洗。
+"""
+import csv
+import random
+from datetime import date, timedelta
+from pathlib import Path
+
+SEED = 20261217
+OUT = Path(__file__).resolve().parent
+
+rng = random.Random(SEED)
+
+# ── 1. 图书：7 类 60 本 ────────────────────────────────────────────
+TITLES = {
+    "计算机": ["代码里的世界", "零基础学算法", "Python 工程实践", "数据库入门课",
+              "操作系统漫谈", "网络是怎样连通的", "前沿架构笔记", "数据结构的九堂课",
+              "程序员的数学"],
+    "文学": ["山茶花开的时候", "旧城记事", "雨落江南", "远行的船", "冬日书店",
+            "纸上的星光", "风从海上来", "长街灯火", "南方来信"],
+    "经管": ["小店经营课", "定价的艺术", "增长的逻辑", "管理的常识", "财务入门十二讲",
+            "营销笔记", "供应链小史", "零售的细节", "个人商业模式"],
+    "心理": ["情绪说明书", "习惯的力量", "认识你自己", "压力管理课", "沟通的艺术",
+            "专注的练习", "幸福的常识", "决策的陷阱"],
+    "童书": ["会飞的蘑菇", "小熊的秋天", "月亮邮递员", "森林运动会", "一颗星星的旅行",
+            "云朵面包店", "小狐狸的雨伞", "恐龙博物馆"],
+    "历史": ["一座城的记忆", "丝路散记", "明代那些事", "近代风云录", "古人生活图鉴",
+            "地图上的中国", "帝国与商路", "时间的刻度"],
+    "科幻": ["火星来信", "深海信号", "时间褶皱", "星环之外", "最后一个观测者",
+            "量子花园", "月背基地", "平行站台", "银河邮差"],
+}
+CAT_PRICE = {"计算机": (59, 128), "文学": (39, 68), "经管": (45, 78), "心理": (42, 69),
+             "童书": (29, 59), "历史": (52, 89), "科幻": (45, 79)}
+AUTHORS = ["林知远", "周明川", "苏晚晴", "陈墨", "叶青禾", "许南乔", "沈一舟", "顾清和",
+           "唐小满", "江晚照", "陆行舟", "宋清欢", "程砚秋", "夏知微", "韩松", "白露",
+           "秦川", "方雨桐", "何思远", "温言", "谢云舒", "程越", "黎晓", "季白"]
+PUBLISHERS = ["青柠出版社", "知行书局", "远山出版", "木棉文化", "星图出版"]
+
+books = []
+bid = 0
+for cat, titles in TITLES.items():
+    lo, hi = CAT_PRICE[cat]
+    for t in titles:
+        bid += 1
+        price = round(rng.uniform(lo, hi) * 2) / 2          # 0.5 元步进
+        stock = rng.randint(8, 90)
+        if bid in (7, 23, 41, 56):                          # 断货
+            stock = 0
+        if bid in (3, 18, 33, 47, 60):                      # 高库存
+            stock = rng.randint(95, 130)
+        books.append({
+            "book_id": bid, "title": t, "author": rng.choice(AUTHORS),
+            "category": cat, "price": price,
+            "publish_year": rng.randint(2019, 2026), "stock": stock,
+            "publisher": rng.choice(PUBLISHERS),
+        })
+
+# ── 2. 用户：400 人 ────────────────────────────────────────────────
+CITIES = ["北京", "上海", "广州", "深圳", "杭州", "成都", "武汉", "西安", "南京", "重庆"]
+CITY_W = [0.17, 0.16, 0.11, 0.11, 0.09, 0.09, 0.07, 0.07, 0.07, 0.06]
+LEVELS = ["普通", "银卡", "金卡"]
+LEVEL_W = [0.60, 0.28, 0.12]
+
+customers = []
+for uid in range(1001, 1401):
+    customers.append({
+        "user_id": uid,
+        "nickname": f"书友{uid}",
+        "city": rng.choices(CITIES, weights=CITY_W)[0],
+        "register_date": (date(2025, 1, 1) + timedelta(days=rng.randint(0, 660))).isoformat(),
+        "member_level": rng.choices(LEVELS, weights=LEVEL_W)[0],
+    })
+
+# ── 3. 订单：1150 个订单，1500 行明细（每行 = 订单里的一本书）──────────
+N_ORDERS, N_ROWS = 1150, 1500
+MONTH_W = [0.07, 0.065, 0.075, 0.08, 0.085, 0.105, 0.09, 0.095, 0.11, 0.095, 0.13]
+CAT_W = {"计算机": 0.24, "文学": 0.22, "经管": 0.16, "心理": 0.11,
+         "科幻": 0.12, "童书": 0.08, "历史": 0.07}
+CATS = list(CAT_W)
+cat_books = {c: [b for b in books if b["category"] == c] for c in CATS}
+
+# 下单次数分布：重度 30 人 / 中度 70 人 / 轻度 250 人 / 沉默 50 人
+user_seq = []
+for u in customers[:30]:                     # 重度：每人 15–34 单
+    user_seq += [u] * rng.randint(15, 34)
+for u in customers[30:100]:                  # 中度：每人 3–6 单
+    user_seq += [u] * rng.randint(3, 6)
+for u in customers[100:350]:                 # 轻度：43% 买 1 单，12% 买 2 单
+    r = rng.random()
+    user_seq += [u] * (2 if r &lt; 0.12 else (1 if r &lt; 0.55 else 0))
+rng.shuffle(user_seq)
+assert len(user_seq) &gt;= N_ORDERS
+
+
+def pick_book():
+    cat = rng.choices(CATS, weights=[CAT_W[c] for c in CATS])[0]
+    return rng.choice(cat_books[cat])
+
+
+def pick_discount(month):
+    if month == 11:                          # 双 11
+        return rng.choices([1.0, 0.95, 0.9, 0.85, 0.8],
+                           [0.30, 0.15, 0.20, 0.20, 0.15])[0]
+    if month == 6:                           # 年中促
+        return rng.choices([1.0, 0.95, 0.9, 0.85], [0.35, 0.20, 0.25, 0.20])[0]
+    return rng.choices([1.0, 0.95, 0.9, 0.85], [0.50, 0.20, 0.18, 0.12])[0]
+
+
+def make_row(head, exclude=None):
+    b = pick_book()
+    while b["book_id"] == exclude:          # 同一订单的两行不撞同一本书
+        b = pick_book()
+    d = pick_discount(head["_month"])
+    q = rng.choices([1, 2, 3], [0.80, 0.15, 0.05])[0]
+    return {
+        "order_id": head["order_id"], "user_id": head["user_id"],
+        "book_id": b["book_id"], "quantity": q,
+        "unit_price": round(b["price"] * d, 2), "discount": d,
+        "order_time": head["order_time"], "channel": head["channel"],
+        "status": head["status"],
+    }
+
+
+heads = []
+for i in range(1, N_ORDERS + 1):
+    m = rng.choices(range(1, 12), weights=MONTH_W)[0]
+    d = rng.randint(1, 28)
+    hh, mm, ss = rng.randint(9, 22), rng.randint(0, 59), rng.randint(0, 59)
+    heads.append({
+        "order_id": f"O2026{i:04d}", "_month": m,
+        "user_id": user_seq[i - 1]["user_id"],
+        "order_time": f"2026-{m:02d}-{d:02d} {hh:02d}:{mm:02d}:{ss:02d}",
+        "channel": rng.choices(["App", "小程序", "Web"], [0.56, 0.31, 0.13])[0],
+        "status": rng.choices(["已完成", "已取消", "已退款"], [0.845, 0.075, 0.08])[0],
+    })
+
+orders = [make_row(h) for h in heads]                      # 1150 行
+for idx in rng.sample(range(N_ORDERS), N_ROWS - N_ORDERS):  # 350 单多一本书
+    orders.append(make_row(heads[idx], exclude=orders[idx]["book_id"]))
+rng.shuffle(orders)
+assert len(orders) == N_ROWS
+
+# ── 4. 注入脏数据（D046 的清洗对象）──────────────────────────────────
+pool = list(range(N_ROWS))
+rng.shuffle(pool)
+it = iter(pool)
+
+
+def take(n):
+    return [next(it) for _ in range(n)]
+
+
+for i in take(6):
+    orders[i]["channel"] = "APP"
+for i in take(4):
+    orders[i]["channel"] = "app"
+for i in take(4):
+    orders[i]["channel"] = " App"
+for i in take(5):
+    orders[i]["channel"] = "小程序 "
+for i in take(3):
+    orders[i]["channel"] = "WEB"
+for i in take(10):                          # 末尾带空格，strip 后还原
+    orders[i]["status"] = orders[i]["status"] + " "
+for i in take(25):
+    orders[i]["discount"] = ""
+for i, bad in zip(take(4), [1.5, 0, -0.1, 0.3]):
+    orders[i]["discount"] = bad
+for i, bad in zip(take(4), [0, -1, 0, -2]):
+    orders[i]["quantity"] = bad
+for i, bad in zip(take(3), [9999.0, 0.0, -9.9]):
+    orders[i]["unit_price"] = bad
+for i in take(60):                          # 斜杠、无前导零、无秒
+    t = orders[i]["order_time"]
+    y, mo, rest = t.split("-")[0], t.split("-")[1], t.split("-")[2]
+    d, hm = rest.split(" ")[0], rest.split(" ")[1][:5]
+    orders[i]["order_time"] = f"{y}/{int(mo)}/{int(d)} {hm}"
+for i in rng.sample(range(N_ROWS), 8):     # 8 条完全重复行
+    orders.append(dict(orders[i]))
+rng.shuffle(orders)
+
+# ── 5. 写文件 ─────────────────────────────────────────────────────
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def write_csv(name, rows):
+    with open(OUT / name, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+    print(f"{name}: {len(rows)} 行")
+
+
+# customers 也带一点脏：20 人城市缺失、25 人城市带前后空格
+for i in rng.sample(range(400), 20):
+    customers[i]["city"] = ""
+for i in rng.sample([j for j in range(400) if customers[j]["city"]], 25):
+    customers[i]["city"] = (" " + customers[i]["city"]) if i % 2 else (customers[i]["city"] + " ")
+
+write_csv("books.csv", books)
+write_csv("customers.csv", customers)
+write_csv("orders.csv", orders)</pre></div></details>
+<h3>三张表的字段（类型为实测的 <code>dtypes</code>，取值范围来自原始数据）</h3>
+<table>
+<tr><th>列</th><th>dtype</th><th>含义</th><th>取值 / 备注</th></tr>
+<tr><td><code>book_id</code></td><td>int64</td><td>图书编号</td><td>1–60，主键</td></tr>
+<tr><td><code>title</code></td><td>str</td><td>书名</td><td>60 个，无重复</td></tr>
+<tr><td><code>author</code></td><td>str</td><td>作者</td><td>24 位作者中的一位</td></tr>
+<tr><td><code>category</code></td><td>str</td><td>类目</td><td>7 类：计算机 9 / 文学 9 / 经管 9 / 科幻 9 / 心理 8 / 童书 8 / 历史 8</td></tr>
+<tr><td><code>price</code></td><td>float64</td><td>定价（元）</td><td>32.0–121.5，0.5 元步进</td></tr>
+<tr><td><code>publish_year</code></td><td>int64</td><td>出版年份</td><td>2019–2026</td></tr>
+<tr><td><code>stock</code></td><td>int64</td><td>库存</td><td>0–130；<b>book_id 7、23、41、56 四本断货</b></td></tr>
+<tr><td><code>publisher</code></td><td>str</td><td>出版社</td><td>5 家</td></tr>
+</table>
+<p><b>customers（400 人）</b></p>
+<table>
+<tr><th>列</th><th>dtype</th><th>含义</th><th>取值 / 备注</th></tr>
+<tr><td><code>user_id</code></td><td>int64</td><td>用户编号</td><td>1001–1400，主键</td></tr>
+<tr><td><code>nickname</code></td><td>str</td><td>昵称</td><td>书友1001 … 书友1400</td></tr>
+<tr><td><code>city</code></td><td>str</td><td>城市</td><td>10 城；<b>20 人缺失、25 人前后带空格</b></td></tr>
+<tr><td><code>register_date</code></td><td>str</td><td>注册日期</td><td>2025-01-01 起 660 天内；<b>现在是字符串，不是日期</b></td></tr>
+<tr><td><code>member_level</code></td><td>str</td><td>会员等级</td><td>普通 / 银卡 / 金卡</td></tr>
+</table>
+<p><b>orders（1508 行）</b></p>
+<table>
+<tr><th>列</th><th>dtype</th><th>含义</th><th>取值 / 备注</th></tr>
+<tr><td><code>order_id</code></td><td>str</td><td>订单号</td><td>O20260001–O20261150，共 1150 张订单</td></tr>
+<tr><td><code>user_id</code></td><td>int64</td><td>下单人</td><td>→ customers.user_id</td></tr>
+<tr><td><code>book_id</code></td><td>int64</td><td>买了哪本书</td><td>→ books.book_id</td></tr>
+<tr><td><code>quantity</code></td><td>int64</td><td>数量</td><td>正常 1–3；<b>4 条 ≤ 0（0、-1、0、-2）</b></td></tr>
+<tr><td><code>unit_price</code></td><td>float64</td><td>成交单价</td><td>= 定价 × 折扣；<b>3 条异常：9999.0 / 0.0 / -9.9</b></td></tr>
+<tr><td><code>discount</code></td><td>float64</td><td>折扣</td><td>正常 0.80–1.00；<b>25 条缺失、4 条异常：1.5 / 0 / -0.1 / 0.3</b></td></tr>
+<tr><td><code>order_time</code></td><td>str</td><td>下单时间</td><td><b>60 条是 <code>2026/8/28 09:36</code> 这种斜杠写法</b></td></tr>
+<tr><td><code>channel</code></td><td>str</td><td>下单渠道</td><td><b>8 种写法</b>：App / app / APP / “ App” / 小程序 / “小程序 ” / Web / WEB</td></tr>
+<tr><td><code>status</code></td><td>str</td><td>状态</td><td>已完成 / 已取消 / 已退款；<b>10 条末尾多一个空格</b></td></tr>
+</table>
+<div class="note"><b>三张表怎么连：</b><code>orders.user_id → customers.user_id</code>，<code>orders.book_id → books.book_id</code>。orders 是<b>明细表</b>：一行 = 「某人在某单里买了某本书、买了几本、成交价多少」。1150 张订单各有一行基础明细，其中 350 张订单有两行（两本书），再加上 8 条完全重复的行，一共 <b>1150 + 350 + 8 = 1508 行</b>——这三个数对得上，说明表没读丢也没读多。</div>
+<div class="warn"><b>今天不要洗数据。</b>D045 的任务是「原样读进来 + 筛得出来」。看到 -9.9 的单价、末尾带空格的“已完成”，先记下来别动手——原始态是 D046「清洗前后对比」的基线和证据，今天洗了，明天的清洗报告就没得对比了。</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Series 与 DataFrame：pandas 里的两种容器</h2>
+<p><b>本节输出为本机实测</b>（pandas 3.1.2 / Python 3.13；输出统一用 <code>print(...to_string())</code> 打成纯文本，你在 Notebook 里直接写 <code>books.head(3)</code> 会渲染成带样式的表格，<b>内容逐格一样</b>）。</p>
+<p>第一段代码永远长这样：读表，看形状。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import pandas as pd
+
+books = pd.read_csv("data/books.csv")
+customers = pd.read_csv("data/customers.csv")
+orders = pd.read_csv("data/orders.csv")
+
+print(pd.__version__)
+print(books.shape, customers.shape, orders.shape)</pre></div>
+<pre class="out act">3.1.2
+(60, 8) (400, 5) (1508, 9)</pre>
+<p><code>shape</code> 结尾的元组就是「<b>行数 × 列数</b>」。三张表的行数和生成器打印的三行一一对上，说明 <code>data/</code> 里就是那三份文件。</p>
+<p>看前三行（每张表各看一次，<b>重点看 orders 第 0 行</b>）：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(books.head(3).to_string())</pre></div>
+<pre class="out act">   book_id        title author category  price  publish_year  stock publisher
+0        1       代码里的世界    程砚秋      计算机   64.5          2019     50      远山出版
+1        2       零基础学算法    陆行舟      计算机   85.0          2019     12     青柠出版社
+2        3  Python 工程实践     秦川      计算机   84.5          2023    119      星图出版</pre>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(customers.head(3).to_string())</pre></div>
+<pre class="out act">   user_id nickname city register_date member_level
+0     1001   书友1001   成都    2025-02-17           普通
+1     1002   书友1002   武汉    2025-01-17           普通
+2     1003   书友1003   南京    2025-04-01           普通</pre>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(orders.head(3).to_string())</pre></div>
+<pre class="out act">    order_id  user_id  book_id  quantity  unit_price  discount           order_time channel status
+0  O20260401     1021       51         1        -9.9      0.95  2026-11-06 18:09:33     小程序    已完成
+1  O20261130     1028       17         2        58.5      0.90  2026-09-23 21:23:21     小程序    已退款
+2  O20260278     1054        5         1        76.5      1.00  2026-03-14 18:42:52     小程序    已完成</pre>
+<p><b>第一行 <code>unit_price</code> 就是 <code>-9.9</code>。</b>pandas 不会替你拦住它，也不会报警——真实数据就这样，读取层永远「照单全收」，<b>发现问题靠你自己看 <code>head()</code>、<code>describe()</code>，然后到 D046 处理</b>。</p>
+<h3>NumPy 与 Pandas 逐条对照</h3>
+<table>
+<tr><th></th><th>NumPy</th><th>Pandas</th></tr>
+<tr><td>一维结构</td><td><code>ndarray</code>，shape <code>(n,)</code></td><td><b>Series</b> = 值 + <b>index</b>（带标签的一列）</td></tr>
+<tr><td>二维结构</td><td><code>ndarray</code>，shape <code>(n, m)</code></td><td><b>DataFrame</b> = 多个 Series 按列拼起来，有 <b>index（行号）+ columns（列名）</b></td></tr>
+<tr><td>元素类型</td><td>整个数组<b>同一个</b> dtype</td><td><b>每一列各自一个</b> dtype（整数列 int64、价格列 float64、文字列 str）</td></tr>
+<tr><td>取一列</td><td><code>a[:, 0]</code></td><td><code>df["列名"]</code> → 得到 Series</td></tr>
+<tr><td>取多列</td><td><code>a[:, [0, 2]]</code></td><td><code>df[["列1", "列2"]]</code> → 得到 DataFrame（<b>双层方括号</b>）</td></tr>
+<tr><td>取行</td><td><code>a[0:2]</code></td><td><code>df.loc[行标签, 列标签]</code> / <code>df.iloc[行号, 列号]</code></td></tr>
+<tr><td>过滤</td><td><code>a[a &gt; 3]</code></td><td><code>df[df["列"] &gt; 3]</code>（一模一样）</td></tr>
+</table>
+<h3>每列一个 dtype：<code>dtypes</code></h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(books.dtypes.to_string())</pre></div>
+<pre class="out act">book_id           int64
+title               str
+author              str
+category            str
+price           float64
+publish_year      int64
+stock             int64
+publisher           str</pre>
+<p><b>看到 <code>str</code> 不是 <code>object</code> 别慌</b>：pandas 3 起字符串列默认就是 <code>str</code>（StringDtype），老教材里的 <code>object</code> 是 pandas 2 及以前的显示。<b><code>title</code>、<code>category</code> 这些列能做 <code>.str.xxx</code> 字符串方法，就是因为这个 dtype。</b>另外注意 <code>price</code> 是 float64（有 64.5 这种半元价），<code>book_id / publish_year / stock</code> 是 int64。</p>
+<h3>两把尺子：<code>describe()</code> 看数值，<code>value_counts()</code> 看类别</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(books["price"].describe().round(2).to_string())</pre></div>
+<pre class="out act">count     60.00
+mean      63.36
+std       18.39
+min       32.00
+25%       53.00
+50%       60.00
+75%       72.38
+max      121.50</pre>
+<p><code>books["price"]</code> 是一个 <b>Series</b>；<code>describe()</code> 对数值列给出 8 个数：count（非空个数）60、mean 63.36、std 18.39、min 32、四分位 53 / 60 / 72.38、max 121.5。<b>以后拿到任何数值列，第一件事就是 describe 一遍</b>：min/max 离群、count 少于行数 = 有缺失，一眼就能看出来。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(books["category"].value_counts().to_string())</pre></div>
+<pre class="out act">category
+计算机    9
+文学     9
+经管     9
+科幻     9
+心理     8
+童书     8
+历史     8</pre>
+<p><code>value_counts()</code> 是<b>按类别计数、从多到少排</b>（并列的按出现先后）。第一行 <code>category</code> 是这列的名字（Series 的 name）。9+9+9+9+8+8+8 = 60，对上了。</p>
+<h3>Series：带标签的一列</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>s = pd.Series([3, 1, 4, 1, 5], index=list("abcde"), name="votes")
+print(s.to_string())
+print(s["c"], s.mean(), s.max(), s.idxmax())
+print(s[s &gt; 2].to_dict())
+print((s * 10).tolist())</pre></div>
+<pre class="out act">a    3
+b    1
+c    4
+d    1
+e    5
+4 2.8 5 e
+{'a': 3, 'c': 4, 'e': 5}
+[30, 10, 40, 10, 50]</pre>
+<ul>
+<li><b>值 + index</b>：左边 <code>a–e</code> 是 index（标签），右边是值。不写 <code>index=</code> 就默认 0,1,2…（RangeIndex）。</li>
+<li><b>取值</b>：<code>s["c"]</code> 按标签取到 <code>4</code>；<code>s.mean()</code> 2.8、<code>s.max()</code> 5、<code>s.idxmax()</code> 返回最大值的<b>标签</b> <code>e</code>。</li>
+<li><b>过滤和算术跟 NumPy 一样</b>：<code>s[s &gt; 2]</code> 得到 a、c、e 三行；<code>s * 10</code> 每个值乘 10，<b>向量化，不用循环</b>——D044 的思维直接搬过来。</li>
+<li><b>和 ndarray 的区别只有一条：Series 多了个 index。</b>各种统计方法（sum / mean / std / min / max / idxmax / value_counts / describe）它都有。</li>
+</ul>
+<div class="note"><b>DataFrame 是什么？</b>就是「一张表」＝ 若干个<b>共享同一个 index 的 Series</b> 并排。所以：<code>books["price"]</code> 取出一列还是 Series（还能 <code>.describe()</code>）；<code>books[["price", "stock"]]</code> 取两列就升成 DataFrame。<b>「取一列是 Series，取多列是 DataFrame」——这两个东西的方法不完全通用</b>，后面报错多半源于此。</div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>读写：read_csv 的六个参数，to_csv 的一个 index=False</h2>
+<p><b>本节输出均为本机实测。</b>读文件你已经会了 <code>pd.read_csv("data/books.csv")</code>，这里只补「常用的几种改法」和「写回去的两个坑」。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>sub = pd.read_csv("data/books.csv", usecols=["title", "price"], nrows=5)
+print(sub.to_string())
+print(sorted(books["category"].unique().tolist()))</pre></div>
+<pre class="out act">         title  price
+0       代码里的世界   64.5
+1       零基础学算法   85.0
+2  Python 工程实践   84.5
+3       数据库入门课  114.0
+4       操作系统漫谈   76.5
+['历史', '心理', '文学', '科幻', '童书', '经管', '计算机']</pre>
+<p><code>usecols</code> 只读需要的列，<code>nrows</code> 只读前几行——<b>表有几百万行时，先 <code>nrows=5</code> 看一下表头再用 usecols 挑列</b>，别上来就全读。<code>unique()</code> 去重，<code>sorted()</code> 排完序得到类目清单。</p>
+<table>
+<tr><th>参数</th><th>作用</th><th>什么时候用</th></tr>
+<tr><td><code>sep</code></td><td>分隔符，默认 <code>,</code></td><td>TSV 文件写 <code>sep="\t"</code></td></tr>
+<tr><td><code>usecols=[...]</code></td><td>只读指定的列</td><td>列很多、只需要其中几列</td></tr>
+<tr><td><code>nrows=N</code></td><td>只读前 N 行</td><td>大表先探一眼表头</td></tr>
+<tr><td><code>dtype={"列": "int64"}</code></td><td>强制指定某列类型</td><td>编号/手机号别被当成数字（避免丢前导零）</td></tr>
+<tr><td><code>parse_dates=["列"]</code></td><td>读入时直接解析成日期</td><td>时间列；格式不统一就留给 D046 的 <code>to_datetime(format="mixed")</code></td></tr>
+<tr><td><code>na_values=["列值"]</code></td><td>把某些字符当缺失值</td><td>数据里用 <code>-</code> / <code>N/A</code> / <code>无</code> 表示空</td></tr>
+<tr><td><code>encoding</code></td><td>文件编码，默认 utf-8</td><td>Windows 存的 CSV 常是 <code>gbk</code>；带 BOM 的用 <code>utf-8-sig</code></td></tr>
+<tr><td><code>index_col</code></td><td>把某列当行索引</td><td>省掉 <code>set_index</code></td></tr>
+</table>
+<h3>写回去：<code>to_csv</code> 一律带 <code>index=False</code></h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>from pathlib import Path
+Path("output").mkdir(exist_ok=True)
+
+books.to_csv("output/books_copy.csv", index=False)
+back = pd.read_csv("output/books_copy.csv")
+print(back.shape)</pre></div>
+<pre class="out act">(60, 8)</pre>
+<p>写出去再读回来，形状还是 (60, 8)——<b>规规矩矩</b>。再看省掉 <code>index=False</code> 会发生什么：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>books.head(2).to_csv("output/books_default.csv")
+print(open("output/books_default.csv", encoding="utf-8").readline().strip())</pre></div>
+<pre class="out act">,book_id,title,author,category,price,publish_year,stock,publisher</pre>
+<p><b>最前面多了一个逗号。</b>因为不写 <code>index=False</code>，pandas 会把行号 0,1,2… 当成一列无名索引写进去，表头就变成 <code>,book_id,...</code>；下次 <code>read_csv</code> 读回来会多出一列 <code>Unnamed: 0</code>，后面所有「列数对不上」的怪事都是它引起的。<b>写 CSV 就记住三个字：index=False。</b></p>
+<div class="note"><b>要拿 Excel 双击打开中文 CSV？</b>加一个参数：<code>df.to_csv("xx.csv", index=False, encoding="utf-8-sig")</code>。<code>utf-8-sig</code> 会在文件开头写 3 个字节的 BOM（<code>EF BB BF</code>），Windows 上的 Excel 靠它认出 UTF-8，中文不乱码；pandas 自己读回来会自动去掉 BOM，列名还是 <code>book_id</code>（实测证实，不是 <code>\ufeffbook_id</code>）。</div>
+<h3>Excel：<code>to_excel</code> / <code>read_excel</code></h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>books.to_excel("output/books.xlsx", index=False)
+x = pd.read_excel("output/books.xlsx")
+print(x.shape, list(x.columns)[:2])</pre></div>
+<pre class="out act">(60, 8) ['book_id', 'title']</pre>
+<p>用法和 CSV 完全对称；底层引擎是 <code>openpyxl</code>（D043 装 <code>jupyterlab</code> 时一起装好了，没装就 <code>python -m pip install openpyxl</code>）。Excel 里如果有多个 sheet，用 <code>pd.read_excel("x.xlsx", sheet_name="Sheet1")</code> 指定。<b>日常传数据优先 CSV：纯文本、能 diff、不挑软件。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>选数据：[] / loc / iloc / at / iat 各管一段</h2>
+<p><b>本节输出均为本机实测。</b>选数据只有两件事：<b>选列</b>和<b>选行</b>。选列用 <code>[]</code>，选行用 <code>loc</code>（按标签）或 <code>iloc</code>（按位置），单点取值用 <code>at</code> / <code>iat</code>。</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(books["title"].head(3).tolist())
+print(books[["title", "price"]].head(3).to_string())
+print(books.loc[0, "title"], "|", books.iloc[0, 0], "|", books.at[0, "title"], "|", books.iat[0, 0])</pre></div>
+<pre class="out act">['代码里的世界', '零基础学算法', 'Python 工程实践']
+         title  price
+0       代码里的世界   64.5
+1       零基础学算法   85.0
+2  Python 工程实践   84.5
+代码里的世界 | 1 | 代码里的世界 | 1</pre>
+<ul>
+<li><code>books["title"]</code> → 一列，<b>Series</b>；</li>
+<li><code>books[["title", "price"]]</code> → 两列，<b>DataFrame</b>（<b>里面再套一层方括号</b>，等于传了个列名列表）；</li>
+<li><code>books.loc[0, "title"]</code> 与 <code>books.at[0, "title"]</code> 都是「第 0 行、title 列」→ 同一个值；<code>.at</code> 只取单点、略快，读代码时意图更明确。</li>
+</ul>
+<h3>行切片：<code>iloc</code> 是位置（不含右端），<code>loc</code> 是标签（含右端）</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(books.iloc[:2, :3].to_string())
+print(books.iloc[3:6, 0:2].to_string())
+print(books.loc[0:2, "title"].tolist())
+print(books.iloc[0:2, 0].tolist())</pre></div>
+<pre class="out act">   book_id   title author
+0        1  代码里的世界    程砚秋
+1        2  零基础学算法    陆行舟
+   book_id     title
+3        4    数据库入门课
+4        5    操作系统漫谈
+5        6  网络是怎样连通的
+['代码里的世界', '零基础学算法', 'Python 工程实践']
+[1, 2]</pre>
+<p><b>同一句 <code>0:2</code>，两种结果：</b><code>books.loc[0:2, "title"]</code> 给了 <b>3 本</b>（第 0、1、2 行，<span style="color:#b91c1c"><b>含右端</b></span>）；<code>books.iloc[0:2, 0]</code> 给了 <b>2 个</b>（第 0、1 行，<span style="color:#0f766e"><b>不含右端</b></span>，和 Python 列表切片一样）。<b>这是新手最高频的 off-by-one：结果明明对、就是少一行/多一行，回来看一眼是不是把 loc 和 iloc 用反了。</b></p>
+<h3>把条件塞进 <code>loc</code>：行条件 + 列清单，才是日常主力</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(books.loc[books["price"] &gt; 100, ["title", "price"]].to_string())
+print("共", int((books["price"] &gt; 100).sum()), "本")</pre></div>
+<pre class="out act">      title  price
+3    数据库入门课  114.0
+7  数据结构的九堂课  121.5
+8    程序员的数学  108.0
+共 3 本</pre>
+<p><code>books["price"] &gt; 100</code> 是一个由 True/False 组成的 Series（叫<b>布尔掩码</b>）；<code>.sum()</code> 把 True 当 1 数，得到 3。<code>books.loc[掩码, ["title", "price"]]</code> 读作「<b>取满足条件的行，只要这两列</b>」——这个形状会贯穿整个 D045 到 D047。</p>
+<h3>设置索引：<code>set_index</code></h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>idx = books.set_index("title")
+print(idx.loc["银河邮差", "price"], idx.loc["银河邮差", "stock"], idx.index.name)</pre></div>
+<pre class="out act">64.0 121 title</pre>
+<p><code>set_index("title")</code> 返回一个<b>新 DataFrame</b>（原 <code>books</code> 不变），行标签变成书名，之后可以 <code>idx.loc["银河邮差", "price"]</code> 按书名取值。想变回去用 <code>reset_index()</code>。<b>主键（book_id、order_id）保持普通列最省心，要按名字查时再临时 set_index。</b></p>
+<table>
+<tr><th>写法</th><th>选什么</th><th>返回</th><th>右端点</th></tr>
+<tr><td><code>df["列"]</code></td><td>一列</td><td>Series</td><td>—</td></tr>
+<tr><td><code>df[["列1", "列2"]]</code></td><td>多列</td><td>DataFrame</td><td>—</td></tr>
+<tr><td><code>df[:3]</code></td><td>前 3 行（位置）</td><td>DataFrame</td><td>不含</td></tr>
+<tr><td><code>df.loc[标签, 列]</code></td><td>按标签</td><td>单值 / 行 / 表</td><td><b>含</b></td></tr>
+<tr><td><code>df.iloc[行号, 列号]</code></td><td>按位置</td><td>单值 / 行 / 表</td><td><b>不含</b></td></tr>
+<tr><td><code>df.at[标签, 列]</code></td><td>单个值（最快）</td><td>标量</td><td>—</td></tr>
+<tr><td><code>df.iat[行号, 列号]</code></td><td>单个值（最快）</td><td>标量</td><td>—</td></tr>
+</table>
+</section>
+
+<section>
+  <h2><span class="n">5</span>布尔过滤：条件怎么写，三个糖和 query()</h2>
+<p><b>本节输出均为本机实测。</b>过滤数据就是「写出一个布尔掩码，丢给 <code>df.loc[掩码, 列清单]</code>」。条件稍复杂一点就容易写错，这一节把写法一次讲清。</p>
+<h3>多个条件：<code>&amp;</code> <code>|</code> <code>~</code>，每个条件外面必须带括号</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>m = (books["category"] == "计算机") &amp; (books["price"] &gt; 70)
+print("计算机且&gt;70:", int(m.sum()))
+print("计算机或科幻:", int(((books["category"] == "计算机") | (books["category"] == "科幻")).sum()))
+print("不是计算机:", int((~(books["category"] == "计算机")).sum()))</pre></div>
+<pre class="out act">计算机且&gt;70: 7
+计算机或科幻: 18
+不是计算机: 51</pre>
+<p><code>&amp;</code> 且、<code>|</code> 或、<code>~</code> 非——<b>和 NumPy 一模一样</b>（D044 写过 <code>(a&gt;3) &amp; (a&lt;10)</code>）。对一下数：计算机 9 本里价格 &gt; 70 的有 7 本；计算机 9 + 科幻 9 = 18 本；60 − 9 = 51 本。</p>
+<p>但如果你手滑写成 <code>and</code>：</p>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>books[(books["price"] &gt; 100) and (books["stock"] &gt; 50)]</pre></div>
+<pre class="out act">ValueError: The truth value of a Series is ambiguous. Use a.empty, a.item(), a.any() or a.all().</pre>
+<p><b>报错原文记住这一句 <code>The truth value of a Series is ambiguous</code>——以后一看到它，不用查，就是把 <code>and/or/not</code> 写在了 Series 上。</b>原因 D044 讲过：<code>and</code> 要逐个元素问「这个 Series 是真还是假」，pandas 不知道你想问整体还是逐元素，干脆报错。Python 里 <code>and/or/not</code> 只干一件事：给标量做短路求值；<b>数组/Series 的逐元素逻辑只能 <code>&amp; | ~</code></b>。</p>
+<h3>三个糖：<code>isin</code> / <code>between</code> / <code>str.contains</code></h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print("取消或退款的明细行:", int(orders["status"].str.strip().isin(["已取消", "已退款"]).sum()))
+print("discount 缺失:", int(orders["discount"].isna().sum()), "| 不缺:", int(orders["discount"].notna().sum()))
+print("城市缺失:", int(customers["city"].isna().sum()))
+print(books.loc[books["title"].str.startswith("小"), "title"].tolist())</pre></div>
+<pre class="out act">取消或退款的明细行: 210
+discount 缺失: 25 | 不缺: 1483
+城市缺失: 20
+['小店经营课', '小熊的秋天', '小狐狸的雨伞']</pre>
+<table>
+<tr><th>写法</th><th>等价于</th><th>注意</th></tr>
+<tr><td><code>s.isin(["A", "B"])</code></td><td><code>(s == "A") | (s == "B")</code></td><td>列表里可以放任意多个值；<b>精确匹配</b>，空格大小写都算</td></tr>
+<tr><td><code>s.between(50, 80)</code></td><td><code>(s &gt;= 50) &amp; (s &lt;= 80)</code></td><td><b>两端都含</b>；改含不含用 <code>inclusive="left"</code> 等</td></tr>
+<tr><td><code>s.str.contains("数据")</code></td><td>子串包含</td><td><b>默认按正则</b>：<code>.</code> <code>*</code> <code>(</code> 要先 <code>regex=False</code> 或转义</td></tr>
+<tr><td><code>s.str.startswith("小")</code></td><td>以…开头</td><td>还有 <code>endswith</code>、<code>len()</code>、<code>lower()</code>、<code>strip()</code></td></tr>
+<tr><td><code>s.isna()</code> / <code>s.notna()</code></td><td>缺失 / 不缺失</td><td><code>s == np.nan</code> <b>永远为空</b>，判断缺失只能用 isna</td></tr>
+<tr><td><code>s.dt.month == 11</code></td><td>日期的月份</td><td>前提是这一列先 <code>to_datetime</code>（第 9 题）</td></tr>
+<tr><td><code>df.query("A == 1 and B &gt; 2")</code></td><td><code>df[(df.A == 1) &amp; (df.B &gt; 2)]</code></td><td>字符串里可以写 <code>and</code>、不用加括号；列名含空格要反引号</td></tr>
+</table>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(books.query("category == '计算机' and price &gt; 100")[["title", "price"]].to_string())</pre></div>
+<pre class="out act">      title  price
+3    数据库入门课  114.0
+7  数据结构的九堂课  121.5
+8    程序员的数学  108.0</pre>
+<p><code>query()</code> 把条件写成一句可读的字符串，和上面第 4 节 <code>loc</code> 过滤出来的是同样 3 本。<b>条件短用掩码，条件长（三四个字段）用 query 更不容易少括号。</b></p>
+<div class="note"><b>字符串列有三套方法，别混：</b><code>s.isin([...])</code> 是「值是不是列表里的某一个」（Series 级）；<code>s.str.contains(...)</code> 是「子串/正则」（<code>.str</code> 之后才是字符串方法）；<code>s.str.strip()</code> 是「去掉首尾空格」。而 <code>s.str.strip().isin([...])</code> 是两个糖叠起来——第 7 题就靠它。</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>十组筛选查询（今天的交付）</h2>
+<p><b>下面十组的每一条输出都是本机实测</b>（三张 CSV 的原始态 + pandas 3.1.2）。<b>做题方式：先只看题目、自己在 <code>day45.ipynb</code> 里写，写出来再点开对照。</b>直接看答案等于没做——筛选题<b>几乎不报错</b>，条件少写一个括号只会安静地少几行。</p>
+<ul class="task">
+<li>1. <code>books</code>：计算机类里库存 ≥ 50 的书，按价格从高到低，只要 title / price / stock</li>
+<li>2. <code>books</code>：书名里含「数据」的书，只要 title / author / price</li>
+<li>3. <code>books</code>：经管类、价格在 50–80 元之间，库存最多的前 5 本</li>
+<li>4. <code>books</code>：断货（stock = 0）或高库存（stock ≥ 100）的书，按库存从高到低</li>
+<li>5. <code>books</code>：计算机或科幻类、2023 年及以后出版、价格低于 70 的书</li>
+<li>6. <code>orders</code>：数量（quantity）最大的 10 行，看 order_id / book_id / quantity / unit_price / discount</li>
+<li>7. <code>orders</code>：status 有哪几种取值、各多少行？再数「已取消或已退款」的明细行——<b>这里第一次撞见脏数据</b></li>
+<li>8. <code>orders</code>：折扣低于 0.9 且数量 ≥ 2 的行里，单价最高的 10 行；一共多少行符合条件</li>
+<li>9. <code>orders</code>：把 order_time 转成日期后，11 月的订单有多少行、其中已完成多少；再看每个月的行数分布</li>
+<li>10. <code>customers</code>：一线城市（北京 / 上海 / 广州 / 深圳）的金卡会员有几人，列前 10 位</li>
+</ul>
+<h3>查询 1 · 计算机类、库存 ≥ 50，按价格从高到低</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>t1 = books.loc[(books["category"] == "计算机") &amp; (books["stock"] &gt;= 50),
+               ["title", "price", "stock"]].sort_values("price", ascending=False)
+print(len(t1))
+print(t1.to_string(index=False))</pre></div><pre class="out act">5
+      title  price  stock
+   数据结构的九堂课  121.5     59
+     程序员的数学  108.0     80
+   网络是怎样连通的   98.5     89
+Python 工程实践   84.5    119
+     代码里的世界   64.5     50</pre><p><b>读法：</b><code>.loc[行条件, 列清单]</code> 先切出 5 行 3 列，再 <code>.sort_values("price", ascending=False)</code> 按价格降序；<code>to_string(index=False)</code> 不显示 0,1,2 行号。<b>9 本计算机里 4 本被 stock ≥ 50 筛掉（库存 12 的那本最典型）。</b></p></details>
+<h3>查询 2 · 书名里含「数据」</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>t2 = books.loc[books["title"].str.contains("数据"), ["title", "author", "price"]]
+print(len(t2))
+print(t2.to_string(index=False))</pre></div><pre class="out act">2
+   title author  price
+  数据库入门课    程砚秋  114.0
+数据结构的九堂课    林知远  121.5</pre><p><code>str.contains("数据")</code> 是子串匹配（默认正则，这里没有特殊字符）。2 本：一本在计算机类，另一本是书名带「数据」的计算机书——所以别想当然用类目代替书名。</p></details>
+<h3>查询 3 · 经管类、50–80 元，库存最多的 5 本</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>cond = (books["category"] == "经管") &amp; books["price"].between(50, 80)
+t3 = books.loc[cond, ["title", "price", "stock"]].nlargest(5, "stock")
+print(len(t3), "| 符合条件的共", int(cond.sum()))
+print(t3.to_string(index=False))</pre></div><pre class="out act">5 | 符合条件的共 9
+title  price  stock
+增长的逻辑   54.5     87
+零售的细节   56.5     87
+定价的艺术   60.5     59
+小店经营课   55.5     46
+ 营销笔记   68.0     22</pre><p><code>between(50, 80)</code> 两端都含；<code>nlargest(5, "stock")</code> 取最大 5 行（等价于 <code>sort_values("stock", ascending=False).head(5)</code>，但少排一次）。9 本经管里 9 本都落在 50–80？——看输出「共 9」，也就是经管定价区间本来就都在这个价位，<b>条件没筛掉人</b>。注意 87 并列的那两本顺序可能互换。</p></details>
+<h3>查询 4 · 断货或高库存</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>t4 = books.loc[(books["stock"] == 0) | (books["stock"] &gt;= 100), ["title", "category", "stock"]]
+print(len(t4))
+print(t4.sort_values("stock", ascending=False).to_string(index=False))</pre></div><pre class="out act">9
+      title category  stock
+      近代风云录       历史    130
+      专注的练习       心理    123
+       银河邮差       科幻    121
+Python 工程实践      计算机    119
+       南方来信       文学    106
+    财务入门十二讲       经管      0
+     前沿架构笔记      计算机      0
+      云朵面包店       童书      0
+    最后一个观测者       科幻      0</pre><p>9 本 = 5 本高库存 + 4 本断货（book_id 7 / 23 / 41 / 56）。<b>别写 <code>or</code>，别忘括号</b>；<code>|</code> 两侧各是一个完整的比较，哪怕左边已经加了括号。</p></details>
+<h3>查询 5 · 计算机或科幻、2023 年及以后、低于 70 元</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>t5 = books.loc[books["category"].isin(["计算机", "科幻"])
+               &amp; (books["publish_year"] &gt;= 2023)
+               &amp; (books["price"] &lt; 70),
+               ["title", "category", "publish_year", "price"]].sort_values(["publish_year", "price"])
+print(len(t5))
+print(t5.to_string(index=False))</pre></div><pre class="out act">4
+title category  publish_year  price
+ 银河邮差       科幻          2024   64.0
+ 星环之外       科幻          2025   56.5
+ 平行站台       科幻          2025   65.0
+ 月背基地       科幻          2026   66.0</pre><p><code>isin(["计算机", "科幻"])</code> 比两个 <code>==</code> 用 <code>|</code> 连短得多；三个条件各占一行、各自带括号。<b>结果 4 本全是科幻</b>——计算机 2023 年以后的书价格都过 70 了。<code>sort_values(["publish_year", "price"])</code> 按两列排序：先年份升序，同年份再比价格。</p></details>
+<h3>查询 6 · 数量最大的 10 行（并列怎么处理）</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>t6 = orders.nlargest(10, "quantity")[["order_id", "book_id", "quantity", "unit_price", "discount"]]
+print(t6.to_string(index=False))
+print("quantity &gt;= 3 的行:", int((orders["quantity"] &gt;= 3).sum()))</pre></div><pre class="out act"> order_id  book_id  quantity  unit_price  discount
+O20260375       10         3       56.52      0.95
+O20260356       41         3       48.60      0.90
+O20260470       33         3       45.60      0.95
+O20261078        1         3       64.50      1.00
+O20260203       35         3       48.50      1.00
+O20260516       26         3       56.50      1.00
+O20260346       53         3       79.00      1.00
+O20260740        5         3       76.50      1.00
+O20260369       19         3       47.17      0.85
+O20261087       25         3       63.00      1.00
+quantity &gt;= 3 的行: 76</pre><p><b>看出来了没：<code>quantity</code> 最大值就是 3，一共有 76 行都是 3，<code>nlargest(10)</code> 只从这 76 行里取了 10 行。</b>本机换进程连跑 3 次结果都一致，但 <b>pandas 的 API 并不承诺并列行取哪几行、按什么先后</b>——换版本、换数据就可能换人。<b>「TOP N 遇到并列」是数据分析的经典坑</b>：要可复现就加第二排序键 <code>sort_values(["quantity", "order_id"], ascending=[False, True]).head(10)</code>，给每一行排出唯一位置。</p></details>
+<h3>查询 7 · 订单状态分布 —— 第一次撞见脏数据</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(orders["status"].map(repr).value_counts().to_string())
+print("isin:", int(orders["status"].isin(["已取消", "已退款"]).sum()))
+print("strip 后:", int(orders["status"].str.strip().isin(["已取消", "已退款"]).sum()))</pre></div><pre class="out act">status
+'已完成'     1290
+'已退款'      111
+'已取消'       97
+'已完成 '       8
+'已退款 '       1
+'已取消 '       1
+isin: 208
+strip 后: 210</pre><p><b>看 <code>repr</code> 的引号：<code>'已完成'</code> 和 <code>'已完成 '</code> 在 pandas 眼里是两个值。</b>10 行状态的末尾多了一个空格，肉眼看不出来，<code>value_counts()</code> 却把它们单列成三行。于是 <code>isin(["已取消", "已退款"])</code> 只数到 208 行，先 <code>.str.strip()</code> 再 isin 得到 210 行——<b>差了 2 行（带空格的已退款 1 行 + 已取消 1 行）</b>。这就是「先清洗再统计」的理由，也是 D046 的第一刀之一。</p></details>
+<h3>查询 8 · 折扣低于 0.9 且数量 ≥ 2，单价最高的 10 行</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>cond = (orders["discount"] &lt; 0.9) &amp; (orders["quantity"] &gt;= 2)
+t8 = orders.loc[cond].nlargest(10, "unit_price")[["order_id", "unit_price", "discount", "quantity"]]
+print(len(t8), "| 符合条件共", int(cond.sum()))
+print(t8.to_string(index=False))</pre></div><pre class="out act">10 | 符合条件共 37
+ order_id  unit_price  discount  quantity
+O20260469       91.80      0.85         2
+O20260234       72.25      0.85         3
+O20260065       71.83      0.85         2
+O20261062       71.83      0.85         2
+O20260680       65.88      0.85         2
+O20260616       65.88      0.85         2
+O20260633       65.02      0.85         2
+O20260167       65.02      0.85         2
+O20260694       62.00      0.80         2
+O20260097       57.38      0.85         3</pre><p>37 行符合条件、取前 10。这里 <code>discount &lt; 0.9</code> 只留下 0.85 和 0.80 两档：<b>0.9 本身不算「低于 0.9」</b>；另外那 25 行缺失的 <code>discount</code> 因为 <code>NaN &lt; 0.9</code> 是 False，被安静地跳过了（坑三会专门说）。</p></details>
+<h3>查询 9 · 11 月的订单与月度分布</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>orders["order_time"] = pd.to_datetime(orders["order_time"], format="mixed")
+nov = orders.loc[(orders["order_time"].dt.year == 2026) &amp; (orders["order_time"].dt.month == 11)]
+print(len(nov), "| 其中已完成", int((nov["status"].str.strip() == "已完成").sum()))
+print(orders["order_time"].dt.month.value_counts().sort_index().to_dict())
+print(orders["order_time"].dtype)</pre></div><pre class="out act">197 | 其中已完成 178
+{1: 112, 2: 95, 3: 98, 4: 125, 5: 116, 6: 152, 7: 167, 8: 149, 9: 184, 10: 113, 11: 197}
+datetime64[us]</pre><p><b>关键句是 <code>format="mixed"</code>。</b>order_time 里有 60 条是 <code>2026/8/28 09:36</code> 斜杠格式，不写 <code>format="mixed"</code> 直接 <code>pd.to_datetime</code>，pandas 3 会抛 <code>ValueError: time data "2026/8/28 09:36" doesn't match format "%Y-%m-%d %H:%M:%S"</code>（D046 第 6 步会贴原文）；写了它，两种写法一起解析成功，dtype 变成 <code>datetime64[us]</code>。之后 <code>.dt.year</code>、<code>.dt.month</code> 才有的用。月度分布 11 个月加起来 = 1508，和总行数一致。</p></details>
+<h3>查询 10 · 一线城市的金卡会员</h3>
+<details><summary>点开看参考写法与输出</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>c10 = customers.loc[customers["city"].str.strip().isin(["北京", "上海", "广州", "深圳"])
+                   &amp; (customers["member_level"] == "金卡"),
+                   ["nickname", "city", "member_level", "register_date"]]
+print(len(c10))
+print(c10.head(10).to_string(index=False))</pre></div><pre class="out act">28
+nickname city member_level register_date
+  书友1006   深圳           金卡    2026-07-05
+  书友1015  北京            金卡    2025-01-28
+  书友1024   上海           金卡    2025-05-31
+  书友1029   上海           金卡    2025-10-13
+  书友1036   北京           金卡    2025-10-19
+  书友1043   上海           金卡    2026-06-20
+  书友1046   广州           金卡    2025-11-07
+  书友1073   广州           金卡    2026-09-28
+  书友1075   上海           金卡    2026-02-25
+  书友1094   上海           金卡    2025-07-09</pre><p>28 人。<b>注意是 <code>customers["city"].str.strip().isin([...])</code> 而不是 <code>customers["city"].isin([...])</code></b>：25 个城市带前后空格（如 “上海 ”），直接 isin 会把这部分一线城市的人漏掉。统计「按城市分组」「按城市筛选」之前，城市列必须先 strip（和 D046 一起统一洗）。</p></details>
+<div class="ok"><b>十组做完，你会发现套路只有一句：</b>「要哪些行（布尔掩码）→ 要哪些列（列名清单）→ 怎么排（sort_values / nlargest）」。80% 的查询是这两个方法接龙：<code>df.loc[条件, [列]].sort_values(列, ascending=False)</code>。剩下 20% 是三种糖（isin / between / str.contains）和日期（to_datetime 之后 .dt）。</div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>五个坑（报错原文照抄）</h2>
+<p><b>本节两段代码为本机实跑</b>（pandas 3.1.2）。这五个坑今天不踩，D046 清洗和 D047 分析时会挨个踩回来。</p>
+<h3>坑一：链式赋值 —— 不生效，还弹警告</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>b2 = books.copy()
+b2[b2["stock"] == 0]["price"] = 0           # 错：链式赋值
+print("链式赋值后:", b2.loc[b2["stock"] == 0, "price"].tolist())
+
+b3 = books.copy()
+b3.loc[b3["stock"] == 0, "price"] = 0       # 对：loc 一步到位
+print("loc 赋值后:", b3.loc[b3["stock"] == 0, "price"].tolist())</pre></div>
+<pre class="out act">链式赋值后: [66.5, 55.0, 54.0, 71.5]
+loc 赋值后: [0.0, 0.0, 0.0, 0.0]</pre>
+<p><b>第一段价格一点没变，Notebook 里还会弹一条 <code>ChainedAssignmentError: A value is being set on a copy of a DataFrame or Series through chained assignment</code> 的警告。</b>pandas 3 起默认开启 Copy-on-Write：<code>b2[b2["stock"] == 0]</code> 先产出一个临时副本，<code>["price"] = 0</code> 改的是那个副本，原表纹丝不动。<b>要改表，一律用 <code>df.loc[行条件, "列"] = 值</code>，一步写完；不要写 <code>df[..][..] = ..</code>。</b></p>
+<h3>坑二：<code>and</code> 和优先级 —— <code>&amp;</code> 比 <code>&lt;</code> 先算</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>m = orders["discount"] &lt; 0.9 &amp; orders["quantity"] &gt;= 2</pre></div>
+<pre class="out act">TypeError: Cannot perform 'rand_' with a dtyped [int64] array and scalar of type [bool]</pre>
+<p>Python 里 <code>&amp;</code> 的优先级<b>高于</b>比较运算符，上面这行被解释成 <code>orders["discount"] &lt; (0.9 &amp; orders["quantity"]) &gt;= 2</code>——先拿 <code>0.9</code> 和整数数组去做按位与，于是报 <code>Cannot perform 'rand_' ...</code>。<b>正确写法：<code>(orders["discount"] &lt; 0.9) &amp; (orders["quantity"] &gt;= 2)</code>，每个比较各套一层括号</b>，这个规矩没有例外。（如果错写成 <code>and</code>，报的是上一节那句 <code>The truth value of a Series is ambiguous</code>——两种错，记住各自长什么样。）</p>
+<h3>坑三：NaN 和任何数比较都是 False</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print("discount &lt; 0.9 :", int((orders["discount"] &lt; 0.9).sum()))
+print("discount &gt;= 0.9:", int((orders["discount"] &gt;= 0.9).sum()))
+print("非空合计      :", int(orders["discount"].notna().sum()), "| 缺失:", int(orders["discount"].isna().sum()))</pre></div>
+<pre class="out act">discount &lt; 0.9 : 233
+discount &gt;= 0.9: 1250
+非空合计      : 1483 | 缺失: 25</pre>
+<p>233 + 1250 = 1483，<b>正好少掉 25 个</b>——这 25 行 <code>discount</code> 缺失，<code>&lt; 0.9</code> 是 False、<code>&gt;= 0.9</code> 也是 False，<b>两边都不进</b>。于是你按「折扣分两档」统计时，25 行数据会凭空消失。所以<b>过滤前先 <code>isna().sum()</code> 看一眼这一列缺不缺</b>；处理缺失是 D046 的正课（填值 <code>fillna</code> 还是删行，取决于业务）。</p>
+<h3>坑四：单括号取多列 → KeyError；双括号才是取列</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>books["title", "price"]</pre></div>
+<pre class="out act">KeyError: ('title', 'price')</pre>
+<p><code>df["a", "b"]</code> 被 pandas 理解成「找<b>一个</b>名字叫元组 <code>('title', 'price')</code> 的列」——当然找不到。取多列必须把列名放进一个列表：<code>books[["title", "price"]]</code>。顺带：<code>df[列名]</code> 单层方括号还能筛行（<code>df[df["price"] &gt; 100]</code>），所以 <code>df["price" &gt; 100]</code> 这种把比较写进字符串的写法必错——<b>筛选的条件是一个 Series，得先算出来再放进去。</b></p>
+<h3>坑五：肉眼看不见的差异 —— 空格、大小写、BOM</h3>
+<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(orders["channel"].map(repr).value_counts().to_string())</pre></div>
+<pre class="out act">channel
+'App'     893
+'小程序'     428
+'Web'     165
+'APP'       6
+'小程序 '      5
+' App'      4
+'app'       4
+'WEB'       3</pre>
+<p>同一个 App 渠道有 <code>App / APP / app / ' App'</code> 四种写法，小程序有 <code>'小程序' / '小程序 '</code> 两种，Web 有 <code>Web / WEB</code> 两种——<b>按渠道统计如果直接 <code>value_counts()</code> 会得到 8 个渠道而不是 3 个</b>。<code>.str.strip()</code> 去空格之后还剩 6 种（App 897 / 小程序 433 / Web 165 / APP 6 / app 4 / WEB 3），大小写要靠 <code>.str.title()</code> 之类统一，那是 D046 的活。<b>排查不可见差异的万能招：<code>s.map(repr).value_counts()</code>，把引号里的空格暴露出来。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">8</span>加练 8 道（选做，答案要点开看）</h2>
+<p>都在 <code>day45.ipynb</code> 里接着写，数据还是三张 CSV。<b>参考答案的输出同样是本机实测</b>；先自己写，写完再点开。</p>
+<details><summary>加练 1 · 科幻类、2024 年及以后出版、价格 ≤ 70 的书（title / publish_year / price）</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>e1 = books.loc[(books["category"] == "科幻") &amp; (books["publish_year"] &gt;= 2024) &amp; (books["price"] &lt;= 70),
+               ["title", "publish_year", "price"]]
+print(len(e1))
+print(e1.to_string(index=False))</pre></div><pre class="out act">4
+title  publish_year  price
+ 星环之外          2025   56.5
+ 月背基地          2026   66.0
+ 平行站台          2025   65.0
+ 银河邮差          2024   64.0</pre></details>
+<details><summary>加练 2 · 书名以「小」开头的书</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(books.loc[books["title"].str.startswith("小"), "title"].tolist())</pre></div><pre class="out act">['小店经营课', '小熊的秋天', '小狐狸的雨伞']</pre></details>
+<details><summary>加练 3 · 作者是「程砚秋」或「林知远」的书，按价格从高到低</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>e3 = books.loc[books["author"].isin(["程砚秋", "林知远"]), ["title", "author", "price"]].sort_values("price", ascending=False)
+print(len(e3))
+print(e3.to_string(index=False))</pre></div><pre class="out act">5
+   title author  price
+数据结构的九堂课    林知远  121.5
+  数据库入门课    程砚秋  114.0
+    量子花园    林知远   77.5
+  代码里的世界    程砚秋   64.5
+   明代那些事    林知远   53.0</pre></details>
+<details><summary>加练 4 · channel 原始有几种写法？strip 之后呢？各有多少行</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(orders["channel"].map(repr).value_counts().to_string())
+print("原始种数:", orders["channel"].nunique(), "| strip 后种数:", orders["channel"].str.strip().nunique())
+print(orders["channel"].str.strip().value_counts().to_dict())</pre></div><pre class="out act">channel
+'App'     893
+'小程序'     428
+'Web'     165
+'APP'       6
+'小程序 '      5
+' App'      4
+'app'       4
+'WEB'       3
+原始种数: 8 | strip 后种数: 6
+{'App': 897, '小程序': 433, 'Web': 165, 'APP': 6, 'app': 4, 'WEB': 3}</pre></details>
+<details><summary>加练 5 · 2026 年 6 月及以后的订单行数</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>ot = pd.to_datetime(orders["order_time"], format="mixed")
+print(int((ot.dt.month &gt;= 6).sum()), len(ot))</pre></div><pre class="out act">962 1508</pre><p>和查询 9 的月度分布对得上：152+167+149+184+113+197 = 962。</p></details>
+<details><summary>加练 6 · 成交单价 > 100 的行数，以及最大单价是多少</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(int((orders["unit_price"] &gt; 100).sum()), orders["unit_price"].max())</pre></div><pre class="out act">104 9999.0</pre><p>最大 9999.0 是那 3 条坏单价之一——<b>不做范围检查直接 <code>mean()</code>，均值会被它拉飞</b>。</p></details>
+<details><summary>加练 7 · customers 里城市缺失（NaN）的有几人</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>print(int(customers["city"].isna().sum()), "of", len(customers))</pre></div><pre class="out act">20 of 400</pre><p>CSV 里空字段读进来是 NaN（float 缺失），<b>不是空字符串</b>：“”.strip() 是 “”，NaN 不是——所以判断「城市没填」用 <code>isna()</code> 最省事。</p></details>
+<details><summary>加练 8 · 用 <code>query()</code> 重写查询 1，结果应完全一致</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>e8 = books.query("category == '计算机' and stock &gt;= 50")[["title", "price", "stock"]].sort_values("price", ascending=False)
+print(len(e8))
+print(e8.to_string(index=False))</pre></div><pre class="out act">5
+      title  price  stock
+   数据结构的九堂课  121.5     59
+     程序员的数学  108.0     80
+   网络是怎样连通的   98.5     89
+Python 工程实践   84.5    119
+     代码里的世界   64.5     50</pre></details>
+</section>
+
+<section>
+  <h2><span class="n">9</span>笔记模板与验收标准</h2>
+<p><code>day45-note.md</code> 照下面骨架写，<b>用自己的话把空填上</b>，不要复制教材原文：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># D045 · Pandas 入门与十组筛选查询
+
+## 三张表（原始态）
+- books 60×8 / customers 400×5 / orders 1508×9（1150 张订单 + 350 张第二本书 + 8 条重复行）
+- orders 是明细表：一行 = 某人在某单里买了某本书
+
+## 两种容器
+- Series = 值 + index；DataFrame = 共享 index 的多个 Series
+- df["列"] → Series；df[["列1","列2"]] → DataFrame
+
+## 选数据（各写一句自己的话）
+- loc：按标签，切片______右端点
+- iloc：按位置，切片______右端点
+- 布尔过滤：多个条件用____ / ____ / ____ 连接，每个条件要______
+
+## 三种糖
+- isin / between / str.contains 各自用来做什么：
+- query() 适合什么时候用：
+
+## 十组查询里的三个发现
+1. orders 第 0 行 unit_price 就是 -9.9（读取层照单全收）
+2. status 有 10 条末尾带空格，isin 208 vs strip 后 210，差在哪：
+3. nlargest 遇到并列（quantity 全表最大 3 共 76 行），我打算怎么保证可复现：
+
+## 踩过的坑（报错原文 / 现象）
+1. ...
+2. ...
+3. ...
+
+## 加练里做错的题
+- 第__题：错在哪、正确写法是什么</pre></div>
+<h3>验收标准：六条全过</h3>
+<ul class="task">
+<li><code>day45/data/</code> 下三张 CSV 齐全（books 60 行 / customers 400 行 / orders 1508 行）；<code>python make_shop_data.py</code> 重跑输出与教材一致</li>
+<li><code>day45/</code> 下的 <code>day45.ipynb</code> 十组查询都有代码和输出，数值与教材对得上（nlargest 遇到并列时行顺序可不同，集合一致即可）</li>
+<li>能不看教材说出 <code>loc</code> 与 <code>iloc</code> 的两个区别（标签 vs 位置、含不含右端点），并现场各举一句代码</li>
+<li>能说出 <code>df["title"]</code> 与 <code>df[["title"]]</code> 的返回类型差别（Series vs DataFrame）</li>
+<li>能举出至少 3 处脏数据证据：channel 8 种写法 / status 10 条尾空格 / discount 缺失 25 条 + 异常 4 条 / quantity ≤ 0 的 4 行 / unit_price 3 条异常 / order_time 60 条斜杠格式 / 8 条完全重复</li>
+<li>八道加练至少做完 5 道，<code>day45-note.md</code> 写完</li>
+</ul>
+<div class="ok"><b>今天最值钱的一句话：</b>「先想清楚要哪些行、哪些列、按什么排，再把它翻译成 <code>df.loc[行条件, 列清单].sort_values(按什么排)</code>。」整周的数据分析，80% 的代码都是这一句的变体——D047 的分析师脚本里没有一处 for 循环，全是这一句接龙。</div>
+<div class="purple"><b>明天 D046：数据清洗报告。</b>今天撞见的每一处脏数据——8 条重复、10 条尾空格、channel 8 种写法、25 条 discount 缺失、4 + 4 + 3 条异常、60 条斜杠时间、customers 的 20 条缺失 + 25 条空格城市——明天按「体检 → 去重 → 统一格式 → 删异常 → 补缺失 → 转类型 → 算新列 → 合并宽表」一条流水线全处理掉，产出 <code>output/orders_clean.csv</code> 和 <code>orders_wide.csv</code>，并第一次用 <code>groupby</code> / <code>merge</code> / <code>pivot_table</code> 写清洗报告。<b>不要提前洗，明天还要拿「清洗前 1508 行 → 清洗后 1489 行」做对比。</b></div>
+</section>
+
+<footer>
+  <p>📌 D045 的产出是 <b><code>02_practice_and_note/day45/</code></b>：<b><code>make_shop_data.py</code></b>、<b><code>data/</code></b> 三张 CSV、<b><code>output/books_copy.csv</code></b>、<b><code>output/books.xlsx</code></b>、<b><code>day45.ipynb</code></b>（十组查询）、<b><code>day45-note.md</code></b>。</p>
+  <p>明天 D046：<b>Pandas 进阶与数据清洗</b>——不去重、不去空格、不删异常、不 <code>to_datetime(format="mixed")</code>、不 <code>merge</code> 宽表，就还是今天这堆原始态。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>
