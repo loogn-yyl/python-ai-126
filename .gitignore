@@ -35,3 +35,5 @@ test*.db
 
 # ===== 截图等二进制 =====
 *.png
+# ===== Jupyter 检查点 =====
+.ipynb_checkpoints/

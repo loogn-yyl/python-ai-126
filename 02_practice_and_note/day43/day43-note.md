@@ -29,5 +29,6 @@ reshape(总数不变，-1 自动算一个轴)；T 转置；x[:, None] 升列向�
 concatenate 拉长已有轴；stack 新开一个轴
 
 ## 踩过的坑
-1. ...
-2. ...
+1. a > 3 and a < 10 → ValueError: The truth value of an array ... is ambiguous，必须写 (a > 3) & (a < 10) 且每个条件带括号
+2. a.reshape(5, 2) → ValueError: cannot reshape array of size 12 into shape (5,2)，换形状元素总数不变
+3. np.arange(0, 1, 0.1) 只有 10 个数、到 0.9 为止，要固定个数含终点用 linspace
