@@ -63,6 +63,7 @@
 - [x] [D041] 鉴权、CORS 与写接口
 - [x] [D042] 阶段项目待办 API 上线
 - [x] [D043] Jupyter与NumPy基础
+- [x] [D044] NumPy进阶与图像灰度化
 
 ## 目录
 
@@ -111,3 +112,4 @@
 | day41 | 鉴权、CORS 与写接口 |
 | day42 | 阶段项目待办 API 上线 |
 | day43 | Jupyter与NumPy基础 |
+| day44 | NumPy进阶与图像灰度化 |
