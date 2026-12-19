@@ -480,7 +480,7 @@ print("pixel checks", int(g_vec[0, 0]), int(g_vec[100, 100]), int(g_vec[300, 650
 pixel checks 76 107 207 129</pre>
 <ul>
 <li><b><code>g_vec[0, 0] = 76</code>，和手算的 76 对上</b>（第 3 步那个像素）；</li>
-<li><b>最大差值 <code>maxdiff = 1</code></b>，54 万像素里 687 个差了 1——循环版用 <code>int()</code> 截断、向量版 <code>astype(uint8)</code> 也截断，差别只来自 float64 的末位误差。「差 1 个灰度级」肉眼完全看不出。<b>要逐位一致也行：两边都改成 <code>np.rint(...)</code> 四舍五入再转 uint8。</b></li>
+<li><b>最大差值 <code>maxdiff = 1</code></b>，54 万像素里 687 个差了 1——循环版用 <code>int()</code> 截断、向量版 <code>astype(uint8)</code> 也截断，差别只来自 float64 的末位误差。「差 1 个灰度级」肉眼完全看不出。（<b>平台提示</b>：部分 Mac 上 <code>@</code> 走 Accelerate，累加顺序不同，可能跑出 <code>maxdiff 0</code>、两版逐位相同；只要四个 pixel checks 仍是 <code>76 / 107 / 207 / 129</code>，就说明图和代码都没错。）<b>要逐位一致也行：两边都改成 <code>np.rint(...)</code> 四舍五入再转 uint8。</b></li>
 <li><b>这就是「数值算法要有误差容限」的第一次体验</b>：验证不是 <code>==</code>，是 <code>np.abs(a-b).max() &lt;= 1</code>。</li>
 </ul>
 <h3>第 8 步：保存，并和原图对照</h3>
@@ -526,14 +526,46 @@ print(u * 0.299)</pre></div>
 <section>
   <h2><span class="n">8</span>八道练习</h2>
 <p>都在 <code>day44/</code> 下做，前四道可以写进同一个 <code>day44-practice.ipynb</code>，后四道接着今天的 <code>image_gray.ipynb</code> 做。</p>
-<details><summary>1. 用广播算 3 个学生「每行减自己的平均分」（keepdims）</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>scores = np.array([[85, 92, 78, 90],\n                   [70, 65, 88, 76],\n                   [95, 88, 92, 94]])\nprint((scores - scores.mean(axis=1, keepdims=True)).round(2))</pre></div>', '<p><b>本机实测：</b></p>', '<pre class="out act">[[-1.25  5.75 -8.25  3.75]\n [-4.75 -9.75 13.25  1.25]\n [ 2.75 -4.25 -0.25  1.75]]</pre>')</details>
-<details><summary>2. 用广播打印一张乘法表：(3,1) × (1,4)</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>row = np.arange(1, 4)[:, None]   # (3,1)\ncol = np.arange(1, 5)             # (4,)\nprint((row * col).shape)\nprint(row * col)</pre></div>', '<pre class="out act">(3, 4)\n[[ 1  2  3  4]\n [ 2  4  6  8]\n [ 3  6  9 12]]</pre>')</details>
-<details><summary>3. 解方程组 3x + 2y = 12、x + y = 5，并代回验证</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>A = np.array([[3, 2], [1, 1]])\nb = np.array([12, 5])\nx = np.linalg.solve(A, b)\nprint(x, A @ x)</pre></div>', '<pre class="out act">[2. 3.] [12.  5.]</pre>', '<p><b>x=2、y=3</b>，代回 <code>A @ x</code> 正好是 <code>[12, 5]</code>。</p>')</details>
-<details><summary>4. seed=0 生成 100 个 N(50, 10) 随机数，打印均值和标准差（保留 2 位）</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>rng = np.random.default_rng(0)\nv = rng.normal(50, 10, 100)\nprint(round(float(v.mean()), 2), round(float(v.std()), 2))\nprint(v[:5].round(2))</pre></div>', '<p><b>本机实测（NumPy 2.5.5，seed=0）：</b></p>', '<pre class="out act">50.81 9.62\n[51.26 48.68 56.4  51.05 44.64]</pre>', '<p>样本均值接近 50、标准差接近 10 但不完全相等——<b>这是「随机样本统计量」的正常波动</b>，100 个不算多。</p>')</details>
-<details><summary>5. 1,000,000 个元素的平方：列表推导 vs arr ** 2，各计时一次</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import time\nxs = list(range(1_000_000))\narr = np.arange(1_000_000)\nt0 = time.perf_counter(); r1 = [x * x for x in xs]; t1 = time.perf_counter()\nt2 = time.perf_counter(); r2 = arr ** 2; t3 = time.perf_counter()\nprint(round(t1 - t0, 3), round(t3 - t2, 4), r1[999] == int(r2[999]))</pre></div>', '<p><b>本机实测：</b></p>', '<pre class="out act">0.11 0.0071 True</pre>', '<p>记录你的两个数：列表循环约 0.1 秒、NumPy 约 0.007 秒，差 15 倍以上；结果一致（<code>True</code>）。</p>')</details>
-<details><summary>6. 把测试图隔行隔列取一半（缩小一半），看 shape</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>small = arr_img[::2, ::2]\nprint(small.shape)\nImage.fromarray(small).save("output/small.png")</pre></div>', '<pre class="out act">(300, 450, 3)</pre>', '<p>600×900 → 300×450：<code>[::2, ::2]</code> 是「行、列都每隔一个取一个」——切片的步长写法。<b>注意 <code>small</code> 是 <code>arr_img</code> 的视图</b>（D043 学过），这里只是保存成新图，不改原图。</p>')</details>
-<details><summary>7. 把灰度图二值化：>=128 的置 255，其余置 0，保存 output/binary.png</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>bw = np.where(g_vec &gt;= 128, 255, 0).astype(np.uint8)\nprint(bw.shape, bw.dtype, int((bw &gt; 0).sum()), round((bw &gt; 0).mean(), 3))\nImage.fromarray(bw).save("output/binary.png")</pre></div>', '<p><b>本机实测：</b></p>', '<pre class="out act">(600, 900) uint8 72428 0.134</pre>', '<p>54 万像素里 72,428 个是白（13.4%）——大部分是暗色（渐变右端和红块/蓝块偏暗），亮区只有黄色椭圆那些。<b><code>np.where</code> 返回 int64，要 <code>.astype(np.uint8)</code> 才能存图</b>。</p>')</details>
-<details><summary>8. 换自己的照片：灰度化并对比加权法与简单平均法</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>photo = np.array(Image.open("assets/your_photo.jpg").convert("RGB"))\nprint(photo.shape, photo.dtype)\ng1 = to_gray_vec(photo)\ng2 = photo[..., :3].mean(axis=2).astype(np.uint8)\nprint("maxdiff", int(np.abs(g1.astype(int) - g2.astype(int)).max()))\nImage.fromarray(g1).save("output/my_gray.png")</pre></div>', '<p><b>应该看到</b>：一行 shape/dtype（你的照片尺寸）、一个 maxdiff（一般会到几十）、以及 <code>output/my_gray.png</code>。说明：手机照片可能有 4 个通道（RGBA 或 EXIF），<code>.convert("RGB")</code> 先转成标准 3 通道最省事；如果你的照片是 4000×3000，循环版可能要跑十几秒，正常。</p>')</details>
+<details><summary>1. 用广播算 3 个学生「每行减自己的平均分」（keepdims）</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>scores = np.array([[85, 92, 78, 90],
+                   [70, 65, 88, 76],
+                   [95, 88, 92, 94]])
+print((scores - scores.mean(axis=1, keepdims=True)).round(2))</pre></div><p><b>本机实测：</b></p><pre class="out act">[[-1.25  5.75 -8.25  3.75]
+ [-4.75 -9.75 13.25  1.25]
+ [ 2.75 -4.25 -0.25  1.75]]</pre></details>
+<details><summary>2. 用广播打印一张乘法表：(3,1) × (1,4)</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>row = np.arange(1, 4)[:, None]   # (3,1)
+col = np.arange(1, 5)             # (4,)
+print((row * col).shape)
+print(row * col)</pre></div><pre class="out act">(3, 4)
+[[ 1  2  3  4]
+ [ 2  4  6  8]
+ [ 3  6  9 12]]</pre></details>
+<details><summary>3. 解方程组 3x + 2y = 12、x + y = 5，并代回验证</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>A = np.array([[3, 2], [1, 1]])
+b = np.array([12, 5])
+x = np.linalg.solve(A, b)
+print(x, A @ x)</pre></div><pre class="out act">[2. 3.] [12.  5.]</pre><p><b>x=2、y=3</b>，代回 <code>A @ x</code> 正好是 <code>[12, 5]</code>。</p></details>
+<details><summary>4. seed=0 生成 100 个 N(50, 10) 随机数，打印均值和标准差（保留 2 位）</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>rng = np.random.default_rng(0)
+v = rng.normal(50, 10, 100)
+print(round(float(v.mean()), 2), round(float(v.std()), 2))
+print(v[:5].round(2))</pre></div><p><b>本机实测（NumPy 2.5.5，seed=0）：</b></p><pre class="out act">50.81 9.62
+[51.26 48.68 56.4  51.05 44.64]</pre><p>样本均值接近 50、标准差接近 10 但不完全相等——<b>这是「随机样本统计量」的正常波动</b>，100 个不算多。</p></details>
+<details><summary>5. 1,000,000 个元素的平方：列表推导 vs arr ** 2，各计时一次</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import time
+xs = list(range(1_000_000))
+arr = np.arange(1_000_000)
+t0 = time.perf_counter(); r1 = [x * x for x in xs]; t1 = time.perf_counter()
+t2 = time.perf_counter(); r2 = arr ** 2; t3 = time.perf_counter()
+print(round(t1 - t0, 3), round(t3 - t2, 4), r1[999] == int(r2[999]))</pre></div><p><b>本机实测：</b></p><pre class="out act">0.11 0.0071 True</pre><p>记录你的两个数：列表循环约 0.1 秒、NumPy 约 0.007 秒，差 15 倍以上；结果一致（<code>True</code>）。</p></details>
+<details><summary>6. 把测试图隔行隔列取一半（缩小一半），看 shape</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>small = arr_img[::2, ::2]
+print(small.shape)
+Image.fromarray(small).save("output/small.png")</pre></div><pre class="out act">(300, 450, 3)</pre><p>600×900 → 300×450：<code>[::2, ::2]</code> 是「行、列都每隔一个取一个」——切片的步长写法。<b>注意 <code>small</code> 是 <code>arr_img</code> 的视图</b>（D043 学过），这里只是保存成新图，不改原图。</p></details>
+<details><summary>7. 把灰度图二值化：>=128 的置 255，其余置 0，保存 output/binary.png</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>bw = np.where(g_vec &gt;= 128, 255, 0).astype(np.uint8)
+print(bw.shape, bw.dtype, int((bw &gt; 0).sum()), round((bw &gt; 0).mean(), 3))
+Image.fromarray(bw).save("output/binary.png")</pre></div><p><b>本机实测：</b></p><pre class="out act">(600, 900) uint8 72428 0.134</pre><p>54 万像素里 72,428 个是白（13.4%）——大部分是暗色（渐变右端和红块/蓝块偏暗），亮区只有黄色椭圆那些。<b><code>np.where</code> 返回 int64，要 <code>.astype(np.uint8)</code> 才能存图</b>。</p></details>
+<details><summary>8. 换自己的照片：灰度化并对比加权法与简单平均法</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>photo = np.array(Image.open("assets/your_photo.jpg").convert("RGB"))
+print(photo.shape, photo.dtype)
+g1 = to_gray_vec(photo)
+g2 = photo[..., :3].mean(axis=2).astype(np.uint8)
+print("maxdiff", int(np.abs(g1.astype(int) - g2.astype(int)).max()))
+Image.fromarray(g1).save("output/my_gray.png")</pre></div><p><b>应该看到</b>：一行 shape/dtype（你的照片尺寸）、一个 maxdiff（一般会到几十）、以及 <code>output/my_gray.png</code>。说明：手机照片可能有 4 个通道（RGBA 或 EXIF），<code>.convert("RGB")</code> 先转成标准 3 通道最省事；如果你的照片是 4000×3000，循环版可能要跑十几秒，正常。</p></details>
 </section>
 
 <section>

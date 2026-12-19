@@ -575,7 +575,86 @@ print("py", round(t1 - t0, 3), "np", round(t3 - t2, 4), r1[12345] == int(r2[1234
 <li>把 <code>np.arange(10)</code> 在索引 3 处切成两份，打印两段的长度和内容。</li>
 <li>视图 vs 副本：在 <code>a</code> 的副本上切一片、改一个值、看原数组变化；再对 <code>.copy()</code> 的切片改值、看原数组不变。用输出说明区别。</li>
 </ul>
-<details><summary>参考答案（先自己做，做完再对）</summary>('<div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre># 1\na = np.arange(1, 13).reshape(3, 4)\nprint(a.shape)\nprint(a)\n\n# 2\nprint(np.zeros((3, 3), dtype=int))\nprint(np.eye(5, dtype=int))\n\n# 3\nprint(np.linspace(0, 1, 5))\n\n# 4\nprint(a.shape, a.ndim, a.size, a.dtype)\n\n# 5\nprint(a[-1, -1])\n\n# 6\nprint(a[1], a[1, :])\n\n# 7\nprint(a[:, 2])\n\n# 8\nprint(a[0:2, 1:3])\n\n# 9\nprint(a[:, ::-1])\n\n# 10\nprint(a[a &gt; 6])\n\n# 11\nprint(a[a % 2 == 0])\n\n# 12\nprint(a[(a &gt; 3) &amp; (a &lt; 10)])\n\n# 13\nb = a.copy()\nb[b % 2 == 0] = 0\nprint(b)\n\n# 14\nprint(a.reshape(4, 3))\n\n# 15\nprint(a.ravel().shape, a.flatten().shape)\nprint(np.shares_memory(a, a.ravel()), np.shares_memory(a, a.flatten()))\n\n# 16\nx = np.array([10, 20, 30])\nprint(x[:, None].shape, x[None, :].shape)\n\n# 17\ncube = np.arange(1, 25).reshape(2, 3, 4)\nprint(cube[1, 0])\nprint(a.T.shape)\n\n# 18\nh = np.hstack([a, np.ones((3, 1), dtype=int)])\nprint(h.shape)\nv2 = np.vstack([h, np.full((1, 5), 9)])\nprint(v2.shape)\nprint(v2)\n\n# 19\nparts = np.split(np.arange(10), [3])\nprint([p.size for p in parts], parts[0], parts[1])\n\n# 20\nm = a.copy()\nv = m[0, :2]\nv[0] = 99\nprint(m[0])\n\nc = a[0, :2].copy()\nc[0] = -1\nprint(a[0], c)</pre></div>', '<p><b>关键结果核对（本机实测）：</b>第 5 题 <code>12</code>；第 7 题 <code>[ 3  7 11]</code>；第 8 题两行 <code>[2 3]</code> / <code>[6 7]</code>；第 10 题 <code>[ 7  8  9 10 11 12]</code>；第 11 题 <code>[ 2  4  6  8 10 12]</code>；第 12 题 <code>[4 5 6 7 8 9]</code>；第 15 题 <code>(12,) (12,)</code> 后跟 <code>True False</code>；第 16 题 <code>(3, 1) (1, 3)</code>；第 17 题 <code>[13 14 15 16]</code> 和 <code>(4, 3)</code>；第 19 题 <code>[3, 7] [0 1 2] [3 4 5 6 7 8 9]</code>；第 20 题第一次 <code>m[0]</code> 变成 <code>[99  2  3  4]</code>，第二次 <code>a[0]</code> 仍是 <code>[1 2 3 4]</code>、<code>c</code> 是 <code>[-1  2]</code>。</p>')</details>
+<details><summary>参考答案（先自己做，做完再对）</summary><div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre># 1
+a = np.arange(1, 13).reshape(3, 4)
+print(a.shape)
+print(a)
+
+# 2
+print(np.zeros((3, 3), dtype=int))
+print(np.eye(5, dtype=int))
+
+# 3
+print(np.linspace(0, 1, 5))
+
+# 4
+print(a.shape, a.ndim, a.size, a.dtype)
+
+# 5
+print(a[-1, -1])
+
+# 6
+print(a[1], a[1, :])
+
+# 7
+print(a[:, 2])
+
+# 8
+print(a[0:2, 1:3])
+
+# 9
+print(a[:, ::-1])
+
+# 10
+print(a[a &gt; 6])
+
+# 11
+print(a[a % 2 == 0])
+
+# 12
+print(a[(a &gt; 3) &amp; (a &lt; 10)])
+
+# 13
+b = a.copy()
+b[b % 2 == 0] = 0
+print(b)
+
+# 14
+print(a.reshape(4, 3))
+
+# 15
+print(a.ravel().shape, a.flatten().shape)
+print(np.shares_memory(a, a.ravel()), np.shares_memory(a, a.flatten()))
+
+# 16
+x = np.array([10, 20, 30])
+print(x[:, None].shape, x[None, :].shape)
+
+# 17
+cube = np.arange(1, 25).reshape(2, 3, 4)
+print(cube[1, 0])
+print(a.T.shape)
+
+# 18
+h = np.hstack([a, np.ones((3, 1), dtype=int)])
+print(h.shape)
+v2 = np.vstack([h, np.full((1, 5), 9)])
+print(v2.shape)
+print(v2)
+
+# 19
+parts = np.split(np.arange(10), [3])
+print([p.size for p in parts], parts[0], parts[1])
+
+# 20
+m = a.copy()
+v = m[0, :2]
+v[0] = 99
+print(m[0])
+
+c = a[0, :2].copy()
+c[0] = -1
+print(a[0], c)</pre></div><p><b>关键结果核对（本机实测）：</b>第 5 题 <code>12</code>；第 7 题 <code>[ 3  7 11]</code>；第 8 题两行 <code>[2 3]</code> / <code>[6 7]</code>；第 10 题 <code>[ 7  8  9 10 11 12]</code>；第 11 题 <code>[ 2  4  6  8 10 12]</code>；第 12 题 <code>[4 5 6 7 8 9]</code>；第 15 题 <code>(12,) (12,)</code> 后跟 <code>True False</code>；第 16 题 <code>(3, 1) (1, 3)</code>；第 17 题 <code>[13 14 15 16]</code> 和 <code>(4, 3)</code>；第 19 题 <code>[3, 7] [0 1 2] [3 4 5 6 7 8 9]</code>；第 20 题第一次 <code>m[0]</code> 变成 <code>[99  2  3  4]</code>，第二次 <code>a[0]</code> 仍是 <code>[1 2 3 4]</code>、<code>c</code> 是 <code>[-1  2]</code>。</p></details>
 <div class="note"><b>交之前对照检查：</b>整份 notebook 从上到下顺序执行无报错；第 20 题两段输出解释了「视图改原数组、副本不改」；第 15 题不只是打印形状，还答了 <code>True False</code> 的含义。<b>如果第 13 题忘了 <code>.copy()</code>，第 14 题之后的 <code>a</code> 就带着 0 了</b>——视图的坑在第一份作业里就得撞一次，记住它。</div>
 </section>
 
