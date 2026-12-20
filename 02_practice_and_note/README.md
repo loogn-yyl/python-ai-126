@@ -64,6 +64,7 @@
 - [x] [D042] 阶段项目待办 API 上线
 - [x] [D043] Jupyter与NumPy基础
 - [x] [D044] NumPy进阶与图像灰度化
+- [x] [D045] Pandas入门与筛选查询
 
 ## 目录
 
@@ -113,3 +114,4 @@
 | day42 | 阶段项目待办 API 上线 |
 | day43 | Jupyter与NumPy基础 |
 | day44 | NumPy进阶与图像灰度化 |
+| day45 | Pandas入门与筛选查询 |
