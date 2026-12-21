@@ -4,16 +4,16 @@
 
 | 环境 | 版本 |
 | --- | --- |
-| macOS | 27.0.1 → 27.2 -> 27.2.1 |
+| macOS | 27.2.1 |
 | Silicon | M4 |
 | Python | 3.12.16 |
 | Homebrew | 7.0.21 |
 | Git | 2.56.1 |
 | uv | 0.13.17 |
-| VScode | 1.143.1 → 1.145.0 → 1.148.0 |
+| VScode | 1.151.0 |
 | Docker | 29.8.2 |
 | MySQL | 26.10.0 |
-| Redis | 8.10.2 → 8.10.3 → 8.12.0 |
+| Redis | 8.12.0 |
 | Ollama | 0.40.23 |
 | tableplus | 27.5.0 |
 | drawio | 32.8.8 |
@@ -65,6 +65,7 @@
 - [x] [D043] Jupyter与NumPy基础
 - [x] [D044] NumPy进阶与图像灰度化
 - [x] [D045] Pandas入门与筛选查询
+- [x] [D046] Pandas进阶与数据清洗
 
 ## 目录
 
@@ -115,3 +116,4 @@
 | day43 | Jupyter与NumPy基础 |
 | day44 | NumPy进阶与图像灰度化 |
 | day45 | Pandas入门与筛选查询 |
+| day46 | Pandas进阶与数据清洗 |
