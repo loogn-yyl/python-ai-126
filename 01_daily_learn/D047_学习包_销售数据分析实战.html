@@ -136,9 +136,13 @@
 
 <section>
   <h2><span class="n">1</span>起点：读宽表，先把口径写在前面</h2>
-<p><b>本节输出均为本机实测。</b>在 <code>day47/</code> 下新建 Notebook，数据直接用 D046 的产物：<code>output/orders_wide.csv</code>。先看它长什么样：</p>
+<p><b>本节输出均为本机实测。</b>在 <code>day47/</code> 下新建 Notebook，数据直接用 D046 的产物：<code>output/orders_wide.csv</code>（§1–§7 分析用）和 <code>data/books.csv</code>（§8 库存用），两个都在建目录时一起拷进来，不重读原始数据。先看宽表长什么样：</p>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note
-mkdir -p day47/output &amp;&amp; cp ../day46/output/orders_wide.csv day47/output/ &amp;&amp; cd day47 &amp;&amp; jupyter lab</pre></div>
+mkdir -p day47/output day47/data
+cp ../day46/output/orders_wide.csv day47/output/
+cp ../day46/data/books.csv day47/data/
+cd day47
+jupyter lab</pre></div>
 <div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>import pandas as pd
 import numpy as np
 
@@ -356,7 +360,7 @@ city
 
 <section>
   <h2><span class="n">8</span>折扣与库存：11 月靠 0.907 的平均折扣换来的峰值</h2>
-<p><b>本节输出为本机实测。</b>先看各折扣档的明细行数、件数、GMV、每单件数；再对比 11 月和其他月的平均折扣。</p>
+<p><b>本节输出为本机实测。</b>先看各折扣档的明细行数、件数、GMV、每行平均件数；再对比 11 月和其他月的平均折扣。</p>
 <div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>dd = valid.groupby("discount").agg(rows=("quantity", "size"), qty=("quantity", "sum"),
                                    gmv=("amount", "sum"), avg_qty=("quantity", "mean"))
 dd["gmv"] = dd["gmv"].round(2)
@@ -369,7 +373,7 @@ discount
 0.90       231  288  17021.70     1.25
 0.95       248  318  19480.10     1.28
 1.00       600  766  50787.44     1.28</pre>
-<p><b>无折扣（1.00）的明细行占 600 行、GMV 50,787.44 元（约占一半）；打 0.80 的只有 31 行、1,815.60 元。</b>看 <code>avg_qty</code>（每行平均件数）：各档都在 1.13–1.28 之间，<b>折扣越大每单件数并没有明显变高</b>——「打折并没有带来更多件数」，这是数据说出来的，不一定符合直觉。</p>
+<p><b>无折扣（1.00）的明细行占 600 行、GMV 50,787.44 元（约占一半）；打 0.80 的只有 31 行、1,815.60 元。</b>看 <code>avg_qty</code>：它是 <code>quantity</code> 的 <code>mean()</code>，算的是<b>每个明细行的平均件数</b>，不是「每单件数」——一单买两本会拆成两行、各算 1 件；要算每单件数得用 <code>qty ÷ orders</code>（§2 里 1,620 ÷ 984 = 1.65 件/单）。各档 1.13–1.28，0.80 档最低（1.13）、1.00 与 0.95 档并列最高（1.28）——<b>折扣越狠每行件数越少，「打折并没有带来更多件数」</b>，这是数据说出来的，不一定符合直觉。</p>
 <div class="codebox run nb" data-run="Jupyter 单元格"><button class="copy">复制</button><pre>nov = valid[valid["month"] == pd.Period("2026-11")]
 print("11 月平均折扣:", round(nov["discount"].mean(), 3), "| 其他月:", round(valid.loc[valid["month"] != pd.Period("2026-11"), "discount"].mean(), 3))
 print("各月平均折扣:", valid.groupby("month")["discount"].mean().round(3).to_dict())
@@ -416,7 +420,7 @@ print("总库存:", int(b2["stock"].sum()), "| 已售:", int(b2["sold"].sum()), 
   云朵面包店       童书    13
 最后一个观测者       科幻    16
 总库存: 3192 | 已售: 1620 | 周转率: 50.8%</pre>
-<p><b>高库存滞销第一名《近代风云录》：库存 130 件、只卖了 7 件；断货 4 本（前沿架构笔记 / 财务入门十二讲 / 云朵面包店 / 最后一个观测者）合计已售 92 件却补不上货。</b><b>周转率 = 已售 1,620 ÷（有库存的书的库存合计 3,192）≈ 50.8%</b>——<code>replace(0, np.nan)</code> 是为了把 4 本断货（库存 0）排除在分母外，否则除以 0 得 <code>inf</code>。这组数字放到报告里就是两条动作建议：<b>《近代风云录》清库存/调拨；断货 4 本优先补货。</b></p>
+<p><b>高库存滞销第一名《近代风云录》：库存 130 件、只卖了 7 件；断货 4 本（前沿架构笔记 / 财务入门十二讲 / 云朵面包店 / 最后一个观测者）合计已售 92 件却补不上货。</b><b>周转率 = 已售 1,620 ÷ 库存合计 3,192 ≈ 50.8%</b>（已售 ÷ 现有库存，一年卖掉一半）。这里有两个容易讲错的点：① 3,192 是 60 本书的 <code>stock</code> 合计，4 本断货的库存是 0，加不加都不变；② <code>replace(0, np.nan)</code> 对这次「先 <code>sum()</code> 再相除」的结果<b>没有影响</b>（<code>NaN</code> 求和时被跳过，仍是 3,192）——它真正防的是<b>逐本算「已售 ÷ 库存」</b>时断货那 4 本除以 0 得 <code>inf</code>。这组数字放到报告里就是两条动作建议：<b>《近代风云录》清库存/调拨；断货 4 本优先补货。</b></p>
 </section>
 
 <section>
@@ -535,7 +539,7 @@ print(cc.idxmax(), cc.max())</pre></div><pre class="out act">Web 9.0</pre></deta
 </section>
 
 <footer>
-  <p>📌 D047 的产出在 <b><code>02_practice_and_note/day47/</code></b>：<b><code>day47.ipynb</code></b>、<b><code>output/monthly_gmv.png</code></b>、<b><code>day47-note.md</code></b>（含 5 条结论定稿）。</p>
+  <p>📌 D047 的产出在 <b><code>02_practice_and_note/day47/</code></b>：<b><code>day47.ipynb</code></b>、<b><code>output/monthly_gmv.png</code></b>、<b><code>day47-note.md</code></b>（含 5 条结论定稿）；<code>output/orders_wide.csv</code> 与 <code>data/books.csv</code> 从 day46 复制而来、全程只读。</p>
   <p>明天 D048：<b>Coze 与 Dify 低代码平台</b>——知识库搭建、工作流编排、变量与节点、发布渠道，两个平台都实操，产出一个上线的问答机器人。</p>
 </footer>
 
