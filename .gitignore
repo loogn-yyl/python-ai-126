@@ -37,6 +37,7 @@ test*.db
 *.png
 # 作业输出图放行（D044 gray.png、后续图表）
 !02_practice_and_note/day*/output/*.png
+!02_practice_and_note/day48/screenshots/*.png
 
 # ===== Jupyter 检查点 =====
 .ipynb_checkpoints/
