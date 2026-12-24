@@ -36,6 +36,7 @@ test*.db
 # ===== 截图等二进制 =====
 *.png
 # 作业输出图放行（D044 gray.png、后续图表）
+!00_portfolio/05_todo_api/docs/*.png\n
 !02_practice_and_note/day*/output/*.png
 !02_practice_and_note/day48/screenshots/*.png
 
