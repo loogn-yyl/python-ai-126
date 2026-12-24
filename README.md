@@ -4,7 +4,7 @@
 
 在线学习包：<https://loogn-yyl.github.io/python-ai-126/>
 
-作品集：[00_portfolio/](00_portfolio/) — 四个能直接跑的小项目，从命令行通讯录到日志分析
+作品集：[00_portfolio/](00_portfolio/) — 五个能直接跑的项目：命令行工具四件套 + 待办事项 API
 
 ## 目录结构
 
@@ -22,3 +22,4 @@
 | [02_contacts_v3](00_portfolio/02_contacts_v3/) | 拆成 4 个模块，20 个测试用例全绿 | 类、分层、pytest |
 | [03_downloader](00_portfolio/03_downloader/) | 限流 + 失败清单 + 串行对照，3 线程比串行快 2.1 倍 | ThreadPoolExecutor、as_completed |
 | [04_logtool](00_portfolio/04_logtool/) | 解析 nginx 日志，支持三种输出格式 | 正则、Counter、argparse |
+| [05_todo_api](00_portfolio/05_todo_api/) | 待办事项 API：注册登录 + 待办增删改查，一条命令起全栈 | FastAPI、JWT、MySQL、Redis、Docker |

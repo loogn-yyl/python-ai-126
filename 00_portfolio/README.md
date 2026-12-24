@@ -10,8 +10,6 @@
 | [04_logtool](04_logtool/) | 解析 nginx 日志，三种输出格式 | 正则、Counter、argparse |
 | [05_todo_api](05_todo_api/) | 待办事项 API（D042 阶段项目收录版）：FastAPI + MySQL + Redis + Docker，一条命令起全栈 | REST、JWT 鉴权、分层、容器化 |
 
-`05_todo_api` 是 D042 阶段项目的作品集收录副本，学习过程原件保留在 [02_practice_and_note/day42/todo-api/](../02_practice_and_note/day42/todo-api/)。
-
 ## 怎么跑
 
 Python 3.9+，01–04 只用标准库；`02_contacts_v3` 的测试需要 `pip install pytest`，`03_downloader` 的 `--real` 可选需要 `pip install requests`；`05_todo_api` 需要 Docker（OrbStack / Docker Desktop）。
