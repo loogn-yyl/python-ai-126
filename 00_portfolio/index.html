@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>作品集 · loogn-yyl</title>
+<style>
+  :root{--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#f8fafc;--accent:#2563eb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+       color:var(--ink);background:var(--bg);line-height:1.7}
+  .wrap{max-width:880px;margin:0 auto;padding:48px 24px 64px}
+  header h1{margin:0 0 6px;font-size:30px;letter-spacing:.5px}
+  header p{margin:0;color:var(--muted)}
+  .tag{display:inline-block;padding:2px 10px;border-radius:999px;background:#e0f2fe;
+       color:#075985;font-size:12.5px;margin:14px 8px 0 0}
+  h2{font-size:20px;margin:40px 0 14px;padding-left:10px;border-left:4px solid var(--accent)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;
+        padding:22px 24px;margin:16px 0;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .card h3{margin:0 0 4px;font-size:18px}
+  .card .sub{color:var(--muted);font-size:13.5px;margin:0 0 10px}
+  .card ul{margin:8px 0 12px;padding-left:20px}
+  .card li{margin:4px 0}
+  .stack span{display:inline-block;font-size:12px;padding:2px 8px;border:1px solid var(--line);
+              border-radius:6px;color:#334155;margin:0 6px 6px 0;background:#f1f5f9}
+  .links a{color:var(--accent);text-decoration:none;font-size:13.5px;margin-right:14px}
+  .links a:hover{text-decoration:underline}
+  table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:#f1f5f9;font-weight:600;white-space:nowrap}
+  footer{margin-top:44px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>loogn-yyl · 作品集</h1>
+    <p>Python 开发 / 数据分析方向 · 126 天学习计划进行中（第 7 周 / 共 18 周）</p>
+    <span class="tag">Python</span><span class="tag">Pandas 数据分析</span>
+    <span class="tag">FastAPI</span><span class="tag">MySQL / Redis</span>
+    <span class="tag">Docker</span><span class="tag">Coze / Dify</span>
+  </header>
+
+  <h2>项目</h2>
+
+  <div class="card">
+    <h3>① 青柠书店 2026 销售分析（Pandas）</h3>
+    <p class="sub">把 1,508 行带脏数据的订单明细清洗成 1,489 行 × 21 列分析宽表，输出 5 条业务结论</p>
+    <ul>
+      <li>清洗：去重 8 行、把 8 种渠道写法归并为 3 种、删 11 行越界值（折扣 4 / 数量 4 / 单价 3）、
+          缺失折扣 25 个按 1.0 填充、混合日期用 format="mixed" 解析 → 1508 → 1489 行，NaN 0</li>
+      <li>分析：GMV 100,816.70 元 / 984 单 / 客单价 102.46 元 / 复购率 58.7%；
+          11 月峰值 13,063.03 元（占全年 13.0%，环比 +79.2%），10 月 −42.3%</li>
+      <li>拆解：计算机类占 32.0%、App 渠道占 61.5%；定位 Web 取消率 9.0%（App 5.5%）、
+          历史类退款率 14.1%（心理 6.4%）两个问题点</li>
+    </ul>
+    <div class="stack"><span>Python</span><span>Pandas</span><span>NumPy</span><span>Matplotlib</span></div>
+    <div class="links"><a href="../02_practice_and_note/day47/day47.ipynb">notebook</a><a href="../02_practice_and_note/day47/output/monthly_gmv.png">趋势图</a><a href="../02_practice_and_note/day47/day47-note.md">分析笔记</a></div>
+  </div>
+
+  <div class="card">
+    <h3>② 待办事项 API（FastAPI + MySQL + Redis + Docker）</h3>
+    <p class="sub">可部署的 RESTful 后端：注册登录、待办增删改查、鉴权、CORS、缓存，一条命令起全栈</p>
+    <ul>
+      <li>分层：路由 → 服务 → 模型（SQLAlchemy），依赖注入管理数据库会话与配置，Pydantic 校验入参</li>
+      <li>鉴权：HTTPBearer + JWT；user_id 只从 token 取，所有单条操作校验归属，越权返回 404 不暴露存在性</li>
+      <li>存储与部署：MySQL 持久化 + Redis 缓存（提交成功后删缓存）；Docker Compose 一起拉起 app / db / cache</li>
+      <li>验证：8 个接口在 Swagger 与 curl 下跑通（注册 201 / 重复 409 / 无 token 401 / 越权 404），附 4 张实测截图</li>
+    </ul>
+    <div class="stack"><span>FastAPI</span><span>SQLAlchemy</span><span>Pydantic</span><span>MySQL</span><span>Redis</span><span>Docker Compose</span></div>
+    <div class="links"><a href="../02_practice_and_note/day42/todo-api/README.md">README（一行启动）</a><a href="../02_practice_and_note/day42/todo-api/docs/01-swagger-8api.png">Swagger 截图</a><a href="../02_practice_and_note/day42/todo-api/">源码目录</a></div>
+  </div>
+
+  <div class="card">
+    <h3>③ 青柠书店购书规则问答机器人（Coze + Dify）</h3>
+    <p class="sub">把一份 6 节的购书规则文档做成会答疑的 RAG 机器人，两个低代码平台各搭一遍并验收</p>
+    <ul>
+      <li>知识库：文档 6 节 48 行、一句一事实、数字明确；默认按换行切 36 块，改按 <code>##</code> 切 7 块（标题与正文同块）</li>
+      <li>工作流（Dify）：用户输入 question → 知识检索（TopK 3）→ LLM（只依据资料回答）→ 输出 answer；开推理标签分离后 API 12.3s 返回</li>
+      <li>评测：8 个测试问题（含「货到付款」「明天天气」2 个陷阱题），两平台各答对 8/8，查不到时明确回答「规则里没有」并引导客服</li>
+    </ul>
+    <div class="stack"><span>Coze</span><span>Dify</span><span>RAG</span><span>知识库</span><span>工作流</span><span>Ollama</span></div>
+    <div class="links"><a href="https://code-lite.trae.cn/web-sdk/7722328696480333866">Coze 链接（公开）</a><a href="../02_practice_and_note/day48/day48-note.md">项目笔记</a><a href="../02_practice_and_note/day48/screenshots/dify_webapp_8q_1.png">Dify 验收截图</a></div>
+  </div>
+
+  <div class="card">
+    <h3>④ 命令行工具四件套（Python 标准库）</h3>
+    <p class="sub">通讯录 v1 / 通讯录 v3 / 限流下载器 / nginx 日志分析，四个可直接跑的小工具</p>
+    <ul>
+      <li>通讯录 v1：115 行，JSON 文件持久化，dict 增删改查</li>
+      <li>通讯录 v3：拆成 4 个模块（类 + 分层），20 个 pytest 用例全部通过</li>
+      <li>下载器：ThreadPoolExecutor + as_completed，限流 + 失败清单 + 串行对照，3 线程比串行快 2.1 倍</li>
+      <li>日志分析：正则解析 nginx 日志 + Counter 统计 + argparse，支持 3 种输出格式</li>
+    </ul>
+    <div class="stack"><span>Python</span><span>argparse</span><span>JSON</span><span>threading</span><span>pytest</span></div>
+    <div class="links"><a href="01_contacts_v1/README.md">通讯录 v1</a><a href="02_contacts_v3/README.md">通讯录 v3</a><a href="03_downloader/README.md">下载器</a><a href="04_logtool/README.md">日志分析</a></div>
+  </div>
+
+  <h2>技能清单</h2>
+  <table>
+    <tr><th>方向</th><th>具体内容</th></tr>
+    <tr><td>语言</td><td>Python（有 C 语言基础）、SQL、Shell 常用命令</td></tr>
+    <tr><td>数据分析</td><td>NumPy 向量化、Pandas 清洗 / 分组 / 合并 / 透视、Matplotlib 基础图表</td></tr>
+    <tr><td>后端</td><td>FastAPI、Pydantic、SQLAlchemy、JWT 鉴权、RESTful 设计</td></tr>
+    <tr><td>数据与部署</td><td>MySQL、Redis、Docker / Docker Compose、Git / GitHub</td></tr>
+    <tr><td>大模型应用</td><td>Coze / Dify 知识库与工作流、RAG 基本概念、Ollama 本地模型</td></tr>
+  </table>
+
+  <h2>联系</h2>
+  <p>GitHub：<a href="https://github.com/loogn-yyl">github.com/loogn-yyl</a> · 仓库：<a href="https://github.com/loogn-yyl/python-ai-126">python-ai-126</a></p>
+
+  <footer>本页为单文件 HTML，无外部依赖；更新于 2026-12。</footer>
+</div>
+</body>
+</html>
