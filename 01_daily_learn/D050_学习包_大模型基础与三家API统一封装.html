@@ -126,7 +126,7 @@
 <div class="timeline">
 <div class="tl"><b>0:00–0:25</b><span>Token 与上下文窗口：估算、计费公式、超窗会怎样</span></div>
 <div class="tl"><b>0:25–0:50</b><span>温度与采样参数：temperature / top_p / max_tokens / stream / 思考模式</span></div>
-<div class="tl"><b>0:50–1:20</b><span><b>OpenAI 兼容接口</b>：三家对比（DeepSeek / 通义千问 / 智谱 GLM）、curl 一次调用、响应 JSON、错误码</span></div>
+<div class="tl"><b>0:50–1:20</b><span><b>OpenAI 兼容接口</b>：国内外六家对比（DeepSeek / 通义 / 智谱 + OpenAI / Claude / Gemini）、curl 一次调用、响应 JSON、错误码</span></div>
 <div class="tl"><b>1:20–1:40</b><span>把 API Key 放进 <code>.env</code>：不落盘、不进 Git、读法</span></div>
 <div class="tl"><b>1:40–2:40</b><span><b>统一封装 <code>llm_client.py</code></b>（今天的交付）：三家一套函数，带重试、token 统计、费用估算</span></div>
 <div class="tl"><b>2:40–3:20</b><span>真跑三家：同一句话各问一遍，对比耗时、token、费用</span></div>
@@ -227,14 +227,37 @@ t=1.0 采样: 像 是 是 是 像 像 有 是 是 是 是 像 是 是 像 像 �
 </section>
 
 <section>
-  <h2><span class="n">3</span>OpenAI 兼容接口：一套请求格式，三家只换地址和模型名</h2>
+  <h2><span class="n">3</span>OpenAI 兼容接口：一套请求格式，国内外六家只换地址和模型名</h2>
 <p>2026 年国内主流模型平台几乎都提供 <b>OpenAI 兼容接口</b>：请求地址是 <code>POST {base_url}/chat/completions</code>，认证头 <code>Authorization: Bearer 你的Key</code>，请求体和响应体结构完全一致。<b>换一家 = 换 base_url + 换 model + 换 Key</b>。</p>
 <table>
 <tr><th>平台</th><th>base_url</th><th>常用模型（2026-12）</th><th>备注</th></tr>
 <tr><td><b>DeepSeek</b></td><td><code>https://api.deepseek.com</code></td><td><code>deepseek-v4-flash</code>（便宜）、<code>deepseek-v4-pro</code>（更强）</td><td>旧的 <code>deepseek-chat</code> / <code>deepseek-reasoner</code> 已于 2026-07-24 弃用；1M 上下文</td></tr>
-<tr><td><b>通义千问</b><br>（阿里云百炼）</td><td><code>https://dashscope.aliyuncs.com/compatible-mode/v1</code></td><td><code>qwen-plus</code>（均衡）、<code>qwen-flash</code>（快）</td><td>新用户有免费额度；思考模式建议显式设 <code>enable_thinking</code></td></tr>
+<tr><td><b>通义千问</b><br>（阿里云·千问AI平台）</td><td><code>https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1</code></td><td><code>qwen-plus</code>（均衡）、<code>qwen3.8-flash</code>（快）</td><td>2026 年控制台叫「千问AI平台」：地址带地域（<code>cn-beijing</code>）；旧「百炼」是 <code>dashscope.aliyuncs.com/compatible-mode/v1</code>，<b>以 API Key 页「OpenAI 兼容」那栏复制的为准</b>；新用户免费额度仅华北 2（北京）、90 天</td></tr>
 <tr><td><b>智谱 GLM</b></td><td><code>https://open.bigmodel.cn/api/paas/v4</code></td><td><code>glm-4-flash-250414</code>（免费）</td><td>128K 上下文；免费模型并发限制严（约 1 并发），适合练手</td></tr>
 </table>
+<div class="warn"><b>base_url 别凭记忆敲，从控制台复制。</b>阿里云 2026 年的控制台已改叫<b>千问AI平台</b>（<code>platform.qianwenai.com</code>），API Key 页上方「按量付费 Base URL → OpenAI 兼容」就有复制按钮，华北 2（北京）是 <code>https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1</code>。老教程里的 <code>dashscope.aliyuncs.com/compatible-mode/v1</code> 是旧「百炼」地址，<b>新平台的 Key 不一定通用</b>。另外<b>接入地址和 Key 必须属于同一地域</b>（北京 Key 配北京地址），混用报 401 或地域不匹配。</div>
+<h3>放到全球看：国外三家也走同一套格式，差的是门槛</h3>
+<p>「OpenAI 兼容」这名字的来历——<b><code>POST {base_url}/chat/completions</code> 这套请求格式是 OpenAI 定的</b>，所以国内平台叫「兼容」。国外三家也能用同一套请求调：<b>OpenAI</b> 原生就是它；<b>Anthropic Claude</b> 原生是 <code>/v1/messages</code>，但官方提供 <code>https://api.anthropic.com/v1/</code> 的 OpenAI SDK 兼容层；<b>Google Gemini</b> 有专门的 OpenAI 兼容端点 <code>/v1beta/openai/</code>。也就是说：<b>代码结构一行不用改，只换 base_url、model、Key 三样。</b></p>
+<table>
+<tr><th>平台</th><th>base_url</th><th>常用模型（2026-12）</th><th>价格（每百万 token，输入 / 输出）</th><th>大陆直连</th></tr>
+<tr><td><b>DeepSeek</b></td><td><code>https://api.deepseek.com</code></td><td><code>deepseek-v4-flash</code> / <code>deepseek-v4-pro</code></td><td>¥1 / ¥2；¥3 / ¥6</td><td>✓ 实名 + 支付宝</td></tr>
+<tr><td><b>通义千问</b></td><td><code>https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1</code></td><td><code>qwen-plus</code> / <code>qwen3.8-flash</code></td><td>¥0.96 / ¥2.4（qwen-plus 非思考）；新用户免费额度</td><td>✓</td></tr>
+<tr><td><b>智谱 GLM</b></td><td><code>https://open.bigmodel.cn/api/paas/v4</code></td><td><code>glm-4-flash-250414</code></td><td>免费（并发约 1）</td><td>✓</td></tr>
+<tr><td><b>OpenAI</b></td><td><code>https://api.openai.com/v1</code></td><td><code>gpt-6-luna</code>（轻）/ <code>gpt-6.3-astra</code>（旗舰）</td><td>$0.10 / $0.50；$8 / $40</td><td>✗ 2024-07-09 起屏蔽大陆流量</td></tr>
+<tr><td><b>Anthropic Claude</b></td><td><code>https://api.anthropic.com/v1/</code><br>（OpenAI SDK 兼容层）</td><td><code>claude-haiku-4-5</code> / <code>claude-sonnet-5</code> / <code>claude-opus-5</code></td><td>$1 / $5；$2 / $10；$5 / $25</td><td>✗ 不对中国开放</td></tr>
+<tr><td><b>Google Gemini</b></td><td><code>https://generativelanguage.googleapis.com/v1beta/openai/</code></td><td><code>gemini-4-hydrogen</code>（快）/ <code>gemini-4-neon</code></td><td>$1.50 / $7.50；$3 / $15</td><td>✗ 需谷歌账号 + 海外网络</td></tr>
+</table>
+<p><b>同一口径比价（按 1 美元 ≈ 7.1 元粗算）</b>：DeepSeek flash 是 ¥1 / ¥2；OpenAI 最轻的 gpt-6-luna 是 $0.10 / $0.50（约 ¥0.71 / ¥3.55）——输入略低、输出略高，同一量级；通义、智谱有免费额度，做练习等于零成本。而国外旗舰 GPT-6.3 Astra（$8 / $40 ≈ ¥57 / ¥284）对 DeepSeek flash 是输入约 57 倍、输出约 142 倍。<b>差距不在「能不能调」，而在价格、网络、支付三道门槛。</b></p>
+<div class="warn"><b>为什么今天不把国外三家列进「必跑」：</b>① <b>网络</b>：OpenAI 自 2024-07-09 起阻断中国大陆 API 流量；Anthropic 不对中国开放；Gemini 要海外网络——国内直连报的是超时 / 403，<b>不是 Key 写错</b>。② <b>支付</b>：要外币卡，没有支付宝。③ <b>合规</b>：把业务数据发给境外模型属于数据出境，真实项目要先过合规评估。替代入口：<b>OpenRouter</b>（<code>https://openrouter.ai/api/v1</code>，一个 key 调数百个模型、OpenAI 兼容，模型名写「供应商/模型」如 <code>openai/gpt-6-luna</code>；是否直连、怎么付款以官网和你本机实测为准），或云厂商的海外资源（Azure OpenAI / Bedrock / Vertex，企业用）。</div>
+<p><b>「兼容」不等于「完全一样」</b>：Claude 的兼容层不支持 Responses API，且 Claude 4.7 之后的模型传 <code>temperature &lt; 1</code> 会直接 400（省略 temperature 与 top_p 即可）；Gemini 4 默认开思考、不能彻底关；OpenAI 新模型主推 Responses API，但 <code>/chat/completions</code> 仍可用。<b>换 provider 时先跑通一条最小请求，再迁业务代码。</b></p>
+<p><b>今天的做法：</b>三家必跑选国内（能直连、有免费额度、支持支付宝，4 小时预算够用）；国外三家<b>看懂、会查价</b>即可。以后要接，就在第 5 节 <code>llm_client.py</code> 的 <code>PROVIDERS</code> 里加一段（价格换成美元口径，费用列自行乘汇率），调用方式完全不变：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># 可选：给 llm_client.py 加一家国外模型（价格是 美元 / 百万 token，费用列自己 × 汇率）
+"openai": {
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-6-luna",
+    "key_env": "OPENAI_API_KEY",
+    "price": (0.10, 0.50),
+},</pre></div>
 <p>先用 <code>curl</code> 打通链路（把 <code>$DEEPSEEK_API_KEY</code> 换成你的 Key；Key 不要写进命令历史，先 <code>export</code> 成环境变量）：</p>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>export DEEPSEEK_API_KEY='sk-你的key'
 curl -s https://api.deepseek.com/chat/completions \
@@ -305,6 +328,12 @@ git status --short</pre></div>
 
 <section>
   <h2><span class="n">5</span>今天的交付：统一封装 llm_client.py（三家一套函数）</h2>
+<p><b>先确认依赖</b>：<code>llm_client.py</code> 只用到一个第三方库 <code>requests</code>（其余全是标准库）。在 <code>day50/</code> 下先看系统 Python 有没有；没有就建一个只装 requests 的小虚拟环境：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python3 -c "import requests; print(requests.__version__)"
+python3 -m venv .venv
+source .venv/bin/activate
+pip install requests</pre></div>
+<p>第一条打印出版本号，说明系统 Python 已有 requests，后面三行不用跑；报 <code>ModuleNotFoundError</code> 就照跑四行。建了虚拟环境的话，以后每次跑脚本前先 <code>source .venv/bin/activate</code>（提示符前出现 <code>(.venv)</code>）。跑完用 <code>git status --short</code> 确认没有 <code>.venv/</code> 或 <code>.env</code> 冒出来——冒出来就把 <code>.venv/</code> 也加进 <code>../../.gitignore</code>。</p>
 <p>目标：<b>调用方只写 <code>chat("deepseek", "...")</code>，不关心地址、模型名、重试和计费</b>。文件放 <code>day50/llm_client.py</code>，完整代码如下（<b>这是要自己敲一遍、改一遍的文件</b>）：</p>
 <div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># llm_client.py · 三家 OpenAI 兼容接口的统一封装（requests 版）
 import os
@@ -319,10 +348,10 @@ PROVIDERS = {
         "price": (1.0, 2.0),      # 元 / 百万 token（输入, 输出）
     },
     "qwen": {
-        "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "base_url": "https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1",
         "model": "qwen-plus",
         "key_env": "DASHSCOPE_API_KEY",
-        "price": (0.8, 2.0),
+        "price": (0.96, 2.4),     # 千问AI平台 qwen-plus 非思考模式
     },
     "zhipu": {
         "base_url": "https://open.bigmodel.cn/api/paas/v4",
@@ -434,6 +463,7 @@ python llm_client.py</pre></div>
 <tr><td>适合</td><td>主力练手 + 正式项目</td><td>国内访问稳、生态全</td><td>零成本跑通流程、做批量实验</td></tr>
 <tr><td>一句话</td><td>便宜大碗，首选</td><td>均衡稳妥</td><td>免费兜底</td></tr>
 </table>
+<p><b>以后如果加国外模型，选型直觉</b>：写代码 / 长文 → Claude Sonnet 5；超长上下文（1M）与多模态 → Gemini 4；生态与工具链最全 → OpenAI。价格按美元计、要解决网络与支付；<b>先把国内三家跑熟，换国外只是改一段 provider 配置，不是重学一遍。</b>（2026-12 的牌价见第 3 节对比表，以各家官网定价页为准；模型 ID 以控制台「模型列表」为准。）</p>
 <p>加一个「流式输出」感受一下（<code>stream=True</code> 时返回的是 SSE 事件流，一行一个 <code>data: {...}</code>）：</p>
 <div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># stream_demo.py · 流式输出（DeepSeek 为例）
 import json, os, requests

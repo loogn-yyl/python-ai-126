@@ -42,3 +42,4 @@ test*.db
 
 # ===== Jupyter 检查点 =====
 .ipynb_checkpoints/
+.env
