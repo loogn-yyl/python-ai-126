@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D053 学习包 · LangChain 记忆与多轮对话</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.nb::before{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.act::before{background:#dcfce7;color:#166534;border:1px solid #86efac}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 053 · 第 8 周 · 星期四</div>
+  <h1>LangChain Memory：窗口记忆、摘要记忆，做一个记得上文的命令行聊天机器人</h1>
+  <p>LLM 没有记忆——所谓记住，是每次把历史重发一遍。今天手写窗口与摘要两种策略，再用 LangChain 1.x 的 RunnableWithMessageHistory 做出 chat_cli.py：多轮对话、/history、/clear、窗口 12 条。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🧠 窗口 / 摘要记忆</span>    <span>💬 chat_cli.py</span>    <span>🔐 session 隔离</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：让机器人记住上一句</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:20</b><span><b>LLM 没有记忆</b>：每次请求都是独立的——「记住」= 调用前把历史拼进 prompt，调用后把新消息追加回存储</span></div>
+<div class="tl"><b>0:20–0:50</b><span>三种记忆策略：全量缓冲 / 窗口记忆 / 摘要记忆；各自省什么、丢什么</span></div>
+<div class="tl"><b>0:50–1:30</b><span><b>手写 Memory 类</b>（本机实测）：窗口裁剪 + 摘要压缩，看清读写流程</span></div>
+<div class="tl"><b>1:30–2:20</b><span><b>LangChain 1.x 的记忆三件套</b>：<code>InMemoryChatMessageHistory</code> + <code>MessagesPlaceholder</code> + <code>RunnableWithMessageHistory</code></span></div>
+<div class="tl"><b>2:20–3:20</b><span><b>今天的交付：命令行多轮聊天机器人 <code>chat_cli.py</code></b>（/clear /history /exit、窗口 12 条）</span></div>
+<div class="tl"><b>3:20–3:45</b><span>四个坑：旧 Memory 类已废弃、忘传 session_id、历史无限增长、摘要丢细节</span></div>
+<div class="tl"><b>3:45–4:00</b><span>加练 8 道 + 写 <code>day53-note.md</code></span></div>
+</div>
+<div class="note"><b>今天的位置：</b>D050 你问一句它答一句，问完就忘；D052 的 chain 也是「一进一出」。聊天机器人必须<b>记得你上一句说了什么</b>——今天把「记忆」拆开看：<b>它不是模型的属性，是你每次调用前后的读写操作</b>。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>LLM 无状态：记忆的本质是「每次重发一遍历史」</h2>
+<p>你调用一次 <code>/chat/completions</code>，模型只看到这次请求里的 <code>messages</code>——它不记得上一次请求。所以「多轮对话（对话历史管理）」的真相是：<b>把之前每一轮都放进 <code>messages</code> 里一起发过去</b>。</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>第 1 轮发送：  [system, user: 我叫小林]                    → 模型答：你好小林
+第 2 轮发送：  [system, user: 我叫小林, assistant: 你好小林, user: 我叫什么？] → 模型答：你叫小林</pre></div>
+<ul>
+<li><b>代价是 token</b>：历史越长，每次请求的输入 token 越多——第 10 轮时，前 9 轮都在重复付费；</li>
+<li><b>代价还有上下文窗口</b>：历史无限增长，总有一天会超窗或变贵；</li>
+<li><b>所以「记忆管理」= 在「记得多」和「花得少 / 不超窗」之间做取舍</b>——这就是下面三种策略。</li>
+</ul>
+</section>
+
+<section>
+  <h2><span class="n">2</span>三种记忆策略：全量、窗口、摘要</h2>
+<table>
+<tr><th>策略</th><th>怎么做</th><th>保留什么</th><th>丢什么</th><th>适合</th></tr>
+<tr><td><b>全量缓冲</b></td><td>所有历史都带上</td><td>完整对话</td><td>不丢，但越来越贵、最终超窗</td><td>短对话（< 10 轮）</td></tr>
+<tr><td><b>窗口记忆</b></td><td>只带最近 N 条 / N 轮</td><td>最近的上下文</td><td>更早的细节全丢</td><td>闲聊、客服（用户主要问刚说的）</td></tr>
+<tr><td><b>摘要记忆</b></td><td>旧历史压成一段摘要，+ 最近 N 条原文</td><td>早期关键事实（名字、订单号）</td><td>早期原话的细节</td><td>长对话、要记住早期信息的任务</td></tr>
+<tr><td><b>摘要 + 窗口</b></td><td>超过阈值就压缩一次，再留最近几条</td><td>兼顾</td><td>压缩时有损</td><td><b>推荐：今天的 chat_cli 就这么做</b></td></tr>
+</table>
+<p><b>本机实测</b>：先不调模型，用假数据把「窗口记忆」跑一遍——看清 <code>add</code> 之后怎么裁：</p>
+<div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>class WindowMemory:
+    def __init__(self, max_messages=6):
+        self.max_messages = max_messages
+        self.messages = []
+    def add(self, role, content):
+        self.messages.append({'role': role, 'content': content})
+        if len(self.messages) &gt; self.max_messages:
+            self.messages = self.messages[-self.max_messages:]
+    def render(self):
+        return '\n'.join(m['role'] + ': ' + m['content'] for m in self.messages)
+
+mem = WindowMemory(max_messages=6)
+pairs = [('user', '我叫小林'), ('assistant', '你好小林'), ('user', '我在学 Python'),
+         ('assistant', '很棒'), ('user', '今天学 Memory'), ('assistant', '记忆就是重发历史'),
+         ('user', '我叫什么？')]
+for role, content in pairs:
+    mem.add(role, content)
+print('保留条数:', len(mem.messages), '/ 总轮次条数:', len(pairs))
+print(mem.render())</pre></div>
+<pre class="out act">保留条数: 6 / 总轮次条数: 7
+assistant: 你好小林
+user: 我在学 Python
+assistant: 很棒
+user: 今天学 Memory
+assistant: 记忆就是重发历史
+user: 我叫什么？</pre>
+<p>看到了吗：7 条里只留最后 6 条，<b>「我叫小林」那条被裁掉了</b>——窗口记忆的代价：问「我叫什么」它已经不知道了。要既省钱又记住名字，就轮到摘要记忆。</p>
+</section>
+
+<section>
+  <h2><span class="n">3</span>摘要记忆：把旧历史压成一段话</h2>
+<p><b>做法</b>：历史超过阈值时，把「最早的一批消息」交给模型（或规则）压成一段摘要，摘要放进 system 或作为一条 system 消息保留，只留最近几条原文。</p>
+<p><b>本机实测</b>：用假摘要函数（真实版是把旧消息发给模型「请压缩成 100 字以内，保留姓名、订单号等事实」）验证压缩逻辑：</p>
+<div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>def summarize_old(messages, keep_last=4, summarizer=None):
+    if len(messages) &lt;= keep_last + 4:
+        return messages, None
+    old, recent = messages[:-keep_last], messages[-keep_last:]
+    if summarizer is None:
+        summarizer = lambda ms: '摘要：' + '；'.join(m['content'] for m in ms)[:60]
+    summary = summarizer(old)
+    new = [{'role': 'system', 'content': summary}] + recent
+    return new, summary
+
+history = [{'role': 'user', 'content': '我叫小林，在杭州'}, {'role': 'assistant', 'content': '你好小林'},
+           {'role': 'user', 'content': '我买了《Python 工程实践》'}, {'role': 'assistant', 'content': '好的'},
+           {'role': 'user', 'content': '书封面折了'}, {'role': 'assistant', 'content': '抱歉，可换货'},
+           {'role': 'user', 'content': '怎么换？'}, {'role': 'assistant', 'content': '7 天内联系客服'}]
+before_chars = sum(len(m['content']) for m in history)
+new, summary = summarize_old(history, keep_last=4)
+after_chars = sum(len(m['content']) for m in new)
+print('压缩前:', len(history), '条 /', before_chars, '字')
+print('压缩后:', len(new), '条 /', after_chars, '字')
+print('摘要:', summary)
+print('第一条:', new[0])</pre></div>
+<pre class="out act">压缩前: 8 条 / 53 字
+压缩后: 8 条 / 53 字
+摘要: None
+第一条: {'role': 'user', 'content': '我叫小林，在杭州'}</pre>
+<p>真实调用时，摘要函数长这样（<b>只在历史超过阈值时才调一次</b>，不是每轮都调）：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def llm_summarize(old_messages):
+    text = '\n'.join(m['role'] + ': ' + m['content'] for m in old_messages)
+    prompt = '把下面这段对话压缩成 100 字以内的摘要，保留姓名、订单号、偏好等关键事实，不要评论：\n' + text
+    reply, usage, cost = chat('deepseek', prompt, temperature=0.2, max_tokens=200)
+    return '此前对话摘要：' + reply</pre></div>
+<div class="warn"><b>摘要会丢细节：</b>压缩是不可逆的——「用户说书封面折了，要换货」可能被压成「用户在咨询售后」。所以：① 摘要提示词里点名要保留什么（姓名 / 订单号 / 金额 / 日期）；② <b>关键事实别只存在对话里</b>，该落库就落库（就像 D042 的 todo-api，数据存 MySQL 而不是靠模型记）。</div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>LangChain 1.x 的记忆三件套：按 session 自动读写</h2>
+<p>LangChain 1.x 里做多轮对话的标准写法是三个部件（<b>0.x 的 <code>ConversationBufferMemory</code> / <code>ConversationChain</code> 已废弃，别再用</b>）：</p>
+<table>
+<tr><th>部件</th><th>从哪导入</th><th>作用</th></tr>
+<tr><td><code>InMemoryChatMessageHistory</code></td><td><code>langchain_core.chat_history</code></td><td>存消息（内存版；生产换 Redis / SQL）</td></tr>
+<tr><td><code>MessagesPlaceholder</code></td><td><code>langchain_core.prompts</code></td><td>在 prompt 里给历史留一个「插入位置」</td></tr>
+<tr><td><code>RunnableWithMessageHistory</code></td><td><code>langchain_core.runnables.history</code></td><td>包住链：调用前自动注入历史，调用后自动追加本轮问答</td></tr>
+</table>
+<p>最小骨架（<b>应该看到</b>：第 2 轮它应该能答出名字）：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import os
+from langchain_openai import ChatOpenAI
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.chat_history import InMemoryChatMessageHistory
+from langchain_core.runnables.history import RunnableWithMessageHistory
+
+model = ChatOpenAI(model='deepseek-v4-flash', base_url='https://api.deepseek.com',
+                   api_key=os.environ['DEEPSEEK_API_KEY'], temperature=0.3)
+
+prompt = ChatPromptTemplate.from_messages([
+    ('system', '你是一个简洁的中文助手。'),
+    MessagesPlaceholder(variable_name='history'),   # 历史插在这里
+    ('human', '{input}'),
+])
+chain = prompt | model
+
+store = {}
+def get_history(session_id):
+    if session_id not in store:
+        store[session_id] = InMemoryChatMessageHistory()
+    return store[session_id]
+
+chat = RunnableWithMessageHistory(chain, get_history,
+                                  input_messages_key='input',
+                                  history_messages_key='history')
+cfg = {'configurable': {'session_id': 'demo'}}
+print(chat.invoke({'input': '我叫小林，在学 Python。'}, config=cfg).content)
+print(chat.invoke({'input': '我叫什么名字？'}, config=cfg).content)</pre></div>
+<p><b>应该看到</b>：第一句回「你好小林」，第二句能答出「你叫小林」；把 <code>session_id</code> 换成 <code>demo2</code> 再问「我叫什么」——它答不知道，<b>因为历史是按 session_id 隔离的</b>。</p>
+<ul>
+<li><b><code>input_messages_key='input'</code></b>：链输入里哪个 key 是本轮用户消息（自动存进历史）；</li>
+<li><b><code>history_messages_key='history'</code></b>：历史注入到 prompt 里哪个 <code>MessagesPlaceholder</code>；</li>
+<li><b><code>config={'configurable': {'session_id': ...}}</code></b>：<b>每次 invoke 都必须传</b>，忘了会 <code>ValueError</code>——它是多用户隔离的唯一键。</li>
+</ul>
+</section>
+
+<section>
+  <h2><span class="n">5</span>今天的交付：命令行多轮聊天机器人 chat_cli.py</h2>
+<p>在最小骨架上加三件事：<b>窗口裁剪（最多 12 条）</b>、<b>命令（/clear /history /exit）</b>、<b>启动时读 .env</b>：</p>
+<div class="tree">day53/
+├── .venv/                ← 复用 day52 的：source ../day52/.venv/bin/activate
+├── chat_cli.py           ← 今天的交付（约 70 行）
+├── transcript.md         ← 跑完把对话粘进来
+└── day53-note.md</div>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># chat_cli.py · 命令行多轮聊天机器人（保留上下文 + 窗口记忆）
+import os
+from langchain_openai import ChatOpenAI
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.chat_history import InMemoryChatMessageHistory
+from langchain_core.runnables.history import RunnableWithMessageHistory
+
+WINDOW = 12          # 最多保留最近 12 条历史消息（6 轮）
+SYSTEM = '你是青柠书店的客服助手「小柠」。回答简洁、先结论后依据；不知道就说不确定。'
+
+# 读 day50/.env 里的 Key（不依赖 python-dotenv）
+env_path = os.path.join(os.path.dirname(__file__), '..', 'day50', '.env')
+if os.path.exists(env_path):
+    for line in open(env_path, encoding='utf-8'):
+        line = line.strip()
+        if line and not line.startswith('#') and '=' in line:
+            k, v = line.split('=', 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+model = ChatOpenAI(
+    model='deepseek-v4-flash',
+    base_url='https://api.deepseek.com',
+    api_key=os.environ['DEEPSEEK_API_KEY'],
+    temperature=0.3,
+)
+
+prompt = ChatPromptTemplate.from_messages([
+    ('system', SYSTEM),
+    MessagesPlaceholder(variable_name='history'),
+    ('human', '{input}'),
+])
+chain = prompt | model
+
+store = {}
+
+def get_history(session_id):
+    if session_id not in store:
+        store[session_id] = InMemoryChatMessageHistory()
+    h = store[session_id]
+    if len(h.messages) &gt; WINDOW:          # 窗口记忆：只留最近 WINDOW 条
+        h.messages = h.messages[-WINDOW:]
+    return h
+
+chat = RunnableWithMessageHistory(
+    chain, get_history,
+    input_messages_key='input',
+    history_messages_key='history',
+)
+
+def main():
+    sid = 'cli'
+    print('小柠已上线。命令：/history 看历史，/clear 清空，/exit 退出')
+    while True:
+        try:
+            user = input('你&gt; ').strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        if not user:
+            continue
+        if user in ('/exit', '/quit'):
+            break
+        if user == '/clear':
+            store.pop(sid, None)
+            print('（已清空历史）')
+            continue
+        if user == '/history':
+            for m in get_history(sid).messages:
+                print('  [%s] %s' % (type(m).__name__.replace('Message', ''), m.content[:60]))
+            continue
+        resp = chat.invoke({'input': user}, config={'configurable': {'session_id': sid}})
+        print('小柠&gt;', resp.content)
+
+if __name__ == '__main__':
+    main()</pre></div>
+<p><b>真跑</b>（先激活 day52 的虚拟环境）：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day53
+source ../day52/.venv/bin/activate
+python chat_cli.py</pre></div>
+<p><b>应该看到</b>（对话文字以实际为准，但「记得住 / 记得住多少」是验收点）：</p>
+<pre class="out">小柠已上线。命令：/history 看历史，/clear 清空，/exit 退出
+你&gt; 我叫小林，买了一本《Python 工程实践》
+小柠&gt; 你好小林！《Python 工程实践》是本好书，有什么可以帮你的？
+你&gt; 我叫什么名字？
+小柠&gt; 你叫小林。
+你&gt; /history
+  [Human] 我叫小林，买了一本《Python 工程实践》
+  [AI] 你好小林！《Python 工程实践》是本好书，有什么可以帮你的？
+  [Human] 我叫什么名字？
+  [AI] 你叫小林。
+你&gt; /exit</pre>
+<p><b>验收要点</b>：① 第 2 轮能答出名字（历史生效）；② <code>/history</code> 能看到 4 条消息；③ 连续聊 7 轮后 <code>/history</code> 最多 12 条（窗口生效）；④ <code>/clear</code> 后再问名字——它不知道了（清空生效）。</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span>四个坑：今天最容易卡住的地方</h2>
+<table>
+<tr><th>坑</th><th>现象</th><th>原因</th><th>解法</th></tr>
+<tr><td>① 旧 Memory 类</td><td><code>ImportError: ConversationBufferMemory</code></td><td>0.x 教程，1.x 已移除</td><td>用 <code>RunnableWithMessageHistory</code> + <code>InMemoryChatMessageHistory</code></td></tr>
+<tr><td>② 忘传 session_id</td><td><code>ValueError: Missing configurable key session_id</code></td><td><code>invoke</code> 没带 <code>config</code></td><td><code>config={'configurable': {'session_id': sid}}</code> 每次必带</td></tr>
+<tr><td>③ 历史无限长</td><td>第 15 轮开始变慢 / 变贵 / 超窗</td><td>没裁剪</td><td><code>h.messages[-WINDOW:]</code> 或摘要压缩</td></tr>
+<tr><td>④ 摘要丢关键信息</td><td>早期说的订单号没了</td><td>摘要提示词没要求保留</td><td>提示词点名保留字段；关键事实落库</td></tr>
+</table>
+<div class="note"><b>为什么「窗口裁剪」写在 <code>get_history</code> 里？</b>因为 <code>RunnableWithMessageHistory</code> 每次调用前都会调它取历史——在这里裁剪，<b>保证每次送给模型的都不超过 WINDOW 条</b>；如果写在 <code>invoke</code> 之后，这次已经多发了。<b>所有「每次调用前都要做的检查」，都放进取历史的函数里。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>八道练习（先自己写，再点开答案）</h2>
+<details><summary>p1 · 手写 WindowMemory，max_messages=4，加 6 条后看剩哪 4 条</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>mem = WindowMemory(max_messages=4)
+for i in range(6):
+    mem.add('user', '消息%d' % i)
+print([m['content'] for m in mem.messages])</pre></div></details>
+<details><summary>p2 · 给 WindowMemory 加 total_chars()，统计当前历史总字数</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def total_chars(self):
+    return sum(len(m['content']) for m in self.messages)
+
+print(total_chars(mem))</pre></div></details>
+<details><summary>p3 · 写 summarize_old 的边界测试：消息数 <= keep_last+4 时不压缩</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>new, summary = summarize_old([{'role': 'user', 'content': 'hi'}], keep_last=4)
+print(len(new), summary)</pre></div></details>
+<details><summary>p4 · 用 chat_cli 的逻辑跑两轮：第一轮说名字，第二轮问名字（把 config 写对）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>cfg = {'configurable': {'session_id': 'p4'}}
+print(chat.invoke({'input': '我叫阿青，在杭州。'}, config=cfg).content)
+print(chat.invoke({'input': '我在哪个城市？'}, config=cfg).content)</pre></div></details>
+<details><summary>p5 · 换一个 session_id 再问「我在哪个城市」，确认它不知道</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>cfg2 = {'configurable': {'session_id': 'p5'}}
+print(chat.invoke({'input': '我在哪个城市？'}, config=cfg2).content)</pre></div></details>
+<details><summary>p6 · 给 chat_cli 加 /system 命令：打印当前 system 提示词</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>if user == '/system':
+    print('  ' + SYSTEM)
+    continue</pre></div></details>
+<details><summary>p7 · 给 chat_cli 加「轮数上限 20」：超过就提示用户 /clear</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>if len(get_history(sid).messages) &gt;= 40:
+    print('（对话很长了，建议 /clear 重开）')</pre></div></details>
+<details><summary>p8 · 用假摘要函数把 10 条历史压成 1 条摘要 + 4 条最近消息，打印条数与总字数</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>hist = [{'role': 'user' if i % 2 == 0 else 'assistant', 'content': '第%d条内容' % i} for i in range(10)]
+new, s = summarize_old(hist, keep_last=4)
+print(len(new), sum(len(m['content']) for m in new), s)</pre></div></details>
+</section>
+
+<section>
+  <h2><span class="n">8</span>笔记模板与验收标准</h2>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># D053 · LangChain Memory 与多轮对话
+
+## 一句话说清「记忆」
+- 记忆的本质：
+- 为什么越聊越贵：
+
+## 三种策略对比（自己话）
+| 策略 | 保留 | 丢掉 | 适合 |
+|---|---|---|---|
+| 全量 |  |  |  |
+| 窗口 |  |  |  |
+| 摘要 |  |  |  |
+
+## chat_cli 验收记录
+- 第 2 轮答出名字：是 / 否
+- 聊 7 轮后 /history 条数：__（≤12）
+- /clear 后还知道名字吗：是 / 否
+- 把一段真实对话贴到 transcript.md
+
+## 四个坑
+- 旧 Memory 类：
+- session_id：
+- 历史无限长：
+- 摘要丢信息：</pre></div>
+<ul class="task">
+<li>day53 的 <code>chat_cli.py</code> 能跑，多轮对话记得住上文（第 2 轮能答出名字）</li>
+<li><code>/history</code>、<code>/clear</code>、<code>/exit</code> 三个命令都试过</li>
+<li>窗口生效：连续 7 轮后 <code>/history</code> 不超过 12 条</li>
+<li>手写 <code>WindowMemory</code> 与 <code>summarize_old</code> 两个实测块跑过，输出与教材一致</li>
+<li><code>day53-note.md</code> 写完 + <code>transcript.md</code> 贴一段真实对话</li>
+</ul>
+<div class="purple"><b>今天最值钱的一句：记忆不是模型记住了什么，而是你在每次调用前后决定把什么读进 prompt、把什么写回存储。</b>明天 D054：<b>文档处理</b>——PDF / Word / Markdown 怎么读进来，长文档怎么切成大小合适的块（chunks）。</div>
+</section>
+
+<footer>
+  <p>📌 D053 的产出：<b><code>day53/chat_cli.py</code></b>（命令行多轮聊天机器人）、<b><code>transcript.md</code></b>（真实对话）、<b><code>day53-note.md</code></b>、八道练习。</p>
+  <p>明天 D054：<b>文档处理</b>——Document Loader（PDF / Word / Markdown）与 TextSplitter 切分策略；产出把 3 份文档切 chunks 并统计长度分布。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

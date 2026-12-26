@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D050 学习包 · 大模型基础与三家 API 统一封装</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.nb::before{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.act::before{background:#dcfce7;color:#166534;border:1px solid #86efac}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 050 · 第 8 周 · 星期一</div>
+  <h1>大模型基础：Token、上下文、温度，以及三家 API 的统一封装</h1>
+  <p>从「用平台」切换到「写代码调模型」：搞清 Token、上下文窗口、温度、计费与限流，写出一个三家通吃的 llm_client.py——DeepSeek / 通义千问 / 智谱 GLM 只换地址和模型名。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🔑 OpenAI 兼容接口</span>    <span>🧮 Token 与计费</span>    <span>🐍 llm_client.py</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：从「用平台」切换到「写代码调模型」</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:25</b><span>Token 与上下文窗口：估算、计费公式、超窗会怎样</span></div>
+<div class="tl"><b>0:25–0:50</b><span>温度与采样参数：temperature / top_p / max_tokens / stream / 思考模式</span></div>
+<div class="tl"><b>0:50–1:20</b><span><b>OpenAI 兼容接口</b>：三家对比（DeepSeek / 通义千问 / 智谱 GLM）、curl 一次调用、响应 JSON、错误码</span></div>
+<div class="tl"><b>1:20–1:40</b><span>把 API Key 放进 <code>.env</code>：不落盘、不进 Git、读法</span></div>
+<div class="tl"><b>1:40–2:40</b><span><b>统一封装 <code>llm_client.py</code></b>（今天的交付）：三家一套函数，带重试、token 统计、费用估算</span></div>
+<div class="tl"><b>2:40–3:20</b><span>真跑三家：同一句话各问一遍，对比耗时、token、费用</span></div>
+<div class="tl"><b>3:20–3:45</b><span>五个坑：401 / 402 / 429 / 空内容 / 思考模式吞 token</span></div>
+<div class="tl"><b>3:45–4:00</b><span>加练 8 道 + 写 <code>day50-note.md</code></span></div>
+</div>
+<div class="note"><b>今天的位置：</b>第 7 周你在 Coze / Dify 里「拖节点」做出了问答机器人——平台把 Token、上下文、温度、限流全藏起来了。从今天起，<b>这些词变成你代码里的参数</b>：第 8 周写 <code>requests</code> 直连模型，第 9–10 周再往上叠 LangChain 与 RAG。D050 只做一件事：<b>能用 Python 稳定地调通三家模型，并且知道每次调用花了多少钱。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>Token 与上下文窗口：模型按 token 计费，不按字数</h2>
+<p><b>Token 是模型切分文本的最小单位</b>：不是字、不是词，而是分词器（tokenizer）切出来的「词片」。同一条文本，不同模型切法不同，所以「1 个字 = 几 token」没有精确公式，<b>只有量级</b>：</p>
+<table>
+<tr><th>文本</th><th>大致 token 数</th><th>说明</th></tr>
+<tr><td>中文</td><td>约 1 字 ≈ 0.6–1 token</td><td>常见汉字多数是 1 个 token，部分高频词会被合并；数字、标点按自己的规则</td></tr>
+<tr><td>英文</td><td>约 1 词 ≈ 1.3 token</td><td>常见词 1 个 token，长词会被切成 2–3 片</td></tr>
+<tr><td>代码 / JSON</td><td>约 3–4 字符 ≈ 1 token</td><td>缩进、括号、引号、变量名都占 token</td></tr>
+<tr><td>一次问答</td><td>输入（提示词 + 历史 + 资料）+ 输出（回答）</td><td><b>输入和输出分开计价</b>，输出通常更贵</td></tr>
+</table>
+<h3>上下文窗口 = 一次能「看到」的最大 token 数</h3>
+<ul>
+<li><b>上下文窗口（context window）</b>包含「输入 + 输出」：2026 年主流国产模型普遍 128K–1M token；比如 DeepSeek-V4 是 1M 上下文、单次最大输出 384K；智谱 GLM-4-Flash 是 128K 上下文、最大输出 16K；</li>
+<li><b>超窗的后果分两种</b>：请求前自己截断（丢历史 / 丢资料，回答开始胡说）或者服务端直接报 400（提示超过长度）；所以「知识库召回几段」「历史保留几轮」本质上都是在<b>给上下文窗口做预算</b>；</li>
+<li><b>输出长度由 <code>max_tokens</code> 单独限制</b>：思考类模型会先产出推理 token 再产出答案，<code>max_tokens</code> 给小了，答案可能被截断甚至返回空字符串（坑五）。</li>
+</ul>
+<h3>计费公式：两条线，输入一条、输出一条</h3>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>费用（元） = 输入 token 数 / 1,000,000 × 输入单价 + 输出 token 数 / 1,000,000 × 输出单价</pre></div>
+<p>下面这段是<b>本机实测</b>（纯 Python，不联网）：先估 token，再按 2026-12 查到的 DeepSeek 价格算钱——<b>价格会变，以官网定价页为准，但公式和写法不会变</b>：</p>
+<div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre># 2026-12 查得（元 / 百万 token）：flash 输入 1 输出 2；pro 输入 3 输出 6；GLM-4-Flash 免费
+PRICES = {
+    'deepseek-v4-flash': (1.0, 2.0),
+    'deepseek-v4-pro':   (3.0, 6.0),
+    'glm-4-flash-250414': (0.0, 0.0),
+}
+
+def rough_tokens(text):
+    cjk = sum(1 for ch in text if '\u4e00' &lt;= ch &lt;= '\u9fff')
+    other = len(text) - cjk
+    return int(cjk * 1.0 + other / 4 + 0.5)
+
+def cost(model, prompt_tokens, completion_tokens):
+    pin, pout = PRICES[model]
+    return (prompt_tokens * pin + completion_tokens * pout) / 1_000_000
+
+q = '用一句话解释什么是 Token，以及它和计费的关系。'
+print('输入估算 token:', rough_tokens(q))
+print('一次问答（输入 60 / 输出 120）: %.6f 元' % cost('deepseek-v4-flash', 60, 120))
+print('同样 1000 次问答: %.2f 元' % (cost('deepseek-v4-flash', 60, 120) * 1000))
+print('换成 pro: %.2f 元' % (cost('deepseek-v4-pro', 60, 120) * 1000))</pre></div>
+<pre class="out act">输入估算 token: 20
+一次问答（输入 60 / 输出 120）: 0.000300 元
+同样 1000 次问答: 0.30 元
+换成 pro: 0.90 元</pre>
+<p>记住结论：<b>一次问答几分钱到几毛钱，贵不贵取决于「输入里塞了多少东西」</b>——把 10 段知识库资料塞进去，输入 token 就是原来的 10 倍。这就是 RAG 要讲「召回几段、每段多长」的原因。</p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>温度与采样参数：让模型「稳定」还是「发散」</h2>
+<table>
+<tr><th>参数</th><th>管什么</th><th>常用取值</th><th>什么时候调</th></tr>
+<tr><td><code>temperature</code></td><td>随机性：越低越保守、越高越发散</td><td>抽取 / 分类 / 代码 <b>0–0.3</b>；文案 0.7–1.0</td><td>答案不稳定、每次不一样 → 调低</td></tr>
+<tr><td><code>top_p</code></td><td>只在累计概率前 p 的候选词里采样</td><td>一般不动（0.9–1.0）</td><td>与 temperature 二选一调，不要同时猛调</td></tr>
+<tr><td><code>max_tokens</code></td><td>输出最多多少 token</td><td>问答 512–2048；长文 4096+</td><td>答案被截断 → 调大；想省钱 → 调小</td></tr>
+<tr><td><code>stream</code></td><td>是否逐字返回（SSE 流）</td><td><code>False</code> 入门；<code>True</code> 做打字机效果</td><td>等整段太久、要做聊天界面时</td></tr>
+<tr><td><code>thinking</code></td><td>思考模式（先推理再回答）</td><td>简单任务关闭、复杂推理打开</td><td>耗时从 2 秒变 20 秒、token 翻几倍时，先看它</td></tr>
+</table>
+<p><b>本机实测</b>：同一个函数用不同温度参数「模拟」采样——温度不改变模型本身，只改变「怎么从候选里挑词」：</p>
+<div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>import random
+
+def softmax(logits, temperature):
+    scaled = [x / temperature for x in logits]
+    m = max(scaled)
+    exps = [2.718281828459045 ** (x - m) for x in scaled]
+    total = sum(exps)
+    return [e / total for e in exps]
+
+def sample(probs, rng):
+    r, acc = rng.random(), 0.0
+    for word, p in probs:
+        acc += p
+        if r &lt;= acc:
+            return word
+    return probs[-1][0]
+
+words = ['是', '像', '有', '的']
+logits = [2.6, 2.4, 1.2, 0.6]
+for t in (0.2, 1.0):
+    probs = list(zip(words, softmax(logits, t)))
+    rng = random.Random(42)
+    picks = [sample(probs, rng) for _ in range(20)]
+    print('t=%.1f 概率:' % t, ' '.join('%s=%.2f' % (w, p) for w, p in probs))
+    print('t=%.1f 采样:' % t, ' '.join(picks))</pre></div>
+<pre class="out act">t=0.2 概率: 是=0.73 像=0.27 有=0.00 的=0.00
+t=0.2 采样: 是 是 是 是 像 是 像 是 是 是 是 是 是 是 是 是 是 是 像 是
+t=1.0 概率: 是=0.45 像=0.37 有=0.11 的=0.06
+t=1.0 采样: 像 是 是 是 像 像 有 是 是 是 是 像 是 是 像 像 是 像 像 是</pre>
+<p>注意：这里只是用 softmax 演示「温度怎么改变概率分布」，<b>不是模型真实输出</b>；真实调用时温度的作用一模一样——<b>做信息抽取、分类、客服机器人，先把温度压到 0–0.3</b>。</p>
+</section>
+
+<section>
+  <h2><span class="n">3</span>OpenAI 兼容接口：一套请求格式，三家只换地址和模型名</h2>
+<p>2026 年国内主流模型平台几乎都提供 <b>OpenAI 兼容接口</b>：请求地址是 <code>POST {base_url}/chat/completions</code>，认证头 <code>Authorization: Bearer 你的Key</code>，请求体和响应体结构完全一致。<b>换一家 = 换 base_url + 换 model + 换 Key</b>。</p>
+<table>
+<tr><th>平台</th><th>base_url</th><th>常用模型（2026-12）</th><th>备注</th></tr>
+<tr><td><b>DeepSeek</b></td><td><code>https://api.deepseek.com</code></td><td><code>deepseek-v4-flash</code>（便宜）、<code>deepseek-v4-pro</code>（更强）</td><td>旧的 <code>deepseek-chat</code> / <code>deepseek-reasoner</code> 已于 2026-07-24 弃用；1M 上下文</td></tr>
+<tr><td><b>通义千问</b><br>（阿里云百炼）</td><td><code>https://dashscope.aliyuncs.com/compatible-mode/v1</code></td><td><code>qwen-plus</code>（均衡）、<code>qwen-flash</code>（快）</td><td>新用户有免费额度；思考模式建议显式设 <code>enable_thinking</code></td></tr>
+<tr><td><b>智谱 GLM</b></td><td><code>https://open.bigmodel.cn/api/paas/v4</code></td><td><code>glm-4-flash-250414</code>（免费）</td><td>128K 上下文；免费模型并发限制严（约 1 并发），适合练手</td></tr>
+</table>
+<p>先用 <code>curl</code> 打通链路（把 <code>$DEEPSEEK_API_KEY</code> 换成你的 Key；Key 不要写进命令历史，先 <code>export</code> 成环境变量）：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>export DEEPSEEK_API_KEY='sk-你的key'
+curl -s https://api.deepseek.com/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $DEEPSEEK_API_KEY" \
+  -d '{
+    "model": "deepseek-v4-flash",
+    "messages": [
+      {"role": "system", "content": "你是一个简洁的助手。"},
+      {"role": "user", "content": "用一句话解释什么是 Token。"}
+    ],
+    "temperature": 0.3,
+    "max_tokens": 200
+  }'</pre></div>
+<p>成功时返回一段 JSON，<b>你只需要关心四个字段</b>（下面是结构示意，内容以实际返回为准）：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre>{
+  "choices": [{"message": {"role": "assistant", "content": "Token 是模型处理文本的最小单位……"}, "finish_reason": "stop"}],
+  "usage": {"prompt_tokens": 24, "completion_tokens": 38, "total_tokens": 62}
+}</pre></div>
+<table>
+<tr><th>HTTP 状态码</th><th>含义</th><th>常见原因</th><th>怎么办</th></tr>
+<tr><td>400</td><td>请求格式 / 参数错误</td><td>JSON 写错、模型名不存在、超上下文长度</td><td>看返回的 <code>error.message</code>，先检查 model 名</td></tr>
+<tr><td>401</td><td>认证失败</td><td>Key 没带、多了空格换行、Key 被撤销</td><td>确认 <code>Bearer </code> 后面有空格；Key 从环境变量读</td></tr>
+<tr><td>402</td><td>余额不足</td><td>账户没充值 / 免费额度用完</td><td>去控制台看余额；练手可先用智谱免费模型</td></tr>
+<tr><td>429</td><td>限流（TPM / RPM 超限）</td><td>请求太快、并发太高</td><td><b>指数退避重试</b>（第 5 节的封装里已写）</td></tr>
+<tr><td>500 / 503</td><td>服务端故障 / 繁忙</td><td>平台临时抖动</td><td>等 1–2 秒重试；连续失败再换一家</td></tr>
+</table>
+</section>
+
+<section>
+  <h2><span class="n">4</span>API Key 管理：只放 .env，不进 Git，不进代码</h2>
+<p><b>三条铁律</b>：① Key 只存在 <code>.env</code> 或系统环境变量里；② <code>.env</code> 必须写进 <code>.gitignore</code>；③ 代码里只写 <code>os.environ["DEEPSEEK_API_KEY"]</code>，<b>永远不要写 <code>sk-xxx</code> 字面量</b>——一旦提交到 GitHub，爬虫几分钟内就会拿去刷你的余额。</p>
+<p><b>本机实测</b>：一个不依赖第三方库的 <code>.env</code> 读取函数（<code>python-dotenv</code> 也是干这件事，先用 20 行看懂原理）：</p>
+<div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>def load_env(path='.env'):
+    env = {}
+    for line in open(path, encoding='utf-8'):
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        k, v = line.split('=', 1)
+        env[k.strip()] = v.strip().strip('"').strip("'")
+    return env
+
+sample = '''# 三家模型的 Key，= 两边不要空格
+DEEPSEEK_API_KEY="sk-deepseek-demo"
+DASHSCOPE_API_KEY=sk-qwen-demo
+ZHIPU_API_KEY=sk-zhipu-demo
+'''
+open('demo.env', 'w', encoding='utf-8').write(sample)
+env = load_env('demo.env')
+print(sorted(env))
+print('deepseek key 长度:', len(env['DEEPSEEK_API_KEY']))
+print('没配的那家会怎样:', env.get('MOONSHOT_API_KEY', '（未配置）'))</pre></div>
+<pre class="out act">['DASHSCOPE_API_KEY', 'DEEPSEEK_API_KEY', 'ZHIPU_API_KEY']
+deepseek key 长度: 16
+没配的那家会怎样: （未配置）</pre>
+<p><b>在 Mac 上建 <code>.env</code> 的做法</b>（<code>day50/</code> 目录下）：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day50
+cat &gt; .env &lt;&lt;'EOF'
+DEEPSEEK_API_KEY=sk-你的DeepSeekKey
+DASHSCOPE_API_KEY=sk-你的通义Key
+ZHIPU_API_KEY=你的智谱Key
+EOF
+grep -q '^\.env$' ../../.gitignore || echo '.env' &gt;&gt; ../../.gitignore
+git status --short</pre></div>
+<p>预期：<code>git status</code> 里看不到 <code>.env</code>（被忽略），只有你新建的 <code>.py</code> 和笔记。<b>如果看到 <code>?? .env</code>，立刻停手，先把 <code>.env</code> 加进 <code>.gitignore</code> 再继续。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">5</span>今天的交付：统一封装 llm_client.py（三家一套函数）</h2>
+<p>目标：<b>调用方只写 <code>chat("deepseek", "...")</code>，不关心地址、模型名、重试和计费</b>。文件放 <code>day50/llm_client.py</code>，完整代码如下（<b>这是要自己敲一遍、改一遍的文件</b>）：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># llm_client.py · 三家 OpenAI 兼容接口的统一封装（requests 版）
+import os
+import time
+import requests
+
+PROVIDERS = {
+    "deepseek": {
+        "base_url": "https://api.deepseek.com",
+        "model": "deepseek-v4-flash",
+        "key_env": "DEEPSEEK_API_KEY",
+        "price": (1.0, 2.0),      # 元 / 百万 token（输入, 输出）
+    },
+    "qwen": {
+        "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "model": "qwen-plus",
+        "key_env": "DASHSCOPE_API_KEY",
+        "price": (0.8, 2.0),
+    },
+    "zhipu": {
+        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "model": "glm-4-flash-250414",
+        "key_env": "ZHIPU_API_KEY",
+        "price": (0.0, 0.0),      # 免费模型
+    },
+}
+
+
+def load_env(path=".env"):
+    if not os.path.exists(path):
+        return
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+def chat(provider, prompt, system="你是一个简洁的中文助手。",
+         temperature=0.3, max_tokens=512, timeout=60, max_retries=3):
+    """调用一家模型，返回 (回答文本, usage 字典, 估算费用元)。"""
+    load_env()
+    cfg = PROVIDERS[provider]
+    key = os.environ.get(cfg["key_env"])
+    if not key:
+        raise RuntimeError("缺少环境变量 %s，请检查 .env" % cfg["key_env"])
+    url = cfg["base_url"].rstrip("/") + "/chat/completions"
+    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+    payload = {
+        "model": cfg["model"],
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
+    for attempt in range(max_retries):
+        try:
+            r = requests.post(url, headers=headers, json=payload, timeout=timeout)
+            if r.status_code == 429 or r.status_code &gt;= 500:
+                wait = 2 ** attempt
+                print("  %s 返回 %d，%d 秒后重试…" % (provider, r.status_code, wait))
+                time.sleep(wait)
+                continue
+            if r.status_code != 200:
+                raise RuntimeError("%s HTTP %d: %s" % (provider, r.status_code, r.text[:200]))
+            data = r.json()
+            text = data["choices"][0]["message"]["content"]
+            usage = data.get("usage", {})
+            pin, pout = cfg["price"]
+            cost = (usage.get("prompt_tokens", 0) * pin
+                    + usage.get("completion_tokens", 0) * pout) / 1_000_000
+            return text, usage, cost
+        except requests.RequestException as e:
+            if attempt == max_retries - 1:
+                raise
+            wait = 2 ** attempt
+            print("  网络异常（%s），%d 秒后重试…" % (type(e).__name__, wait))
+            time.sleep(wait)
+    raise RuntimeError("%s 重试 %d 次仍失败" % (provider, max_retries))
+
+
+if __name__ == "__main__":
+    for name in PROVIDERS:
+        text, usage, cost = chat(name, "用一句话解释什么是 Token。")
+        print("[%s] %s" % (name, text))
+        print("  tokens:", usage.get("total_tokens"), " 估算费用: %.6f 元" % cost)</pre></div>
+<p><b>本机实测</b>（不联网）：把「重试等待」和「费用计算」单独抽出来验证——这两段是最容易写错、也最值得先跑通的部分：</p>
+<div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>def backoff_delays(max_retries=4):
+    # 第 1 次失败等 1 秒，第 2 次 2 秒，第 3 次 4 秒……上限 30 秒
+    return [min(2 ** i, 30) for i in range(max_retries)]
+
+def cost(pin, pout, prompt_tokens, completion_tokens):
+    return (prompt_tokens * pin + completion_tokens * pout) / 1_000_000
+
+print('重试等待序列:', backoff_delays(4))
+print('一次 1.2k 输入 + 300 输出（deepseek-flash）: %.6f 元' % cost(1.0, 2.0, 1200, 300))
+print('同一问换成 pro（3 / 6）: %.6f 元' % cost(3.0, 6.0, 1200, 300))
+print('100 次同样的调用，flash 总计: %.4f 元' % (cost(1.0, 2.0, 1200, 300) * 100))</pre></div>
+<pre class="out act">重试等待序列: [1, 2, 4, 8]
+一次 1.2k 输入 + 300 输出（deepseek-flash）: 0.001800 元
+同一问换成 pro（3 / 6）: 0.005400 元
+100 次同样的调用，flash 总计: 0.1800 元</pre>
+<div class="warn"><b>为什么重试要「等 2 的幂次」而不是立刻重发？</b>429 的含义是「你发太快了」——立刻重发只会继续 429；1、2、4 秒地拉开间隔，给限流窗口留出恢复时间。<b>但 401 / 402 / 400 不要重试</b>：那是 Key 错、没钱、参数错，重试一百次也一样。封装里只对 429 / 5xx / 网络异常重试，其余直接抛错——这就是「<b>按错误类型决定重试策略</b>」。</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>真跑三家：同一句话，三家的回答、耗时、费用</h2>
+<p>把 <code>llm_client.py</code> 保存好、<code>.env</code> 配好，在 <code>day50/</code> 下跑一次：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day50
+python llm_client.py</pre></div>
+<p><b>应该看到</b>（三家依次返回；文字与 token 数每次都会变，<b>以你实际看到的为准</b>）：</p>
+<pre class="out">[deepseek] Token 是模型处理文本的最小单位，计费和限流都按它计算。
+  tokens: 63  估算费用: 0.000123 元
+[qwen] Token 是模型把文本切成的最小单元，也是计费的基本单位。
+  tokens: 58  估算费用: 0.000098 元
+[zhipu] Token 是模型理解文本的最小单位，模型按输入和输出的 Token 数量计费。
+  tokens: 71  估算费用: 0.000000 元</pre>
+<h3>三家对比：怎么挑模型</h3>
+<table>
+<tr><th>维度</th><th>DeepSeek v4-flash</th><th>通义 qwen-plus</th><th>智谱 glm-4-flash</th></tr>
+<tr><td>价格</td><td>输入 1 元 / 输出 2 元（每百万）</td><td>有免费额度，之后按量计费</td><td><b>免费</b></td></tr>
+<tr><td>上下文</td><td>1M</td><td>128K+</td><td>128K</td></tr>
+<tr><td>限流</td><td>并发高（数千）</td><td>按账号等级</td><td>免费模型并发很低（约 1）</td></tr>
+<tr><td>适合</td><td>主力练手 + 正式项目</td><td>国内访问稳、生态全</td><td>零成本跑通流程、做批量实验</td></tr>
+<tr><td>一句话</td><td>便宜大碗，首选</td><td>均衡稳妥</td><td>免费兜底</td></tr>
+</table>
+<p>加一个「流式输出」感受一下（<code>stream=True</code> 时返回的是 SSE 事件流，一行一个 <code>data: {...}</code>）：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># stream_demo.py · 流式输出（DeepSeek 为例）
+import json, os, requests
+
+key = os.environ["DEEPSEEK_API_KEY"]
+r = requests.post(
+    "https://api.deepseek.com/chat/completions",
+    headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+    json={
+        "model": "deepseek-v4-flash",
+        "messages": [{"role": "user", "content": "用三句话介绍 Python。"}],
+        "stream": True,
+    },
+    stream=True,
+    timeout=60,
+)
+for line in r.iter_lines(decode_unicode=True):
+    if not line or not line.startswith("data: "):
+        continue
+    data = line[6:]
+    if data == "[DONE]":
+        break
+    delta = json.loads(data)["choices"][0]["delta"].get("content", "")
+    print(delta, end="", flush=True)
+print()</pre></div>
+<p><b>应该看到</b>：文字一个词一个词往外冒（<code>flush=True</code> 才能立刻显示），最后一行 <code>[DONE]</code> 结束。流式不影响计费，只是<b>首字等待时间</b>更短——做聊天界面时必用。</p>
+</section>
+
+<section>
+  <h2><span class="n">7</span>五个坑：今天最容易卡住的地方</h2>
+<table>
+<tr><th>坑</th><th>现象</th><th>原因</th><th>解法</th></tr>
+<tr><td>① 401</td><td><code>Authentication Fails</code> / <code>invalid api key</code></td><td>Key 多了空格 / 引号 / 换行，或复制了半截</td><td><code>.env</code> 里 <code>KEY=sk-xxx</code> 不加引号也行；<code>len(key)</code> 看一眼长度</td></tr>
+<tr><td>② 402</td><td><code>Insufficient Balance</code></td><td>没充值或免费额度用完</td><td>换智谱免费模型先把代码跑通</td></tr>
+<tr><td>③ 429</td><td><code>Rate limit reached</code></td><td>连续请求太快 / 并发太高</td><td>封装里的指数退避；批量时加 <code>time.sleep(1)</code></td></tr>
+<tr><td>④ 空内容</td><td><code>content</code> 是空字符串</td><td>思考模式把 <code>max_tokens</code> 全用在推理上了</td><td>调大 <code>max_tokens</code>（如 1024）；或关掉思考模式</td></tr>
+<tr><td>⑤ 模型名报错</td><td><code>Model Not Exist</code></td><td>用了已弃用的 <code>deepseek-chat</code> 或写错大小写</td><td>按第 3 节表里的模型名；以控制台「模型列表」为准</td></tr>
+</table>
+<div class="warn"><b>今天不碰的事：</b>不要去折腾 <code>openai</code> SDK、LangChain、Function Calling——那是 D051–D053 的内容。今天的目标只有一个：<b>一个文件 <code>llm_client.py</code>，三家都能调通，费用算得出来。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>八道练习（先自己写，再点开答案）</h2>
+<p>在 <code>day50/</code> 下新建 <code>p1.py</code>–<code>p8.py</code>，每题独立可运行：</p>
+<details><summary>p1 · 估算一条提示词的 token 数（中文按 1、英文按 1/4）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def rough_tokens(text):
+    cjk = sum(1 for ch in text if '\u4e00' &lt;= ch &lt;= '\u9fff')
+    return int(cjk * 1.0 + (len(text) - cjk) / 4 + 0.5)
+
+print(rough_tokens('Python 是一门简洁的语言。'))</pre></div></details>
+<details><summary>p2 · 按「输入 1 元 / 输出 2 元每百万」写费用函数，算 50 次对话的钱</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def cost(pin, pout, pt, ct):
+    return (pt * pin + ct * pout) / 1_000_000
+
+one = cost(1.0, 2.0, 800, 200)
+print('一次 %.6f 元，50 次 %.4f 元' % (one, one * 50))</pre></div></details>
+<details><summary>p3 · 写一个从 .env 读 Key 的函数，没配时返回 None 而不是报错</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import os
+
+def get_key(env_path, name):
+    if not os.path.exists(env_path):
+        return None
+    for line in open(env_path, encoding='utf-8'):
+        line = line.strip()
+        if line.startswith(name + '='):
+            return line.split('=', 1)[1].strip().strip('"').strip("'")
+    return None
+
+print(get_key('.env', 'DEEPSEEK_API_KEY'))</pre></div></details>
+<details><summary>p4 · 给 llm_client.chat 加一个 system 参数为「你只回答一个字」的调用</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from llm_client import chat
+
+text, usage, cost = chat('deepseek', '中国首都是哪里？', system='你只回答一个字。', max_tokens=10)
+print(text)</pre></div></details>
+<details><summary>p5 · 把 temperature 设成 0 和 1.0 各问三次「给书店起个名字」，观察差异</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from llm_client import chat
+
+for t in (0.0, 1.0):
+    names = [chat('deepseek', '给一家小书店起个名字，只输出名字。', temperature=t, max_tokens=20)[0]
+             for _ in range(3)]
+    print('t=%.1f' % t, names)</pre></div></details>
+<details><summary>p6 · 用 try/except 区分 401、429 与其他错误（提示：RuntimeError 消息里有状态码）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from llm_client import chat
+
+try:
+    print(chat('deepseek', '你好', max_tokens=20)[0])
+except RuntimeError as e:
+    msg = str(e)
+    if '401' in msg:
+        print('Key 错了，检查 .env')
+    elif '429' in msg:
+        print('限流了，稍后再试')
+    else:
+        print('其他错误：', msg[:80])</pre></div></details>
+<details><summary>p7 · 三家各问一遍「用一句话解释上下文窗口」，把 token 与费用打成表格</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from llm_client import chat, PROVIDERS
+
+for name in PROVIDERS:
+    text, usage, cost = chat(name, '用一句话解释上下文窗口。', max_tokens=120)
+    print('%-8s tokens=%-4s cost=%.6f  %s' % (name, usage.get('total_tokens'), cost, text[:30]))</pre></div></details>
+<details><summary>p8 · 写一个多轮 messages 的调用：system + 两轮 user/assistant + 新问题</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import os, requests
+
+key = os.environ['DEEPSEEK_API_KEY']
+messages = [
+    {'role': 'system', 'content': '你是一个简洁的中文助手。'},
+    {'role': 'user', 'content': '我叫小林，在学 Python。'},
+    {'role': 'assistant', 'content': '你好小林，加油！'},
+    {'role': 'user', 'content': '我叫什么名字？'},
+]
+r = requests.post('https://api.deepseek.com/chat/completions',
+                  headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'},
+                  json={'model': 'deepseek-v4-flash', 'messages': messages, 'max_tokens': 50},
+                  timeout=60)
+print(r.json()['choices'][0]['message']['content'])</pre></div></details>
+</section>
+
+<section>
+  <h2><span class="n">9</span>笔记模板与验收标准</h2>
+<p><code>day50-note.md</code> 照骨架写：</p>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># D050 · 大模型基础与三家 API 统一封装
+
+## 五个概念一句话
+- Token：
+- 上下文窗口：
+- temperature：
+- OpenAI 兼容接口：
+- 费用与限流：
+
+## 三家实测对比（填你真跑的数字）
+| 平台 | 模型 | 回答质量（1-5） | 耗时 | total_tokens | 估算费用 |
+|---|---|---|---|---|---|
+| deepseek | deepseek-v4-flash |  |  |  |  |
+| qwen | qwen-plus |  |  |  |  |
+| zhipu | glm-4-flash-250414 |  |  |  |  |
+
+## 我踩的坑
+| 现象 | 状态码 / 报错 | 原因 | 怎么解决 |
+|---|---|---|---|
+|  |  |  |  |
+
+## 三个问题（自查）
+- 为什么 .env 不能提交？
+- 429 为什么要指数退避，401 为什么不重试？
+- 上下文窗口满了会怎样？我在封装里怎么防？</pre></div>
+<ul class="task">
+<li><code>day50/llm_client.py</code> 写好并能在终端跑 <code>python llm_client.py</code>，三家至少调通两家</li>
+<li><code>.env</code> 已建且被 <code>.gitignore</code> 忽略（<code>git status</code> 里没有它）</li>
+<li><code>day50-note.md</code> 写完：三家对比表 + 踩坑表 + 三个问题</li>
+<li>八道练习至少做完 6 道，<code>p1</code>–<code>p8</code> 都在 <code>day50/</code> 下</li>
+<li>能不看资料说出：Token、上下文窗口、temperature、429 各是什么、怎么处理</li>
+</ul>
+<div class="purple"><b>今天最值钱的一句：模型 API 就是「一个 HTTP 接口 + 按 token 计费 + 会限流」，不是黑魔法。</b>明天 D051：<b>Prompt 工程</b>——同样的模型，提示词写得好坏能让结果差十倍，并且要产出一份 10 个可复用模板的 <code>prompts.md</code>。</div>
+</section>
+
+<footer>
+  <p>📌 D050 的产出：<b><code>day50/llm_client.py</code></b>（三家统一封装，带重试 / token 统计 / 费用估算）、<b><code>.env</code></b>（已忽略）、<b><code>day50-note.md</code></b>（三家对比 + 踩坑）、八道练习。</p>
+  <p>明天 D051：<b>Prompt 工程</b>——角色设定、Few-shot、思维链 CoT、结构化 JSON 输出、防注入；产出 10 个可复用 Prompt 模板库。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

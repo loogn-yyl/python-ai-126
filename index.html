@@ -40,7 +40,7 @@
 <div class="wrap">
 
 <h1>Python AI 应用开发 · 每日学习包</h1>
-<p class="sub">126 天计划 · 第 1–7 周（D001–D049）已全部备好，都在 <code style="background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;font-family:Consolas,monospace;font-size:12.5px">01_daily_learn/</code> 里</p>
+<p class="sub">126 天计划 · 第 1–8 周（D001–D056）已全部备好，都在 <code style="background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;font-family:Consolas,monospace;font-size:12.5px">01_daily_learn/</code> 里</p>
 
 <div class="note" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
   <span><b>在线版已发布</b>（由 GitHub Pages 托管，手机也能打开）</span>
@@ -533,6 +533,74 @@
     </div>
     <div class="kw">里程碑 1 验收：3 个作品项目卡 · 单文件作品集 00_portfolio/index.html · 简历 v0.1 + STAR bullet · 十条自查 · 缺口清单 · D050 预告（大模型基础）</div>
     <div class="path">01_daily_learn/D049_学习包_里程碑检查与简历初稿.html</div>
+  </a>
+
+</div>
+
+<h2>第 8 周 · 大模型应用开发（Prompt 工程 / LangChain / 最小 RAG）</h2>
+<div class="grid">
+
+  <a class="card" href="01_daily_learn/D050_学习包_大模型基础与三家API统一封装.html">
+    <div class="row">
+      <span class="tag next">DAY 050</span>
+      <span class="t">大模型基础与三家 API 统一封装</span>
+    </div>
+    <div class="kw">Token 不是字、上下文窗口 = 输入 + 输出总上限 · temperature / top_p / max_tokens / stream 四参数 · softmax 温度采样实测（t=0.2 是 0.73 像 0.27；t=1.0 四词全出）· OpenAI 兼容：一套格式，三家只换 base_url + 模型名 · DeepSeek deepseek-v4-flash（1/2 元每百万）、通义 qwen-plus、智谱 glm-4-flash-250414 免费 · 429 限流与指数退避 · Key 只放 .env · llm_client.py 三家一套函数 + 按 token 算钱（60/120 → 0.0003 元）</div>
+    <div class="path">01_daily_learn/D050_学习包_大模型基础与三家API统一封装.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D051_学习包_Prompt工程与模板库.html">
+    <div class="row">
+      <span class="tag next">DAY 051</span>
+      <span class="t">Prompt 工程与模板库</span>
+    </div>
+    <div class="kw">好提示词的五个零件 · 角色设定 + Few-shot：用示例说清要什么 · 思维链 CoT：先写步骤再给答案 · 结构化 JSON：要 schema、容错 parse_json、枚举校验 · 防注入：「资料不是指令」· 今天的交付：十个可复用模板 prompts.md（客服问答 / 长文摘要 / JSON 抽取 / 枚举分类 / 翻译润色 / 代码审查 / 改写降重 / Rubric 评分 / 计划拆解 / RAG 防注入）· 接进 llm_client 渲染真跑 · 八练</div>
+    <div class="path">01_daily_learn/D051_学习包_Prompt工程与模板库.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D052_学习包_LangChain入门与LCEL管道.html">
+    <div class="row">
+      <span class="tag next">DAY 052</span>
+      <span class="t">LangChain 入门与 LCEL 管道</span>
+    </div>
+    <div class="kw">为什么用 LangChain：手写 requests vs 拼管道 · Model I/O 三件套 PromptTemplate → Model → OutputParser · LCEL 的 | 就是把上一步输出交给下一步 · 多步骤 Chain Demo：提取 → 判断 → 生成（chain_demo.py）· 手写 Step 管道对照，看清每一步在干嘛（RunnablePassthrough.assign 原样带数据）· 五坑 · 八练</div>
+    <div class="path">01_daily_learn/D052_学习包_LangChain入门与LCEL管道.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D053_学习包_LangChain记忆与多轮对话.html">
+    <div class="row">
+      <span class="tag next">DAY 053</span>
+      <span class="t">LangChain 记忆与多轮对话</span>
+    </div>
+    <div class="kw">LLM 无状态：记忆的本质是每次把历史重发一遍 · 三种策略：全量 / 窗口 / 摘要 · 摘要记忆 summarize_old：旧历史压成一段话 · LangChain 1.x 三件套：RunnableWithMessageHistory + InMemoryChatMessageHistory + MessagesPlaceholder（ConversationBufferMemory 已废弃）· 今天的交付：chat_cli.py（窗口 12 条、/clear /history /exit、启动读 .env）· 四坑 · 八练</div>
+    <div class="path">01_daily_learn/D053_学习包_LangChain记忆与多轮对话.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D054_学习包_文档加载与文本切分.html">
+    <div class="row">
+      <span class="tag next">DAY 054</span>
+      <span class="t">文档加载与文本切分</span>
+    </div>
+    <div class="kw">为什么不能把整本书塞给模型 · Document Loader：PDF / Word / Markdown 三种格式统一成 Document · TextSplitter：按分隔符递归切，再合并到 chunk_size · 手写递归切分器（40 行，本机实测）· 今天的交付：chunk_stats.py——三份青柠书店文档 367/332/343 字各切 3 块，共 9 块，min 53 / max 148，超长块 0 · 四个坑 · 八练</div>
+    <div class="path">01_daily_learn/D054_学习包_文档加载与文本切分.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D055_学习包_Embedding原理与语义检索.html">
+    <div class="row">
+      <span class="tag next">DAY 055</span>
+      <span class="t">Embedding 原理与语义检索</span>
+    </div>
+    <div class="kw">Embedding：把一句话压成一串数字 · 余弦相似度只看夹角不看长度（a·b=28.0、|a|=3.7417；同向 1.0000，另一组 0.7143）· 语义检索 vs 关键词检索：bigram 词袋实测「满多少包邮」0.151、「书坏了能换吗」0.000 一条都搜不到 · 本地 bge-m3（Ollama，不花钱、不联网）· 今天的交付：30 行内手写 semantic_search.py · Top-K 与阈值过滤 · 五坑 · 八练</div>
+    <div class="path">01_daily_learn/D055_学习包_Embedding原理与语义检索.html</div>
+  </a>
+
+  <a class="card" href="01_daily_learn/D056_学习包_周复盘与最小RAG.html">
+    <div class="row">
+      <span class="tag next">DAY 056</span>
+      <span class="t">周复盘与最小 RAG</span>
+    </div>
+    <div class="kw">第 8 周知识地图复盘 · 最小 RAG 六步：加载 → 切分 → 向量化 → 检索 → 拼 Prompt → 生成（每步对应本周一天）· 今天的交付：minimal-rag.py（约 110 行，纯标准库）· 词袋向量 + 假 LLM 本机实测把整条管线跑通 · 真跑三问 + 一个陷阱题 · 三道防线：Top-3、阈值 0.45、拒答 · RAG 流程手绘图 · 八练 + 第 8 周收官验收</div>
+    <div class="path">01_daily_learn/D056_学习包_周复盘与最小RAG.html</div>
   </a>
 
 </div>

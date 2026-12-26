@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D054 学习包 · 文档加载与文本切分</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.nb::before{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.act::before{background:#dcfce7;color:#166534;border:1px solid #86efac}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 054 · 第 8 周 · 星期五</div>
+  <h1>文档处理：PDF / Word / Markdown 加载，递归切分与长度分布统计</h1>
+  <p>RAG 的前两步：把 3 份文档读成统一格式（page_content + metadata），再用递归分隔符切成 ≤ chunk_size 的块，统计长度分布（min / max / 均值 / 中位数 / 直方图）——产出 chunk_stats.py。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>📄 Document Loader</span>    <span>✂️ TextSplitter</span>    <span>📊 chunk_stats.py</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：把文档读进来，切成模型吃得下的块</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:25</b><span>为什么要切分：整篇塞进去的三个问题（超窗 / 贵 / 召回不准）；chunk_size 大小怎么取舍</span></div>
+<div class="tl"><b>0:25–1:05</b><span><b>Document Loader 三件套</b>：PDF（pypdf）、Word（python-docx）、Markdown / txt；统一成 Document(page_content, metadata)</span></div>
+<div class="tl"><b>1:05–1:45</b><span><b>TextSplitter 参数</b>：chunk_size / chunk_overlap / separators；中文分隔符怎么配；RecursiveCharacterTextSplitter 原理</span></div>
+<div class="tl"><b>1:45–2:25</b><span><b>手写递归切分器</b>（本机实测）：40 行看懂「按分隔符递归切 + 合并到 size」</span></div>
+<div class="tl"><b>2:25–3:20</b><span><b>今天的交付 <code>chunk_stats.py</code></b>：把 3 份文档切成 chunks，统计长度分布（min / max / 均值 / 中位数 / 直方图 / 超长块）</span></div>
+<div class="tl"><b>3:20–3:45</b><span>四个坑：扫描版 PDF 抽不出字、PDF 断行、字符数 ≠ token 数、overlap 过大</span></div>
+<div class="tl"><b>3:45–4:00</b><span>加练 8 道 + 写 <code>day54-note.md</code></span></div>
+</div>
+<div class="note"><b>今天的位置：</b>D050–D053 我们聊的是「对话」；从今天起进入 RAG 的前半段——<b>文档怎么进到模型里</b>。RAG 的链路是「加载 → 切分 → 向量化 → 检索 → 拼 Prompt → 回答」，今天做前两步（D055 向量化、D056 拼起来）。<b>切分切得好不好，直接决定后面检索能不能召回对的段落。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>为什么要切分：不能把整本书塞给模型</h2>
+<table>
+<tr><th>问题</th><th>整篇塞进去会怎样</th><th>切分后</th></tr>
+<tr><td>上下文窗口</td><td>一本 10 万字的书 ≈ 10 万+ token，超窗直接报错</td><td>每次只塞召回的几个块（几百到几千 token）</td></tr>
+<tr><td>费用</td><td>每问一次都把全书当输入，token 费翻几十倍</td><td>只发相关的 3–5 块</td></tr>
+<tr><td>回答质量</td><td>关键信息淹没在长文里，模型容易「看漏」</td><td>一段资料只讲一件事，模型更容易引用准确</td></tr>
+<tr><td>可更新</td><td>书改一个字要重新塞整本</td><td>只重切改动的章节</td></tr>
+</table>
+<h3>chunk_size 多大合适：太大和太小都难受</h3>
+<table>
+<tr><th>chunk_size</th><th>好处</th><th>坏处</th><th>适合</th></tr>
+<tr><td><b>太小</b>（< 100 字）</td><td>精确、便宜</td><td>一句话被切断，缺上下文（「它」指谁不知道）</td><td>FAQ 一句一答</td></tr>
+<tr><td><b>中等</b>（300–800 字）</td><td>一段一件事，检索精度与上下文兼顾</td><td>需要 overlap 防切断</td><td><b>大多数中文文档的默认起点</b></td></tr>
+<tr><td><b>太大</b>（> 1500 字）</td><td>上下文完整</td><td>召回不精准（块里一半是无关内容）、贵</td><td>长条款、合同（要整节引用）</td></tr>
+</table>
+<p><b>chunk_overlap（重叠）</b>：相邻块之间留一段重复内容（如 10%–20%），防止一句话正好被切在两块中间。代价是总 token 变多、检索时可能召回两块重复内容——<b>一般设 chunk_size 的 10%–20%，不要超过 50%</b>。</p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Document Loader：三种格式，统一成 Document</h2>
+<p>LangChain 的 <code>Document</code> 只有两个关键字段：<code>page_content</code>（正文文本）+ <code>metadata</code>（来源、页码等）。<b>加载器的任务就是把各种格式都变成 <code>[Document, ...]</code></b>，后面切分、向量化都只认它。</p>
+<table>
+<tr><th>格式</th><th>库 / 方法</th><th>安装</th><th>要点</th></tr>
+<tr><td>PDF</td><td><code>pypdf.PdfReader</code>（或 <code>PyPDFLoader</code>）</td><td><code>pip install pypdf</code></td><td>每页一个 Document，<code>metadata['page']</code> 记页码；<b>扫描版抽不出字</b></td></tr>
+<tr><td>Word（.docx）</td><td><code>python-docx</code> 的 <code>Document</code></td><td><code>pip install python-docx</code></td><td>段落 + 表格要分别读；.doc 老格式不支持，先另存为 .docx</td></tr>
+<tr><td>Markdown / txt</td><td><code>Path.read_text()</code> 直接读</td><td>标准库</td><td>最简单，保留标题层级可帮助切分</td></tr>
+<tr><td>网页 / CSV 等</td><td><code>WebBaseLoader</code> / <code>CSVLoader</code></td><td>按需</td><td>D056 用不到，了解即可</td></tr>
+</table>
+<p>在 <code>day54/</code> 下装依赖（复用 day52 的虚拟环境）：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day54
+source ../day52/.venv/bin/activate
+pip install pypdf python-docx langchain-text-splitters</pre></div>
+<p><b>三个加载函数</b>（<b>应该看到</b>：打印每份文档的段数 / 页数与前 80 字）：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># loaders.py
+from pathlib import Path
+from pypdf import PdfReader
+from docx import Document as DocxDocument
+
+def load_pdf(path):
+    docs = []
+    for i, page in enumerate(PdfReader(str(path)).pages, 1):
+        text = (page.extract_text() or '').strip()
+        docs.append({'page_content': text, 'metadata': {'source': Path(path).name, 'page': i}})
+    return docs
+
+def load_docx(path):
+    d = DocxDocument(str(path))
+    paras = [p.text.strip() for p in d.paragraphs if p.text.strip()]
+    return [{'page_content': '\n'.join(paras), 'metadata': {'source': Path(path).name}}]
+
+def load_md(path):
+    text = Path(path).read_text(encoding='utf-8')
+    return [{'page_content': text, 'metadata': {'source': Path(path).name}}]</pre></div>
+<div class="note"><b>为什么自己写加载函数而不是全用 LangChain 的 Loader？</b>因为「Document 就是 <code>{page_content, metadata}</code> 的字典」这件事看懂了，用不用框架都一样；而且 <code>PyPDFLoader</code> 本质就是 <code>PdfReader</code> 包了一层。<b>metadata 里的 source / page 一定要留</b>——后面回答要标「出自哪份文档第几页」，靠的就是它。</div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>TextSplitter：按分隔符递归切，再合并到 chunk_size</h2>
+<p>LangChain 的 <code>RecursiveCharacterTextSplitter</code> 来自独立包 <code>langchain-text-splitters</code>（不装整个 langchain 也能用）。它的策略是：<b>先按最粗的分隔符（段落）切，块还超长就换下一级分隔符（换行 → 句号 → 逗号），直到每个块 ≤ chunk_size</b>。</p>
+<table>
+<tr><th>参数</th><th>含义</th><th>中文文档建议</th></tr>
+<tr><td><code>chunk_size</code></td><td>每块最大长度（默认按<b>字符数</b>算，<code>len()</code>）</td><td>300–800 起步，按文档试</td></tr>
+<tr><td><code>chunk_overlap</code></td><td>相邻块重叠字符数</td><td>chunk_size 的 10%–20%</td></tr>
+<tr><td><code>separators</code></td><td>分隔符优先级列表（从粗到细）</td><td><code>["\n\n", "\n", "。", "；", "，", " ", ""]</code></td></tr>
+<tr><td><code>length_function</code></td><td>怎么量长度</td><td>默认 <code>len</code>；要按 token 就传 <code>token_counter</code>（如 tiktoken）</td></tr>
+<tr><td><code>keep_separator</code></td><td>分隔符留不留在块里</td><td>默认 <code>True</code>，保留句号更利于模型理解</td></tr>
+</table>
+<p><b>用 LangChain 版切同一份文档</b>（<b>应该看到</b>；注意 <code>length_function=len</code> 量的是字符）：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+text = Path('data/购书规则.md').read_text(encoding='utf-8')
+splitter = RecursiveCharacterTextSplitter(
+    chunk_size=150,
+    chunk_overlap=20,
+    separators=['\n\n', '\n', '。', '；', '，', ' ', ''],
+    keep_separator=True,
+)
+chunks = splitter.split_text(text)
+print('块数:', len(chunks))
+for i, c in enumerate(chunks, 1):
+    print('[%d] %d 字: %s' % (i, len(c), c[:24].replace('\n', ' ')))</pre></div>
+<p>它的输出结构和我们下一节手写的版本一致（块数、每块长度会因 overlap 略有不同）。<b>先用纯 Python 手写一遍，再看框架版，参数就不会记混。</b></p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>手写递归切分器（本机实测）：40 行看懂原理</h2>
+<p><b>本机实测</b>：下面这段不依赖任何第三方库。核心两步：<b>① 按分隔符切小段，把相邻小段合并到不超过 size；② 合并后还超长的块，换下一级分隔符再递归切</b>。先用三份「青柠书店」规则文档试切：</p>
+<div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>DOCS = {
+    '购书规则': (
+        '青柠书店购书规则\n\n'
+        '一、配送范围：全国大陆地区均可配送，港澳台及海外暂不支持。偏远地区指新疆、西藏、青海、内蒙古部分地区，以结算页提示为准。\n\n'
+        '二、运费标准：单笔订单满 59 元包邮，偏远地区满 99 元包邮；未满包邮门槛收取基础运费 6 元。多笔订单合并发货时按合并后金额计算。\n\n'
+        '三、发货时间：现货图书在下单后 24 小时内发出，节假日顺延；预售图书以页面标注的发货时间为准，发货后可在订单详情页查看物流单号。\n\n'
+        '四、支付方式：支持微信支付与支付宝，暂不支持货到付款。订单提交后 30 分钟内未支付将自动取消，库存同时释放。\n\n'
+        '五、发票说明：发票在订单完成后 3 个工作日内开具，电子发票可在订单详情页下载，抬头与税号提交后不可修改。\n\n'
+        '六、价格保护：签收后 7 天内，同一商品若降价，可联系客服申请差价补偿，每个订单限申请一次。'),
+    '退换货政策': (
+        '退换货政策说明\n\n'
+        '一、质量问题：签收后 7 天内，图书出现印刷模糊、装订脱落、缺页错页等质量问题，可申请换货或退款，来回运费由本店承担。\n\n'
+        '二、非质量问题：不喜欢、买错了、重复购买等情况，在不影响二次销售的前提下，签收后 7 天内可申请退货，退货运费由买家承担。\n\n'
+        '三、不支持退换的情形：已拆封的塑封图书、有明显翻阅或书写痕迹的图书、特价清仓图书、随书附赠的赠品单独退回。\n\n'
+        '四、退款时效：收到退货并验收合格后，3 个工作日内原路退回；微信与支付宝到账时间以支付平台为准。\n\n'
+        '五、换货时效：换货商品验收后 48 小时内重新发出，如遇缺货可改为退款或等待补货。\n\n'
+        '六、申请方式：在订单详情页点击申请售后，上传问题照片与订单号，客服在 24 小时内审核并回复处理方案。'),
+    '会员权益': (
+        '青柠书店会员权益\n\n'
+        '一、普通会员：注册即享，购书 1 元积 1 分，积分可在下单时抵扣现金，100 积分抵 1 元。\n\n'
+        '二、银卡会员：累计消费满 500 元升级，积分 1.2 倍，每月赠送一张 5 元无门槛券，生日当月享受 9 折优惠。\n\n'
+        '三、金卡会员：累计消费满 2000 元升级，积分 1.5 倍，每月赠送两张 10 元券，生日当月双倍积分，优先参与限量签名本预约。\n\n'
+        '四、积分规则：积分在订单完成后到账，退货订单扣除对应积分；积分有效期为 24 个月，过期自动清零。\n\n'
+        '五、等级核算：会员等级每年 1 月 1 日重新核算，按上一年度累计消费金额计算，降级后权益自当日起调整。\n\n'
+        '六、权益变更：本店保留调整会员权益的权利，调整前 7 天在首页公告，已获得的优惠券在有效期内继续使用。'),
+}
+
+def split_text(text, separators, size):
+    if len(text) &lt;= size:
+        return [text] if text.strip() else []
+    sep = separators[0]
+    if sep and sep in text:
+        parts = text.split(sep)
+        chunks, cur = [], ''
+        for p in parts:
+            add = p + sep if cur else p
+            if len(cur) + len(add) &lt;= size:
+                cur += add
+            else:
+                if cur:
+                    chunks.append(cur)
+                cur = p + sep if len(p) &lt;= size else p
+        if cur:
+            chunks.append(cur)
+        out = []
+        for c in chunks:
+            if len(c) &lt;= size:
+                out.append(c)
+            else:
+                out.extend(split_text(c, separators[1:], size))
+        return out
+    return [text[i:i + size] for i in range(0, len(text), size)]
+
+SEPS = ['\n\n', '\n', '。', '；', '，', ' ', '']
+all_lens = []
+for name, text in DOCS.items():
+    chunks = split_text(text, SEPS, 150)
+    lens = [len(c) for c in chunks]
+    all_lens.extend(lens)
+    print('%-6s 总字数 %d | 块数 %d | min %d max %d mean %.1f' % (
+        name, len(text), len(chunks), min(lens), max(lens), sum(lens) / len(lens)))
+print('合并 9 块，长度直方图（每 50 字一档）:')
+for lo in range(0, 150, 50):
+    n = sum(1 for x in all_lens if lo &lt;= x &lt; lo + 50 or (lo == 100 and x == 150))
+    print('  %3d-%3d 字: %s %d' % (lo, lo + 50, '#' * n, n))</pre></div>
+<pre class="out act">购书规则   总字数 367 | 块数 3 | min 103 max 140 mean 122.3
+退换货政策  总字数 332 | 块数 3 | min 53 max 148 mean 110.7
+会员权益   总字数 343 | 块数 3 | min 107 max 118 mean 114.3
+合并 9 块，长度直方图（每 50 字一档）:
+    0- 50 字:  0
+   50-100 字: # 1
+  100-150 字: ######## 8</pre>
+<p>看输出：<b>三份文档各切成 3 块、9 块全部 ≤ 150 字、没有超长块</b>。切点落在「。」「；」这些句读上——<b>而不是硬生生在 150 字处剪断</b>，这就是「递归按分隔符切」比「按固定长度切」好的地方。</p>
+<details><summary>想更省事？按固定长度硬切的反例（对照看差别）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>text = DOCS['购书规则']
+hard = [text[i:i + 150] for i in range(0, len(text), 150)]
+for c in hard:
+    print(len(c), c[-12:].replace('\n', ' '), '||', c[:12].replace('\n', ' '))</pre></div></details>
+</section>
+
+<section>
+  <h2><span class="n">5</span>今天的交付：chunk_stats.py（3 份文档 → chunks → 长度分布）</h2>
+<p>把上面的切分器升级成完整脚本：<b>读 3 份文档（PDF 优先，没有就放 Markdown）→ 切分 → 输出 chunks 明细 CSV + 长度分布统计</b>。先用 <code>day54/data/</code> 下的三份规则文档（把第 4 节 <code>DOCS</code> 写成三个 <code>.md</code> 文件），再换你手头的 3 份 PDF 跑一遍。</p>
+<div class="tree">day54/
+├── .venv/                ← 复用 day52 的
+├── data/
+│   ├── 购书规则.md        ← 教材给的三份规则文档（先跑通）
+│   ├── 退换货政策.md
+│   └── 会员权益.md
+├── pdfs/                 ← 你自己的 3 份 PDF（电子书 / 论文 / 说明书都行）
+├── chunk_stats.py        ← 今天的交付
+├── output/
+│   ├── chunks.csv        ← 每块：source / index / length / preview
+│   └── stats.txt         ← 长度分布统计
+└── day54-note.md</div>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># chunk_stats.py · 把文档切成 chunks 并统计长度分布
+import csv
+import statistics
+from pathlib import Path
+
+from pypdf import PdfReader
+
+SEPS = ['\n\n', '\n', '。', '；', '，', ' ', '']
+SIZE = 300
+BASE = Path(__file__).resolve().parent
+
+
+def split_text(text, separators, size):
+    if len(text) &lt;= size:
+        return [text] if text.strip() else []
+    sep = separators[0]
+    if sep and sep in text:
+        parts = text.split(sep)
+        chunks, cur = [], ''
+        for p in parts:
+            add = p + sep if cur else p
+            if len(cur) + len(add) &lt;= size:
+                cur += add
+            else:
+                if cur:
+                    chunks.append(cur)
+                cur = p + sep if len(p) &lt;= size else p
+        if cur:
+            chunks.append(cur)
+        out = []
+        for c in chunks:
+            if len(c) &lt;= size:
+                out.append(c)
+            else:
+                out.extend(split_text(c, separators[1:], size))
+        return out
+    return [text[i:i + size] for i in range(0, len(text), size)]
+
+
+def load_any(path):
+    """返回 [(source, text), ...]；PDF 按页返回，md/txt 整份返回。"""
+    if path.suffix.lower() == '.pdf':
+        out = []
+        for i, page in enumerate(PdfReader(str(path)).pages, 1):
+            t = (page.extract_text() or '').strip()
+            if t:
+                out.append(('%s#p%d' % (path.name, i), t))
+        return out
+    return [(path.name, path.read_text(encoding='utf-8'))]
+
+
+def main():
+    files = sorted((BASE / 'pdfs').glob('*.pdf'))
+    if not files:
+        files = sorted((BASE / 'data').glob('*.md'))
+    rows = []
+    for f in files:
+        for source, text in load_any(f):
+            for i, chunk in enumerate(split_text(text, SEPS, SIZE), 1):
+                rows.append({
+                    'source': source,
+                    'index': i,
+                    'length': len(chunk),
+                    'preview': chunk[:40].replace('\n', ' '),
+                    'text': chunk,
+                })
+    out_dir = BASE / 'output'
+    out_dir.mkdir(exist_ok=True)
+    with open(out_dir / 'chunks.csv', 'w', encoding='utf-8', newline='') as fp:
+        cols = ['source', 'index', 'length', 'preview', 'text']
+        w = csv.DictWriter(fp, fieldnames=cols)
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: r[k] for k in cols})
+
+    lens = [r['length'] for r in rows]
+    lines = ['文件数: %d  总块数: %d  平均长度: %.1f' % (len(files), len(rows), statistics.mean(lens)),
+             'min: %d  max: %d  中位数: %d' % (min(lens), max(lens), statistics.median(lens)),
+             '超长块(&gt; %d): %d' % (SIZE, sum(1 for x in lens if x &gt; SIZE)),
+             '长度直方图（每 %d 字一档）:' % (SIZE // 3)]
+    step = max(1, SIZE // 3)
+    for lo in range(0, SIZE, step):
+        n = sum(1 for x in lens if lo &lt;= x &lt; lo + step)
+        lines.append('  %3d-%3d: %s %d' % (lo, lo + step, '#' * n, n))
+    (out_dir / 'stats.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    print('\n'.join(lines))
+
+
+if __name__ == '__main__':
+    main()</pre></div>
+<p>先把三份 <code>.md</code> 放进 <code>data/</code>，跑一次：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day54
+source ../day52/.venv/bin/activate
+python chunk_stats.py
+cat output/stats.txt
+head -5 output/chunks.csv</pre></div>
+<p><b>应该看到</b>（三份 .md 合计 1,042 字，size=300 时每份切成 2 块、共 6 块；数字以你的文件为准）：</p>
+<pre class="out">文件数: 3  总块数: 6  平均长度: 173.7
+min: 53  max: 290  中位数: 183.5
+超长块(&gt; 300): 0
+长度直方图（每 100 字一档）:
+    0-100: ## 2
+  100-200: # 1
+  200-300: ### 3</pre>
+<p>再把 3 份你手头的 PDF 放进 <code>pdfs/</code>（比如电子书章节、论文、产品说明书），<b>同一脚本自动优先读 PDF</b>：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python chunk_stats.py
+cat output/stats.txt</pre></div>
+<p><b>应该看到</b>：块数变成几百（取决于 PDF 长度）；<b>注意两种意外</b>：① 块数 = 0 或极少 → PDF 可能是扫描版（图片型），<code>extract_text()</code> 抽不出字（见坑一）；② 每页文本断行很奇怪 → PDF 换行保留在文本里，可在切分前做 <code>text.replace('\n', '')</code> 合并再切。</p>
+<div class="note"><b>把三份文档换成 PDF 的意义：</b>D056 的最小 RAG 直接读 <code>output/chunks.csv</code> 的 <code>text</code> 列——脚本已经把完整 <code>text</code> 写进 CSV（<code>preview</code> 只是给人看的前 40 字），换 PDF 后重跑一遍，D056 就能直接用。</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>四个坑：今天最容易卡住的地方</h2>
+<table>
+<tr><th>坑</th><th>现象</th><th>原因</th><th>解法</th></tr>
+<tr><td>① 扫描版 PDF</td><td><code>extract_text()</code> 返回空字符串 / 块数 = 0</td><td>PDF 是图片扫描件，没有文字层</td><td>换有文字层的 PDF；或用 OCR（如 macOS 预览的「实时文本」复制、pytesseract）；先确认 PDF 能不能选中文字</td></tr>
+<tr><td>② PDF 断行</td><td>每块里都是半句话、换行很多</td><td>PDF 按版面换行，<code>extract_text()</code> 保留换行</td><td>切分前 <code>re.sub(r'\s+', ' ', text)</code> 或按段落规则处理</td></tr>
+<tr><td>③ 字符数 ≠ token 数</td><td>统计说 300 字，实际 450 token</td><td><code>len()</code> 是字符数；中文约 1 字 ≈ 0.6–1 token</td><td>够用即可；要精确就传 <code>length_function</code> 用模型 tokenizer</td></tr>
+<tr><td>④ overlap 过大</td><td>相邻块重复内容多、召回两块一样的</td><td>overlap 设成 chunk_size 的 50%+</td><td>overlap = chunk_size 的 10%–20%</td></tr>
+</table>
+<div class="warn"><b>切分没有「唯一正确参数」：</b>chunk_size 150 / 300 / 600 各切一遍，看 <code>stats.txt</code> 的块数与平均长度，再抽几块看内容是不是「一块讲一件事」——<b>规则文档适合按条款（一、二、三）切，长篇小说适合按段落切</b>。D056 做 RAG 时会看到：块大小直接决定检索命中率。</div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>八道练习（先自己写，再点开答案）</h2>
+<details><summary>p1 · 把第 4 节的 split_text 改成支持 overlap（相邻块重叠 N 字符）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def add_overlap(chunks, overlap):
+    if overlap &lt;= 0 or len(chunks) &lt;= 1:
+        return chunks
+    res = [chunks[0]]
+    for i in range(1, len(chunks)):
+        res.append(chunks[i - 1][-overlap:] + chunks[i])
+    return res
+
+chunks = split_text(DOCS['会员权益'], SEPS, 150)
+ov = add_overlap(chunks, 20)
+print([len(c) for c in chunks], '-&gt;', [len(c) for c in ov])</pre></div></details>
+<details><summary>p2 · 统计函数：给一个 chunks 列表返回 min / max / mean / median</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import statistics
+
+def stats(chunks):
+    lens = [len(c) for c in chunks]
+    return {'n': len(lens), 'min': min(lens), 'max': max(lens),
+            'mean': round(statistics.mean(lens), 1), 'median': statistics.median(lens)}
+
+print(stats(split_text(DOCS['购书规则'], SEPS, 150)))</pre></div></details>
+<details><summary>p3 · 直方图函数：按 50 字一档打印 # 柱状图</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def hist(lens, step=50):
+    top = max(lens)
+    for lo in range(0, top + 1, step):
+        n = sum(1 for x in lens if lo &lt;= x &lt; lo + step)
+        print('%3d-%3d %s %d' % (lo, lo + step, '#' * n, n))
+
+hist([len(c) for c in split_text(DOCS['购书规则'], SEPS, 150)])</pre></div></details>
+<details><summary>p4 · 写 load_md：返回 {page_content, metadata} 字典列表</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from pathlib import Path
+
+def load_md(path):
+    return [{'page_content': Path(path).read_text(encoding='utf-8'),
+             'metadata': {'source': Path(path).name}}]
+
+print(load_md('data/购书规则.md')[0]['metadata'])</pre></div></details>
+<details><summary>p5 · 写 load_pdf：按页返回，metadata 带 page 页码（前提：pip install pypdf）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from pypdf import PdfReader
+
+def load_pdf(path):
+    docs = []
+    for i, page in enumerate(PdfReader(str(path)).pages, 1):
+        docs.append({'page_content': (page.extract_text() or '').strip(),
+                     'metadata': {'source': str(path), 'page': i}})
+    return docs
+
+docs = load_pdf('pdfs/示例.pdf')
+print(len(docs), docs[0]['metadata'], docs[0]['page_content'][:40])</pre></div></details>
+<details><summary>p6 · 把切分后的块写成 chunks.json（含完整 text）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import json
+
+chunks = split_text(DOCS['退换货政策'], SEPS, 150)
+json.dump([{'text': c, 'length': len(c)} for c in chunks],
+          open('output/chunks.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+print('已写', len(chunks), '块')</pre></div></details>
+<details><summary>p7 · 对比 chunk_size=100 与 400 的块数、平均长度</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>for size in (100, 400):
+    cs = split_text(DOCS['会员权益'], SEPS, size)
+    print(size, stats(cs))</pre></div></details>
+<details><summary>p8 · 用 RecursiveCharacterTextSplitter 切同一份文档，对比手写版块数</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+sp = RecursiveCharacterTextSplitter(chunk_size=150, chunk_overlap=0, separators=SEPS, keep_separator=True)
+lc = sp.split_text(DOCS['会员权益'])
+mine = split_text(DOCS['会员权益'], SEPS, 150)
+print('langchain 块数:', len(lc), '手写块数:', len(mine))
+print([len(c) for c in lc])
+print([len(c) for c in mine])</pre></div></details>
+</section>
+
+<section>
+  <h2><span class="n">8</span>笔记模板与验收标准</h2>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># D054 · 文档加载与文本切分
+
+## 三个加载器一句话
+- PDF（pypdf）：
+- Word（python-docx）：
+- Markdown / txt：
+- Document 的两个字段：
+
+## 切分参数（我用的值 + 为什么）
+| 参数 | 我的值 | 理由 |
+|---|---|---|
+| chunk_size |  |  |
+| chunk_overlap |  |  |
+| separators |  |  |
+
+## 3 份文档的切分统计（填你 stats.txt 的数）
+| 文档 | 字数 | 块数 | min | max | mean |
+|---|---|---|---|---|---|
+|  |  |  |  |  |  |
+|  |  |  |  |  |  |
+|  |  |  |  |  |  |
+
+## 我抽看的 2 个块（是不是「一块讲一件事」）
+- 块 1：
+- 块 2：
+
+## 四个坑
+- 扫描版 PDF：
+- PDF 断行：
+- 字符 vs token：
+- overlap 过大：</pre></div>
+<ul class="task">
+<li>day54 的 <code>chunk_stats.py</code> 能跑：先用 3 份 .md 跑通，再换 3 份 PDF</li>
+<li><code>output/chunks.csv</code> 与 <code>output/stats.txt</code> 已生成，块数 > 0、超长块 = 0</li>
+<li>手写 <code>split_text</code> 实测块与教材输出一致（3 份各 3 块、9 块 ≤ 150 字）</li>
+<li>能说出 chunk_size 太小 / 太大各有什么问题，以及 overlap 为什么要设 10%–20%</li>
+<li><code>day54-note.md</code> 写完：加载器 + 参数 + 3 份统计 + 2 个抽看块 + 四个坑</li>
+</ul>
+<div class="purple"><b>今天最值钱的一句：切分不是把文本剪成等长段，而是让每一块都能独立回答一个问题。</b>明天 D055：<b>Embedding 原理</b>——文本怎么变成向量、余弦相似度怎么算，以及为什么「语义检索」比「关键词」更懂人话。</div>
+</section>
+
+<footer>
+  <p>📌 D054 的产出：<b><code>day54/chunk_stats.py</code></b>、<b><code>output/chunks.csv</code></b>、<b><code>output/stats.txt</code></b>、<b><code>day54-note.md</code></b>、八道练习。</p>
+  <p>明天 D055：<b>Embedding 原理</b>——向量化、余弦相似度、语义检索 vs 关键词检索；产出 30 行内手写语义检索 Demo。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>

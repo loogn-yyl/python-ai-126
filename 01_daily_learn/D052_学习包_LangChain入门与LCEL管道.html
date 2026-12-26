@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D052 学习包 · LangChain 入门与 LCEL 管道</title>
+<style>
+
+  :root{
+    --primary:#2563eb; --primary-d:#1d4ed8; --primary-l:#eff6ff;
+    --text:#1e293b; --muted:#64748b; --bg:#f8fafc; --card:#fff;
+    --border:#e2e8f0; --green:#16a34a; --green-l:#f0fdf4;
+    --red:#dc2626; --red-l:#fef2f2; --amber:#d97706; --amber-l:#fffbeb;
+    --purple:#7c3aed; --purple-l:#f5f3ff; --code:#0f172a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.75;padding:32px 16px 80px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;
+         border-radius:16px;padding:34px;margin-bottom:20px}
+  header .day{font-size:13px;opacity:.85;letter-spacing:2px}
+  header h1{font-size:25px;margin:6px 0 10px}
+  header p{opacity:.93;font-size:14.5px}
+  .hmeta{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;font-size:13px}
+  .hmeta span{background:rgba(255,255,255,.17);padding:6px 14px;border-radius:14px}
+
+  section{background:var(--card);border:1px solid var(--border);border-radius:14px;
+          padding:26px 30px;margin-bottom:16px}
+  h2{font-size:18px;color:var(--primary-d);margin-bottom:14px;
+     display:flex;align-items:center;gap:9px}
+  h2 .n{background:var(--primary);color:#fff;width:26px;height:26px;border-radius:7px;
+        display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#0f172a}
+  p,li{font-size:14.5px}
+  ul,ol{padding-left:24px;margin:8px 0}
+  li{margin:5px 0}
+  code.inline{background:#eef2ff;color:#3730a3;padding:1px 6px;border-radius:4px;
+              font-family:"SF Mono",Consolas,monospace;font-size:13px}
+
+  .codebox{position:relative;margin:12px 0}
+  pre{background:var(--code);color:#e2e8f0;padding:15px 18px;border-radius:10px;
+      overflow-x:auto;font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7}
+  pre.out{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+  pre.out::before{content:"应该看到";display:block;font-size:11px;color:#94a3b8;margin-bottom:6px}
+  .copy{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.12);
+        color:#cbd5e1;border:none;padding:4px 10px;border-radius:6px;
+        font-size:11.5px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.28);color:#fff}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th{background:var(--primary-l);color:var(--primary-d);padding:9px 12px;text-align:left;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafcff}
+  code{background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:3px;
+       font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+
+  .note{background:var(--primary-l);border-left:4px solid var(--primary);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .warn{background:var(--amber-l);border-left:4px solid var(--amber);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .danger{background:var(--red-l);border-left:4px solid var(--red);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .ok{background:var(--green-l);border-left:4px solid var(--green);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .purple{background:var(--purple-l);border-left:4px solid var(--purple);padding:13px 17px;
+        border-radius:8px;font-size:14px;margin:14px 0}
+  .tree{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+        padding:15px 18px;font-family:"SF Mono",Consolas,monospace;font-size:13px;
+        line-height:1.9;color:#334155;margin:12px 0;white-space:pre;overflow-x:auto}
+
+  .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .tl{background:var(--primary-l);border-radius:10px;padding:14px 16px}
+  .tl b{display:block;color:var(--primary);font-size:14px;margin-bottom:3px}
+  .tl span{font-size:13px;color:var(--muted)}
+
+  .task{list-style:none;padding:0;counter-reset:t}
+  .task li{counter-increment:t;padding:10px 0 10px 34px;position:relative;
+           border-bottom:1px dashed #eef2f7}
+  .task li:last-child{border-bottom:none}
+  .task li::before{content:counter(t);position:absolute;left:0;top:10px;
+    background:var(--primary-l);color:var(--primary);width:22px;height:22px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+
+  details{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+          padding:12px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--primary-d)}
+  details[open] summary{margin-bottom:8px}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px;line-height:2}
+
+  .codebox.run{margin-top:24px}
+  .codebox.run::before{content:attr(data-run);position:absolute;top:-11px;left:14px;z-index:2;
+      padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .codebox.run.mac::before{background:#e0f2fe;color:#075985;border:1px solid #bae6fd}
+  .codebox.run.dev::before{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .codebox.run.sql::before{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+  .codebox.run.py::before{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+  .codebox.run.off::before{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .codebox.run.nb::before{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+  .codebox.run.web::before{background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
+  .codebox.run.curl::before{background:#cffafe;color:#155e75;border:1px solid #a5f3fc}
+  .codebox.run.test::before{background:#fae8ff;color:#86198f;border:1px solid #f5d0fe}
+  .codebox.run.http::before{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .codebox.run.act::before{background:#dcfce7;color:#166534;border:1px solid #86efac}
+  pre.out.act::before{content:"输出"}
+  pre.out::before{font-weight:600;letter-spacing:.5px}
+  .kv{margin:12px 0}
+  .kv b{color:#0f172a}
+
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="day">DAY 052 · 第 8 周 · 星期三</div>
+  <h1>LangChain 入门：Model I/O、LCEL 管道与「提取 → 判断 → 生成」多步骤 Chain</h1>
+  <p>把昨天的模板和 llm_client 装进 LangChain：ChatPromptTemplate → ChatOpenAI → OutputParser，用 | 串成管道；产出 chain_demo.py，并手写 30 行 Step 管道看清 | 的本质。</p>
+  <div class="hmeta">
+    <span>⏱ 4 小时</span>    <span>🔗 LCEL</span>    <span>🧱 Model I/O</span>    <span>⛓ chain_demo.py</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">0</span>时间分配：从「手写 requests」升级到「拼管道」</h2>
+<div class="timeline">
+<div class="tl"><b>0:00–0:20</b><span>为什么要 LangChain：昨天 <code>llm_client.py</code> 已经能用，它多解决什么</span></div>
+<div class="tl"><b>0:20–0:40</b><span>装环境：<code>langchain</code> / <code>langchain-core</code> / <code>langchain-openai</code>（1.x）</span></div>
+<div class="tl"><b>0:40–1:15</b><span><b>Model I/O 三件套</b>：ChatOpenAI、PromptTemplate、OutputParser，各跑一遍</span></div>
+<div class="tl"><b>1:15–1:55</b><span><b>LCEL 管道</b>：<code>prompt | model | parser</code>，<code>invoke / batch / stream</code>，RunnablePassthrough / Lambda / Parallel</span></div>
+<div class="tl"><b>1:55–2:50</b><span><b>多步骤 Chain Demo</b>（今天的交付）：评论 → 提取 JSON → 规则判断 → 生成回复，<code>chain_demo.py</code></span></div>
+<div class="tl"><b>2:50–3:25</b><span>拆开看 LCEL：不用框架，30 行手写一个「可拼接的管道」——理解 <code>|</code> 到底在干什么</span></div>
+<div class="tl"><b>3:25–3:45</b><span>五个坑：版本 API 变化、base_url、key 环境变量、dict 输入、解析失败</span></div>
+<div class="tl"><b>3:45–4:00</b><span>加练 8 道 + 写 <code>day52-note.md</code></span></div>
+</div>
+<div class="note"><b>今天的位置：</b>D050 手写 requests 调通三家、D051 写好提示词模板；今天把它们装进 LangChain 的「管道」：<b>模板 → 模型 → 解析器</b>用 <code>|</code> 串起来。LangChain 不是必须的（<code>llm_client.py</code> 也能做所有事），但它是大模型应用岗<b>简历上一定会被问</b>的框架，而且 D053 的记忆、D054 的切分、D056 的 RAG 都会用它。</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>为什么要 LangChain：手写 vs 管道</h2>
+<table>
+<tr><th>你在手写版做的事</th><th>LangChain 里对应什么</th><th>好处</th></tr>
+<tr><td>拼 <code>messages</code> 列表、替换 <code>{变量}</code></td><td><code>ChatPromptTemplate</code></td><td>变量声明、缺变量报错、消息角色清晰</td></tr>
+<tr><td><code>requests.post</code> + 解析 <code>choices[0].message.content</code></td><td><code>ChatOpenAI</code></td><td>统一接口，换模型只换一行</td></tr>
+<tr><td><code>json.loads</code> + 容错 + 校验</td><td><code>JsonOutputParser</code></td><td>解析失败有提示、支持 Pydantic 模型</td></tr>
+<tr><td>自己写 <code>if</code> 串步骤、手动传中间结果</td><td><code>|</code>（LCEL）</td><td>步骤可组合、可批量、可流式、可追踪</td></tr>
+<tr><td>自己维护历史消息列表（D053）</td><td><code>RunnableWithMessageHistory</code></td><td>按 session 隔离、自动读写历史</td></tr>
+</table>
+<p><b>先装环境</b>（在 <code>day52/</code> 下建虚拟环境，避免污染系统 Python）：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day52
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -U langchain langchain-core langchain-openai
+python -c "import langchain, langchain_core, langchain_openai; print(langchain.__version__)" </pre></div>
+<p>预期最后一行打印版本号（2026 年主流是 <b>1.x</b>）。<b>后面每天用到时先看提示符有没有 <code>(.venv)</code></b>，没有就 <code>source .venv/bin/activate</code>。</p>
+<div class="warn"><b>版本提醒：</b>网上大量教程是 0.x 时代的（<code>ConversationBufferMemory</code>、<code>LLMChain</code>、<code>initialize_agent</code>）。这些在 1.x 里<b>已废弃或移除</b>——看到旧教程先看它的 <code>langchain.__version__</code>。本教材统一按 1.x 写。</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Model I/O 三件套：Prompt → Model → Parser</h2>
+<p><b>① 模型：<code>ChatOpenAI</code> 接三家</b>——它本来就是 OpenAI 的客户端，所以只要换 <code>base_url</code>、<code>model</code>、<code>api_key</code> 就能接国产模型：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import os
+from langchain_openai import ChatOpenAI
+
+def get_model(provider='deepseek', temperature=0.2):
+    if provider == 'deepseek':
+        return ChatOpenAI(model='deepseek-v4-flash', base_url='https://api.deepseek.com',
+                          api_key=os.environ['DEEPSEEK_API_KEY'], temperature=temperature)
+    if provider == 'qwen':
+        return ChatOpenAI(model='qwen-plus',
+                          base_url='https://dashscope.aliyuncs.com/compatible-mode/v1',
+                          api_key=os.environ['DASHSCOPE_API_KEY'], temperature=temperature)
+    if provider == 'zhipu':
+        return ChatOpenAI(model='glm-4-flash-250414',
+                          base_url='https://open.bigmodel.cn/api/paas/v4',
+                          api_key=os.environ['ZHIPU_API_KEY'], temperature=temperature)
+    raise ValueError('未知平台: ' + provider)</pre></div>
+<p><b>② 提示词：<code>ChatPromptTemplate</code></b>——把 D051 的模板写成「消息列表 + 变量」：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.prompts import ChatPromptTemplate
+
+prompt = ChatPromptTemplate.from_messages([
+    ('system', '你是一名{role}，回答简洁，先结论后依据。'),
+    ('human', '{question}'),
+])
+messages = prompt.format_messages(role='图书客服', question='书坏了能换吗？')
+print(messages[0].content)</pre></div>
+<p><b>③ 解析器：<code>StrOutputParser</code> / <code>JsonOutputParser</code></b>——把 <code>AIMessage</code> 变成字符串或字典：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.output_parsers import StrOutputParser, JsonOutputParser
+
+print(StrOutputParser().parse('  你好  '))          # 去首尾空白
+print(JsonOutputParser().parse('{"category": "退换", "reason": "封面折损"}'))</pre></div>
+<p><b>三件套拼起来就是一条链</b>：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>chain = prompt | model | StrOutputParser()
+print(chain.invoke({'role': '图书客服', 'question': '满多少包邮？'}))</pre></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>LCEL 管道语法：<code>|</code> 就是把上一步的输出交给下一步</h2>
+<p><b>LCEL（LangChain Expression Language）</b>的核心只有一句话：<b><code>a | b</code> 返回一个新的可调用对象，调用它时先跑 <code>a</code>，把结果喂给 <code>b</code></b>。和 shell 的管道 <code>cat a.txt | grep x | wc -l</code> 是同一个思想。</p>
+<table>
+<tr><th>写法</th><th>作用</th><th>典型用法</th></tr>
+<tr><td><code>chain.invoke(input)</code></td><td>跑一次，返回结果</td><td>单条调用（最常用）</td></tr>
+<tr><td><code>chain.batch([a, b, c])</code></td><td>并发跑一批（自动并行）</td><td>批量分类 / 批量抽取；加 <code>max_concurrency=3</code> 限流</td></tr>
+<tr><td><code>chain.stream(input)</code></td><td>逐块返回</td><td>打字机效果</td></tr>
+<tr><td><code>RunnablePassthrough()</code></td><td>原样透传输入</td><td>「保留问题 + 塞入检索结果」时用</td></tr>
+<tr><td><code>RunnableLambda(fn)</code></td><td>把普通函数包成可拼接的一步</td><td>中间加自己的判断 / 格式化逻辑</td></tr>
+<tr><td><code>RunnableParallel(a=..., b=...)</code></td><td>同一个输入分给多条并行分支</td><td>同时生成摘要和标签</td></tr>
+</table>
+<h3>先拆开看：不用框架，30 行手写一个「能拼的管道」</h3>
+<p><b>本机实测</b>：下面这段<b>不依赖 LangChain</b>，用 <code>__or__</code> 实现 <code>|</code>——看懂它，你就懂了 LCEL 的本质：</p>
+<div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>class Step:
+    def __init__(self, fn, name):
+        self.fn, self.name = fn, name
+    def __or__(self, other):
+        return Step(lambda x: other.fn(self.fn(x)), self.name + ' -&gt; ' + other.name)
+    def invoke(self, x):
+        return self.fn(x)
+
+def prompt_tpl(d):
+    return '问题：' + d['q']
+
+def fake_model(text):
+    return '答：' + text + '（模型输出）'
+
+def parser(text):
+    return text.replace('问题：', '').replace('（模型输出）', '')
+
+chain = Step(prompt_tpl, 'prompt') | Step(fake_model, 'model') | Step(parser, 'parser')
+print('链名:', chain.name)
+print('结果:', chain.invoke({'q': '什么是 LCEL？'}))</pre></div>
+<pre class="out act">链名: prompt -&gt; model -&gt; parser
+结果: 答：什么是 LCEL？</pre>
+<p><b>真实 LCEL 的 <code>prompt | model | parser</code> 和上面完全同构</b>——只不过每一步都是 LangChain 的 <code>Runnable</code>，支持 <code>invoke / batch / stream / ainvoke</code>，还能自动把 <code>dict</code> 输入分发给模板变量。</p>
+<h3>RunnablePassthrough 与 RunnableLambda：在管道里插自己的逻辑</h3>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.runnables import RunnableLambda, RunnablePassthrough
+
+# 把「判断是否要人工介入」写成普通函数，再包成一步
+def need_review(data):
+    return data['discount'] &lt; 0.5 or data['discount'] &gt; 1.0 or abs(data['amount'] * data['discount'] - data['paid']) &gt; 1
+
+judge = RunnableLambda(need_review)
+print(judge.invoke({'amount': 120, 'discount': 0.8, 'paid': 80}))
+
+# 保留原输入的同时加一个字段（RAG 里「问题 + 检索结果」常用）
+add_flag = RunnablePassthrough.assign(review=RunnableLambda(need_review))
+print(add_flag.invoke({'amount': 120, 'discount': 0.8, 'paid': 80}))</pre></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>今天的交付：多步骤 Chain Demo（提取 → 判断 → 生成）</h2>
+<p>场景：<b>电商评论处理流水线</b>——给一条评论，① 提取结构化字段（JSON）→ ② 用 Python 规则判断风险 → ③ 生成给用户的回复。为什么这样分工：<b>提取交给模型（非结构化 → 结构化），判断交给代码（规则必须确定），生成交给模型（结构化 → 自然语言）</b>。</p>
+<div class="tree">day52/
+├── .venv/                ← 虚拟环境
+├── chain_demo.py         ← 今天的交付
+├── review.json           ← 跑完保存的结果
+└── day52-note.md</div>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># chain_demo.py · 提取 → 判断 → 生成（LangChain 1.x LCEL）
+import json
+import os
+from langchain_openai import ChatOpenAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import JsonOutputParser, StrOutputParser
+from langchain_core.runnables import RunnableLambda
+
+model = ChatOpenAI(
+    model='deepseek-v4-flash',
+    base_url='https://api.deepseek.com',
+    api_key=os.environ['DEEPSEEK_API_KEY'],
+    temperature=0.1,
+)
+
+# 第 1 步：提取（模型 → JSON）
+extract_prompt = ChatPromptTemplate.from_messages([
+    ('system', '你是评论信息抽取器。只输出 JSON，不要解释。字段：sentiment(正面/负面/中性)、topic(物流/包装/内容/价格/其他)、severity(1-5 整数)。'),
+    ('human', '{review}'),
+])
+extractor = extract_prompt | model | JsonOutputParser()
+
+# 第 2 步：判断（纯 Python 规则，不用模型）
+def judge(data):
+    a = data['analysis']
+    a['need_human'] = a.get('sentiment') == '负面' and int(a.get('severity', 0)) &gt;= 4
+    return {'review': data['review'], 'analysis': a}
+
+# 第 3 步：生成回复（模型 → 文本）
+reply_prompt = ChatPromptTemplate.from_messages([
+    ('system', '你是青柠书店客服。先共情再给处理方案，不超过 60 字；need_human 为 true 时说「已转交专员跟进」。'),
+    ('human', '评论：{review}\n分析结果：{analysis}'),
+])
+replier = reply_prompt | model | StrOutputParser()
+
+# 拼成一条链：提取 → 判断 → 生成
+# 第一段 dict：extractor 吃原评论产出 analysis，同时把 review 原样带下去
+chain = (
+    {'analysis': extractor, 'review': lambda x: x['review']}
+    | RunnableLambda(judge)                       # 输出 {'review': ..., 'analysis': {...}}
+    | {'reply': replier, 'analysis': lambda x: x['analysis']}
+)
+
+if __name__ == '__main__':
+    reviews = [
+        '书收到时封面折了，联系客服还没回，太失望了',
+        '内容不错，就是价格有点贵',
+        '物流很快，书很新，下次还来',
+    ]
+    results = chain.batch([{'review': r} for r in reviews])
+    for r, res in zip(reviews, results):
+        print('评论:', r[:20])
+        print('  分析:', res['analysis'])
+        print('  回复:', res['reply'])
+    json.dump(results, open('review.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)</pre></div>
+<p><b>跑之前先 <code>source .venv/bin/activate</code>，并且把 <code>day50/.env</code> 的 Key 读进环境</b>（两个办法选一：<code>set -a; source ../day50/.env; set +a</code>，或者在文件开头加一段 D050 的 <code>load_env()</code>）：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day52
+source .venv/bin/activate
+set -a; source ../day50/.env; set +a
+python chain_demo.py</pre></div>
+<p><b>应该看到</b>（评论、回复文字以实际为准；结构一定是这三行一组）：</p>
+<pre class="out">评论: 书收到时封面折了，联系客服还没回，太失望了
+  分析: {'sentiment': '负面', 'topic': '包装', 'severity': 5, 'need_human': True}
+  回复: 非常抱歉给您带来不好的体验，已转交专员跟进，稍后联系您处理换货。
+评论: 内容不错，就是价格有点贵
+  分析: {'sentiment': '中性', 'topic': '价格', 'severity': 2, 'need_human': False}
+  回复: 感谢您的反馈，我们会持续优化价格与活动，欢迎关注后续优惠。
+评论: 物流很快，书很新，下次还来
+  分析: {'sentiment': '正面', 'topic': '物流', 'severity': 1, 'need_human': False}
+  回复: 感谢您的认可与支持，期待您下次光临！</pre>
+<p><b>重点看第 2 步</b>：<code>judge</code> 是纯 Python 函数——「什么算严重」这种规则<b>永远不要交给模型判断</b>。模型负责「把评论读懂」，代码负责「按规则做决定」，这就是「<b>模型做感知、代码做决策</b>」。</p>
+</section>
+
+<section>
+  <h2><span class="n">5</span>不用 LangChain 也能跑：手写版对照（理解每一步在干嘛）</h2>
+<p>如果你现在不想装 <code>.venv</code>，或者想看清 LangChain 到底替你做了什么，<b>本机实测</b>下面这段纯标准库版（用假模型函数代替真实调用）把同一条链的骨架跑一遍：</p>
+<div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>import json
+
+def extract(review):
+    # 假模型：规则版「提取」，输出 JSON 字符串（真实版由 LLM 返回）
+    if '失望' in review or '折了' in review:
+        return '{"sentiment": "负面", "topic": "包装", "severity": 5}'
+    if '贵' in review:
+        return '{"sentiment": "中性", "topic": "价格", "severity": 2}'
+    return '{"sentiment": "正面", "topic": "物流", "severity": 1}'
+
+def judge(data):
+    data['need_human'] = data['sentiment'] == '负面' and data['severity'] &gt;= 4
+    return data
+
+def reply(data):
+    if data['need_human']:
+        return '非常抱歉，已转交专员跟进。'
+    return '感谢反馈，期待再次光临。'
+
+reviews = ['书收到时封面折了，太失望了', '内容不错，就是价格有点贵', '物流很快，书很新']
+for r in reviews:
+    step1 = json.loads(extract(r))
+    step2 = judge(step1)
+    step3 = reply(step2)
+    print(r[:10], '-&gt;', step2, '-&gt;', step3)</pre></div>
+<pre class="out act">书收到时封面折了，太 -&gt; {'sentiment': '负面', 'topic': '包装', 'severity': 5, 'need_human': True} -&gt; 非常抱歉，已转交专员跟进。
+内容不错，就是价格有 -&gt; {'sentiment': '中性', 'topic': '价格', 'severity': 2, 'need_human': False} -&gt; 感谢反馈，期待再次光临。
+物流很快，书很新 -&gt; {'sentiment': '正面', 'topic': '物流', 'severity': 1, 'need_human': False} -&gt; 感谢反馈，期待再次光临。</pre>
+<p>对照 LangChain 版：<code>extract</code> 换成 <code>extract_prompt | model | JsonOutputParser()</code>，<code>judge</code> 换成 <code>RunnableLambda(judge)</code>，<code>reply</code> 换成 <code>reply_prompt | model | StrOutputParser()</code>，中间用 <code>|</code> 串起来——<b>骨架一模一样，LangChain 只是把「模型调用 + 解析 + 并行 + 重试」标准化了</b>。</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span>五个坑：今天最容易卡住的地方</h2>
+<table>
+<tr><th>坑</th><th>现象</th><th>原因</th><th>解法</th></tr>
+<tr><td>① 旧 API</td><td><code>ImportError: cannot import name ConversationBufferMemory</code></td><td>照着 0.x 教程写，1.x 已移除</td><td>按本教材 1.x 写法；记忆用 D053 的 <code>RunnableWithMessageHistory</code></td></tr>
+<tr><td>② base_url 404</td><td>404 / Not Found</td><td>少了 / 多了路径</td><td>DeepSeek 用 <code>https://api.deepseek.com</code>；通义必须带 <code>/compatible-mode/v1</code>；智谱必须带 <code>/api/paas/v4</code></td></tr>
+<tr><td>③ 没激活 venv</td><td><code>ModuleNotFoundError: langchain_openai</code></td><td>提示符没有 <code>(.venv)</code></td><td><code>source .venv/bin/activate</code> 再跑</td></tr>
+<tr><td>④ 输入不是 dict</td><td><code>KeyError</code> / 模板变量为空</td><td>LCEL 链输入必须是 <code>{变量: 值}</code></td><td>单变量也用 dict：<code>chain.invoke({"question": "..."})</code></td></tr>
+<tr><td>⑤ JSON 解析失败</td><td><code>OutputParserException</code></td><td>模型在 JSON 前后加了话</td><td>提示词写「只输出 JSON」+ <code>temperature=0.1</code>；或 D051 的容错 <code>parse_json</code></td></tr>
+</table>
+<div class="note"><b>调试 LCEL 的小技巧：</b>把链拆开逐步跑——先 <code>prompt.format_messages(...)</code> 看拼出来的提示词对不对，再 <code>(prompt | model).invoke(...)</code> 看模型返回的 <code>AIMessage</code>，最后才接 parser。<b>哪一步坏了一目了然，比盯着整条链猜快十倍。</b></div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>八道练习（先自己写，再点开答案）</h2>
+<details><summary>p1 · 用 ChatPromptTemplate 写一个带 system + 两轮示例的模板</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.prompts import ChatPromptTemplate
+
+p = ChatPromptTemplate.from_messages([
+    ('system', '你是评论分类器。'),
+    ('human', '评论：物流很快'),
+    ('ai', '{"sentiment": "正面"}'),
+    ('human', '评论：{review}'),
+])
+print(p.format_messages(review='封面折了')[0].content)</pre></div></details>
+<details><summary>p2 · 手写 Step 管道：加一步 strip 去空白，验证链名和结果（前提：先运行第 3 节的 Step / prompt_tpl / fake_model / parser）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>strip = Step(lambda s: s.strip(), 'strip')
+chain = Step(prompt_tpl, 'prompt') | Step(fake_model, 'model') | Step(parser, 'parser') | strip
+print(chain.name)
+print(chain.invoke({'q': '  LCEL  '}))</pre></div></details>
+<details><summary>p3 · 用 RunnableLambda 写一个「长度超过 20 字就截断」的函数并拼接</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.runnables import RunnableLambda
+
+cut = RunnableLambda(lambda s: s[:20] + '…' if len(s) &gt; 20 else s)
+print(cut.invoke('这是一段很长很长很长很长很长很长的文本'))</pre></div></details>
+<details><summary>p4 · 用 batch 一次分类三条评论（max_concurrency=2；前提：extractor 已按第 4 节定义）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>reviews = ['物流很快', '封面折了', '有点贵']
+results = extractor.batch([{'review': r} for r in reviews], {'max_concurrency': 2})
+for r, res in zip(reviews, results):
+    print(r, res)</pre></div></details>
+<details><summary>p5 · 把第 2 步 judge 的规则改成「severity >= 3 或 sentiment == 负面」并测试边界</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def judge2(data):
+    data['need_human'] = data['severity'] &gt;= 3 or data['sentiment'] == '负面'
+    return data
+
+for d in [{'sentiment': '中性', 'severity': 3}, {'sentiment': '正面', 'severity': 1}, {'sentiment': '负面', 'severity': 2}]:
+    print(judge2(dict(d))['need_human'])</pre></div></details>
+<details><summary>p6 · 用 StrOutputParser 去掉模型输出首尾空白，再用 startswith 判断是否含「抱歉」</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.output_parsers import StrOutputParser
+
+text = StrOutputParser().parse('  非常抱歉给您带来不便  ')
+print(text.startswith('非常抱歉'))</pre></div></details>
+<details><summary>p7 · 用 RunnablePassthrough.assign 同时保留原文与长度</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.runnables import RunnablePassthrough, RunnableLambda
+
+pipe = RunnablePassthrough.assign(length=RunnableLambda(lambda d: len(d['text'])))
+print(pipe.invoke({'text': '你好'}))</pre></div></details>
+<details><summary>p8 · 把 chain_demo 的第 3 步换成「按 sentiment 选三种模板」（提示：用 RunnableLambda 分支）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def pick_reply(data):
+    if data['need_human']:
+        return '非常抱歉，已转交专员跟进。'
+    if data['sentiment'] == '正面':
+        return '感谢认可，期待再次光临！'
+    return '感谢反馈，我们会持续改进。'
+
+print(pick_reply({'sentiment': '正面', 'need_human': False}))</pre></div></details>
+</section>
+
+<section>
+  <h2><span class="n">8</span>笔记模板与验收标准</h2>
+<div class="codebox run off" data-run="不运行 · 只看"><button class="copy">复制</button><pre># D052 · LangChain 入门与 LCEL
+
+## 三件套各一句话
+- ChatPromptTemplate：
+- ChatOpenAI：
+- OutputParser：
+
+## LCEL 速查
+| 写法 | 我什么时候用 |
+|---|---|
+| invoke |  |
+| batch |  |
+| stream |  |
+| RunnableLambda |  |
+| RunnablePassthrough |  |
+
+## 我的 chain_demo 跑出的三条结果（摘一条）
+- 评论：
+- 分析 JSON：
+- 回复：
+
+## 一个坑
+- 现象：
+- 原因：
+- 解决：</pre></div>
+<ul class="task">
+<li>day52 虚拟环境建好，<code>langchain</code> 1.x 装好并能 <code>import</code></li>
+<li><code>chain_demo.py</code> 真跑通三条评论，<code>review.json</code> 已生成（含 need_human 字段）</li>
+<li>能手写 <code>Step</code> 管道并说出 <code>|</code> 的本质（函数组合）</li>
+<li><code>day52-note.md</code> 写完：三件套 + LCEL 速查 + 一条跑出的结果 + 一个坑</li>
+<li>八道练习至少做完 6 道</li>
+</ul>
+<div class="purple"><b>今天最值钱的一句：模型做感知，代码做决策，管道把两者串起来。</b>明天 D053：<b>LangChain Memory</b>——让机器人记住上一句：窗口记忆、摘要记忆，产出一个命令行多轮聊天机器人。</div>
+</section>
+
+<footer>
+  <p>📌 D052 的产出：<b><code>day52/chain_demo.py</code></b>（提取 → 判断 → 生成，三条评论真跑）、<b><code>review.json</code></b>、<b><code>day52-note.md</code></b>、八道练习。</p>
+  <p>明天 D053：<b>LangChain Memory</b>——对话历史、窗口记忆、摘要记忆、多轮上下文；产出命令行多轮聊天机器人。</p>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const text = btn.parentElement.querySelector('pre').innerText;
+    navigator.clipboard.writeText(text).then(()=>{
+      const old = btn.textContent;
+      btn.textContent = '已复制 ✓';
+      setTimeout(()=>btn.textContent = old, 1400);
+    }).catch(()=>{ btn.textContent = '请手动选中'; });
+  });
+});
+</script>
+</body>
+</html>
