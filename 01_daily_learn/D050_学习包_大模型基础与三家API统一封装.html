@@ -486,10 +486,11 @@ for line in r.iter_lines(decode_unicode=True):
     data = line[6:]
     if data == "[DONE]":
         break
-    delta = json.loads(data)["choices"][0]["delta"].get("content", "")
+    delta = json.loads(data)["choices"][0]["delta"].get("content") or ""
     print(delta, end="", flush=True)
 print()</pre></div>
 <p><b>应该看到</b>：文字一个词一个词往外冒（<code>flush=True</code> 才能立刻显示），最后一行 <code>[DONE]</code> 结束。流式不影响计费，只是<b>首字等待时间</b>更短——做聊天界面时必用。</p>
+<p><b>换成 qwen 会看到开头 / 结尾多打了 <code>None</code></b>：流式里有的块 <code>delta</code> 是 <code>{"role": "assistant", "content": null}</code>（首块报角色、尾块报 <code>finish_reason</code>）。<code>dict.get("content", "")</code> 的默认值只在<b>键不存在</b>时生效，键在、值是 <code>null</code> 时返回的是 <code>None</code>；写成 <code>.get("content") or ""</code>（或 <code>if delta:</code> 再打印）就干净了。</p>
 </section>
 
 <section>
