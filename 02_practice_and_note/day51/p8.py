@@ -5,7 +5,7 @@ from llm_client import chat
 from no4 import parse_json
 
 prompt = ('按以下标准打分（每项 1-5 分）：信息准确、吸引力、简洁度。'
-          '输出 JSON：{"scores":{"信息准确":0、"吸引力":0、"简洁度":0},"total":0,"comment":""}。'
+          '输出 JSON：{"scores":{"信息准确":0,"吸引力":0,"简洁度":0},"total":0,"comment":""}。'
           '\n文案：本书是 Python 入门经典，适合零基础读者，附 100 个实例。')
 text, usage, cost = chat('qwen', prompt, temperature=0.1, max_tokens=150)
 data = parse_json(text, ['scores', 'total', 'comment'])
