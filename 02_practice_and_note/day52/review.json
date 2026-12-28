@@ -1,0 +1,29 @@
+[
+  {
+    "reply": "很抱歉给您带来不好的体验！已转交专员跟进。",
+    "analysis": {
+      "sentiment": "负面",
+      "topic": "包装",
+      "severity": 4,
+      "need_human": true
+    }
+  },
+  {
+    "reply": "理解您对价格的顾虑～我们正优化定价策略，近期将推出会员折扣，欢迎关注哦！",
+    "analysis": {
+      "sentiment": "中性",
+      "topic": "价格",
+      "severity": 3,
+      "need_human": false
+    }
+  },
+  {
+    "reply": "感谢您的认可！物流快、书崭新，正是我们追求的服务品质～期待您下次光临！",
+    "analysis": {
+      "sentiment": "正面",
+      "topic": "物流",
+      "severity": 4,
+      "need_human": false
+    }
+  }
+]

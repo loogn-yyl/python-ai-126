@@ -146,13 +146,11 @@
 <tr><td>自己写 <code>if</code> 串步骤、手动传中间结果</td><td><code>|</code>（LCEL）</td><td>步骤可组合、可批量、可流式、可追踪</td></tr>
 <tr><td>自己维护历史消息列表（D053）</td><td><code>RunnableWithMessageHistory</code></td><td>按 session 隔离、自动读写历史</td></tr>
 </table>
-<p><b>先装环境</b>（在 <code>day52/</code> 下建虚拟环境，避免污染系统 Python）：</p>
-<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day52
-python3 -m venv .venv
-source .venv/bin/activate
+<p><b>先装环境</b>（沿用项目共享虚拟环境 <code>~/python-learn/.venv</code>，不新建、不污染系统 Python；D050 起装的 requests 也在这里）：</p>
+<div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>source ~/python-learn/.venv/bin/activate
 pip install -U langchain langchain-core langchain-openai
-python -c "import langchain, langchain_core, langchain_openai; print(langchain.__version__)" </pre></div>
-<p>预期最后一行打印版本号（2026 年主流是 <b>1.x</b>）。<b>后面每天用到时先看提示符有没有 <code>(.venv)</code></b>，没有就 <code>source .venv/bin/activate</code>。</p>
+python -c "import langchain, langchain_core, langchain_openai; print(langchain.__version__, langchain_core.__version__, langchain_openai.__version__)" </pre></div>
+<p>预期打印三个版本号（2026 年主流是 <b>1.x</b>）。<b>每天跑之前先看提示符有没有 <code>(.venv)</code></b>，没有就 <code>source ~/python-learn/.venv/bin/activate</code>。</p>
 <div class="warn"><b>版本提醒：</b>网上大量教程是 0.x 时代的（<code>ConversationBufferMemory</code>、<code>LLMChain</code>、<code>initialize_agent</code>）。这些在 1.x 里<b>已废弃或移除</b>——看到旧教程先看它的 <code>langchain.__version__</code>。本教材统一按 1.x 写。</div>
 </section>
 
@@ -162,7 +160,7 @@ python -c "import langchain, langchain_core, langchain_openai; print(langchain._
 <div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import os
 from langchain_openai import ChatOpenAI
 
-def get_model(provider='deepseek', temperature=0.2):
+def get_model(provider='qwen', temperature=0.2):
     if provider == 'deepseek':
         return ChatOpenAI(model='deepseek-v4-flash', base_url='https://api.deepseek.com',
                           api_key=os.environ['DEEPSEEK_API_KEY'], temperature=temperature)
@@ -187,7 +185,7 @@ print(messages[0].content)</pre></div>
 <p><b>③ 解析器：<code>StrOutputParser</code> / <code>JsonOutputParser</code></b>——把 <code>AIMessage</code> 变成字符串或字典：</p>
 <div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.output_parsers import StrOutputParser, JsonOutputParser
 
-print(StrOutputParser().parse('  你好  '))          # 去首尾空白
+print(StrOutputParser().parse('  你好  '))          # 原样返回，不去空白
 print(JsonOutputParser().parse('{"category": "退换", "reason": "封面折损"}'))</pre></div>
 <p><b>三件套拼起来就是一条链</b>：</p>
 <div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>chain = prompt | model | StrOutputParser()
@@ -244,16 +242,18 @@ print(judge.invoke({'amount': 120, 'discount': 0.8, 'paid': 80}))
 # 保留原输入的同时加一个字段（RAG 里「问题 + 检索结果」常用）
 add_flag = RunnablePassthrough.assign(review=RunnableLambda(need_review))
 print(add_flag.invoke({'amount': 120, 'discount': 0.8, 'paid': 80}))</pre></div>
+<pre class="out act">True
+{'amount': 120, 'discount': 0.8, 'paid': 80, 'review': True}</pre>
+<p><code>judge</code> 只返回一个 <code>bool</code>（<code>120 × 0.8 = 96</code>，与实付 <code>80</code> 差 16 &gt; 1，要复核）；<code>RunnablePassthrough.assign</code> 则<b>保留原输入</b>，只多塞一个 <code>review</code> 键——RAG 里「问题 + 检索结果」就是这个用法。</p>
 </section>
 
 <section>
   <h2><span class="n">4</span>今天的交付：多步骤 Chain Demo（提取 → 判断 → 生成）</h2>
 <p>场景：<b>电商评论处理流水线</b>——给一条评论，① 提取结构化字段（JSON）→ ② 用 Python 规则判断风险 → ③ 生成给用户的回复。为什么这样分工：<b>提取交给模型（非结构化 → 结构化），判断交给代码（规则必须确定），生成交给模型（结构化 → 自然语言）</b>。</p>
 <div class="tree">day52/
-├── .venv/                ← 虚拟环境
 ├── chain_demo.py         ← 今天的交付
 ├── review.json           ← 跑完保存的结果
-└── day52-note.md</div>
+└── day52-note.md          （虚拟环境用共享的 ~/python-learn/.venv）</div>
 <div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># chain_demo.py · 提取 → 判断 → 生成（LangChain 1.x LCEL）
 import json
 import os
@@ -263,9 +263,9 @@ from langchain_core.output_parsers import JsonOutputParser, StrOutputParser
 from langchain_core.runnables import RunnableLambda
 
 model = ChatOpenAI(
-    model='deepseek-v4-flash',
-    base_url='https://api.deepseek.com',
-    api_key=os.environ['DEEPSEEK_API_KEY'],
+    model='qwen-plus',
+    base_url='https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1',
+    api_key=os.environ['DASHSCOPE_API_KEY'],
     temperature=0.1,
 )
 
@@ -309,9 +309,9 @@ if __name__ == '__main__':
         print('  分析:', res['analysis'])
         print('  回复:', res['reply'])
     json.dump(results, open('review.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)</pre></div>
-<p><b>跑之前先 <code>source .venv/bin/activate</code>，并且把 <code>day50/.env</code> 的 Key 读进环境</b>（两个办法选一：<code>set -a; source ../day50/.env; set +a</code>，或者在文件开头加一段 D050 的 <code>load_env()</code>）：</p>
+<p><b>跑之前先激活共享 venv，并且把 <code>day50/.env</code> 的 Key 读进环境</b>（两个办法选一：<code>set -a; source ../day50/.env; set +a</code>，或者在文件开头加一段 D050 的 <code>load_env()</code>）：</p>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day52
-source .venv/bin/activate
+source ~/python-learn/.venv/bin/activate
 set -a; source ../day50/.env; set +a
 python chain_demo.py</pre></div>
 <p><b>应该看到</b>（评论、回复文字以实际为准；结构一定是这三行一组）：</p>
@@ -381,10 +381,11 @@ for r in reviews:
 p = ChatPromptTemplate.from_messages([
     ('system', '你是评论分类器。'),
     ('human', '评论：物流很快'),
-    ('ai', '{"sentiment": "正面"}'),
+    ('ai', '{{"sentiment": "正面"}}'),
     ('human', '评论：{review}'),
 ])
-print(p.format_messages(review='封面折了')[0].content)</pre></div></details>
+for m in p.format_messages(review='封面折了'):
+    print(m.type, '|', m.content)</pre></div><p>注意 <code>ai</code> 那条的 JSON 花括号写了<b>两遍</b> <code>{{ }}</code>：ChatPromptTemplate 的每条消息都是 <b>f-string 模板</b>，写一遍会被当成变量名，报 <code>KeyError: '"sentiment"'</code>；跟 D051 p2 的 <code>{{保留}}</code> 是同一个道理。</p></details>
 <details><summary>p2 · 手写 Step 管道：加一步 strip 去空白，验证链名和结果（前提：先运行第 3 节的 Step / prompt_tpl / fake_model / parser）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>strip = Step(lambda s: s.strip(), 'strip')
 chain = Step(prompt_tpl, 'prompt') | Step(fake_model, 'model') | Step(parser, 'parser') | strip
 print(chain.name)
@@ -392,7 +393,9 @@ print(chain.invoke({'q': '  LCEL  '}))</pre></div></details>
 <details><summary>p3 · 用 RunnableLambda 写一个「长度超过 20 字就截断」的函数并拼接</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.runnables import RunnableLambda
 
 cut = RunnableLambda(lambda s: s[:20] + '…' if len(s) &gt; 20 else s)
-print(cut.invoke('这是一段很长很长很长很长很长很长的文本'))</pre></div></details>
+s = '这是一段很长很长很长很长很长很长很长很长的文本'
+print(len(s), '-&gt;', cut.invoke(s))
+print(len('短文本'), '-&gt;', cut.invoke('短文本'))</pre></div></details>
 <details><summary>p4 · 用 batch 一次分类三条评论（max_concurrency=2；前提：extractor 已按第 4 节定义）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>reviews = ['物流很快', '封面折了', '有点贵']
 results = extractor.batch([{'review': r} for r in reviews], {'max_concurrency': 2})
 for r, res in zip(reviews, results):
@@ -403,22 +406,33 @@ for r, res in zip(reviews, results):
 
 for d in [{'sentiment': '中性', 'severity': 3}, {'sentiment': '正面', 'severity': 1}, {'sentiment': '负面', 'severity': 2}]:
     print(judge2(dict(d))['need_human'])</pre></div></details>
-<details><summary>p6 · 用 StrOutputParser 去掉模型输出首尾空白，再用 startswith 判断是否含「抱歉」</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.output_parsers import StrOutputParser
+<details><summary>p6 · StrOutputParser 只取文本、不去空白：直接 startswith 会 False，strip 后才是 True</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.output_parsers import StrOutputParser
 
 text = StrOutputParser().parse('  非常抱歉给您带来不便  ')
-print(text.startswith('非常抱歉'))</pre></div></details>
+print(text.startswith('非常抱歉'))
+print(text.strip().startswith('非常抱歉'))</pre></div></details>
 <details><summary>p7 · 用 RunnablePassthrough.assign 同时保留原文与长度</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_core.runnables import RunnablePassthrough, RunnableLambda
 
 pipe = RunnablePassthrough.assign(length=RunnableLambda(lambda d: len(d['text'])))
 print(pipe.invoke({'text': '你好'}))</pre></div></details>
-<details><summary>p8 · 把 chain_demo 的第 3 步换成「按 sentiment 选三种模板」（提示：用 RunnableLambda 分支）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def pick_reply(data):
-    if data['need_human']:
+<details><summary>p8 · 把 chain_demo 的第 3 步换成「按 sentiment 选三种模板」（提示：用 RunnableLambda 分支）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from chain_demo import extractor, judge
+from langchain_core.runnables import RunnableLambda
+
+def pick_reply(data):
+    a = data['analysis']
+    if a['need_human']:
         return '非常抱歉，已转交专员跟进。'
-    if data['sentiment'] == '正面':
+    if a['sentiment'] == '正面':
         return '感谢认可，期待再次光临！'
     return '感谢反馈，我们会持续改进。'
 
-print(pick_reply({'sentiment': '正面', 'need_human': False}))</pre></div></details>
+chain2 = (
+    {'analysis': extractor, 'review': lambda x: x['review']}
+    | RunnableLambda(judge)
+    | RunnableLambda(pick_reply)
+)
+for r in ['物流很快，书很新', '内容不错，就是价格有点贵', '书收到时封面折了，联系客服还没回，太失望了']:
+    print(r[:12], '-&gt;', chain2.invoke({'review': r}))</pre></div></details>
 </section>
 
 <section>
@@ -449,7 +463,7 @@ print(pick_reply({'sentiment': '正面', 'need_human': False}))</pre></div></det
 - 原因：
 - 解决：</pre></div>
 <ul class="task">
-<li>day52 虚拟环境建好，<code>langchain</code> 1.x 装好并能 <code>import</code></li>
+<li>共享 <code>~/python-learn/.venv</code> 里 <code>langchain</code> 1.x 装好并能 <code>import</code>（不新建 day52/.venv）</li>
 <li><code>chain_demo.py</code> 真跑通三条评论，<code>review.json</code> 已生成（含 need_human 字段）</li>
 <li>能手写 <code>Step</code> 管道并说出 <code>|</code> 的本质（函数组合）</li>
 <li><code>day52-note.md</code> 写完：三件套 + LCEL 速查 + 一条跑出的结果 + 一个坑</li>
