@@ -72,6 +72,7 @@
 - [x] [D050] 大模型基础与三家API统一封装
 - [x] [D051] Prompt工程与模板库
 - [x] [D052] LangChain入门与LCEL管道
+- [x] [D053] LangChain记忆与多轮对话
 
 ## 目录
 
@@ -129,3 +130,4 @@
 | day50 | 大模型基础与三家API统一封装 |
 | day51 | Prompt工程与模板库 |
 | day52 | LangChain入门与LCEL管道 |
+| day53 | LangChain记忆与多轮对话 |

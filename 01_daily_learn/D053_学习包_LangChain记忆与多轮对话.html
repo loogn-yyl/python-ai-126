@@ -189,13 +189,13 @@ user: 我叫什么？</pre>
 <section>
   <h2><span class="n">3</span>摘要记忆：把旧历史压成一段话</h2>
 <p><b>做法</b>：历史超过阈值时，把「最早的一批消息」交给模型（或规则）压成一段摘要，摘要放进 system 或作为一条 system 消息保留，只留最近几条原文。</p>
-<p><b>本机实测</b>：用假摘要函数（真实版是把旧消息发给模型「请压缩成 100 字以内，保留姓名、订单号等事实」）验证压缩逻辑：</p>
+<p><b>本机实测</b>：用假摘要函数（规则版：只保留旧消息里<b>用户说的话</b>，丢掉助手的回复）验证压缩逻辑；真实版是把旧消息发给模型「请压缩成 100 字以内，保留姓名、订单号等事实」：</p>
 <div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>def summarize_old(messages, keep_last=4, summarizer=None):
     if len(messages) &lt;= keep_last + 4:
         return messages, None
     old, recent = messages[:-keep_last], messages[-keep_last:]
     if summarizer is None:
-        summarizer = lambda ms: '摘要：' + '；'.join(m['content'] for m in ms)[:60]
+        summarizer = lambda ms: '摘要：' + '；'.join(m['content'] for m in ms if m['role'] == 'user')
     summary = summarizer(old)
     new = [{'role': 'system', 'content': summary}] + recent
     return new, summary
@@ -203,7 +203,8 @@ user: 我叫什么？</pre>
 history = [{'role': 'user', 'content': '我叫小林，在杭州'}, {'role': 'assistant', 'content': '你好小林'},
            {'role': 'user', 'content': '我买了《Python 工程实践》'}, {'role': 'assistant', 'content': '好的'},
            {'role': 'user', 'content': '书封面折了'}, {'role': 'assistant', 'content': '抱歉，可换货'},
-           {'role': 'user', 'content': '怎么换？'}, {'role': 'assistant', 'content': '7 天内联系客服'}]
+           {'role': 'user', 'content': '怎么换？'}, {'role': 'assistant', 'content': '7 天内联系客服'},
+           {'role': 'user', 'content': '那怎么联系？'}, {'role': 'assistant', 'content': '订单页点在线客服'}]
 before_chars = sum(len(m['content']) for m in history)
 new, summary = summarize_old(history, keep_last=4)
 after_chars = sum(len(m['content']) for m in new)
@@ -211,37 +212,42 @@ print('压缩前:', len(history), '条 /', before_chars, '字')
 print('压缩后:', len(new), '条 /', after_chars, '字')
 print('摘要:', summary)
 print('第一条:', new[0])</pre></div>
-<pre class="out act">压缩前: 8 条 / 53 字
-压缩后: 8 条 / 53 字
-摘要: None
-第一条: {'role': 'user', 'content': '我叫小林，在杭州'}</pre>
+<pre class="out act">压缩前: 10 条 / 67 字
+压缩后: 5 条 / 60 字
+摘要: 摘要：我叫小林，在杭州；我买了《Python 工程实践》；书封面折了
+第一条: {'role': 'system', 'content': '摘要：我叫小林，在杭州；我买了《Python 工程实践》；书封面折了'}</pre>
+<p>注意两点：① 阈值是 <code>len &lt;= keep_last + 4</code>——留 4 条缓冲带，消息超过 8 条才压一次，<b>不是每轮都压</b>；② 压缩后第 1 条变成 <code>system</code> 摘要 + 最近 4 条原文：<b>早期关键事实（名字、买了什么、书折了）都在摘要里</b>，但原话和助手说过什么都丢了。</p>
 <p>真实调用时，摘要函数长这样（<b>只在历史超过阈值时才调一次</b>，不是每轮都调）：</p>
 <div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def llm_summarize(old_messages):
     text = '\n'.join(m['role'] + ': ' + m['content'] for m in old_messages)
     prompt = '把下面这段对话压缩成 100 字以内的摘要，保留姓名、订单号、偏好等关键事实，不要评论：\n' + text
-    reply, usage, cost = chat('deepseek', prompt, temperature=0.2, max_tokens=200)
+    reply, usage, cost = chat('qwen', prompt, temperature=0.2, max_tokens=200)
     return '此前对话摘要：' + reply</pre></div>
 <div class="warn"><b>摘要会丢细节：</b>压缩是不可逆的——「用户说书封面折了，要换货」可能被压成「用户在咨询售后」。所以：① 摘要提示词里点名要保留什么（姓名 / 订单号 / 金额 / 日期）；② <b>关键事实别只存在对话里</b>，该落库就落库（就像 D042 的 todo-api，数据存 MySQL 而不是靠模型记）。</div>
 </section>
 
 <section>
   <h2><span class="n">4</span>LangChain 1.x 的记忆三件套：按 session 自动读写</h2>
-<p>LangChain 1.x 里做多轮对话的标准写法是三个部件（<b>0.x 的 <code>ConversationBufferMemory</code> / <code>ConversationChain</code> 已废弃，别再用</b>）：</p>
+<p>LangChain 1.x 里做多轮对话要三个部件（<b>0.x 的 <code>ConversationBufferMemory</code> / <code>ConversationChain</code> 已移除，别再用</b>）。先交代一句：<code>RunnableWithMessageHistory</code> 自 1.3.3 起被标记废弃（计划 2.0 移除），在共享 venv 的 1.9.7 上<b>仍能正常跑</b>，只是会多打一条 <code>LangChainDeprecationWarning</code>；同版本的 <code>InMemoryChatMessageHistory</code> 也自 1.6.4 起标记废弃（2.0 移除）。<b>两条废弃警告在 1.9.7 上都只是提醒、照常工作</b>，内存历史的官方替代是 LangGraph 的短期记忆（后面学 Agent 时再换）。<b>今天先借它们把「记忆」的机制看清——做的事就是调用前读历史、调用后写历史</b>：</p>
 <table>
 <tr><th>部件</th><th>从哪导入</th><th>作用</th></tr>
 <tr><td><code>InMemoryChatMessageHistory</code></td><td><code>langchain_core.chat_history</code></td><td>存消息（内存版；生产换 Redis / SQL）</td></tr>
 <tr><td><code>MessagesPlaceholder</code></td><td><code>langchain_core.prompts</code></td><td>在 prompt 里给历史留一个「插入位置」</td></tr>
-<tr><td><code>RunnableWithMessageHistory</code></td><td><code>langchain_core.runnables.history</code></td><td>包住链：调用前自动注入历史，调用后自动追加本轮问答</td></tr>
+<tr><td><code>RunnableWithMessageHistory</code></td><td><code>langchain_core.runnables.history</code></td><td>包住链：调用前自动注入历史，调用后自动追加本轮问答（1.9.7 可用，已标记废弃）</td></tr>
 </table>
-<p>最小骨架（<b>应该看到</b>：第 2 轮它应该能答出名字）：</p>
+<p>最小骨架（运行前先 <code>set -a; source ../day50/.env; set +a</code> 把千问 Key 读进环境；<b>应该看到</b>：第 2 轮它应该能答出名字）：</p>
 <div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import os
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.chat_history import InMemoryChatMessageHistory
 from langchain_core.runnables.history import RunnableWithMessageHistory
 
-model = ChatOpenAI(model='deepseek-v4-flash', base_url='https://api.deepseek.com',
-                   api_key=os.environ['DEEPSEEK_API_KEY'], temperature=0.3)
+model = ChatOpenAI(
+    model='qwen-plus',
+    base_url='https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1',
+    api_key=os.environ['DASHSCOPE_API_KEY'],
+    temperature=0.3,
+)
 
 prompt = ChatPromptTemplate.from_messages([
     ('system', '你是一个简洁的中文助手。'),
@@ -274,7 +280,7 @@ print(chat.invoke({'input': '我叫什么名字？'}, config=cfg).content)</pre>
   <h2><span class="n">5</span>今天的交付：命令行多轮聊天机器人 chat_cli.py</h2>
 <p>在最小骨架上加三件事：<b>窗口裁剪（最多 12 条）</b>、<b>命令（/clear /history /exit）</b>、<b>启动时读 .env</b>：</p>
 <div class="tree">day53/
-├── .venv/                ← 复用 day52 的：source ../day52/.venv/bin/activate
+├── （不建 .venv）         ← 复用共享的 ~/python-learn/.venv
 ├── chat_cli.py           ← 今天的交付（约 70 行）
 ├── transcript.md         ← 跑完把对话粘进来
 └── day53-note.md</div>
@@ -298,9 +304,9 @@ if os.path.exists(env_path):
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 model = ChatOpenAI(
-    model='deepseek-v4-flash',
-    base_url='https://api.deepseek.com',
-    api_key=os.environ['DEEPSEEK_API_KEY'],
+    model='qwen-plus',
+    base_url='https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1',
+    api_key=os.environ['DASHSCOPE_API_KEY'],
     temperature=0.3,
 )
 
@@ -353,9 +359,9 @@ def main():
 
 if __name__ == '__main__':
     main()</pre></div>
-<p><b>真跑</b>（先激活 day52 的虚拟环境）：</p>
+<p><b>真跑</b>（先激活共享虚拟环境；chat_cli 自己会读 <code>../day50/.env</code>，不用手动 source）：</p>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day53
-source ../day52/.venv/bin/activate
+source ~/python-learn/.venv/bin/activate
 python chat_cli.py</pre></div>
 <p><b>应该看到</b>（对话文字以实际为准，但「记得住 / 记得住多少」是验收点）：</p>
 <pre class="out">小柠已上线。命令：/history 看历史，/clear 清空，/exit 退出
@@ -393,19 +399,28 @@ print([m['content'] for m in mem.messages])</pre></div></details>
 <details><summary>p2 · 给 WindowMemory 加 total_chars()，统计当前历史总字数</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def total_chars(self):
     return sum(len(m['content']) for m in self.messages)
 
-print(total_chars(mem))</pre></div></details>
+WindowMemory.total_chars = total_chars
+print(mem.total_chars())</pre></div></details>
 <details><summary>p3 · 写 summarize_old 的边界测试：消息数 <= keep_last+4 时不压缩</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>new, summary = summarize_old([{'role': 'user', 'content': 'hi'}], keep_last=4)
 print(len(new), summary)</pre></div></details>
-<details><summary>p4 · 用 chat_cli 的逻辑跑两轮：第一轮说名字，第二轮问名字（把 config 写对）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>cfg = {'configurable': {'session_id': 'p4'}}
+<details><summary>p4 · 用 chat_cli 的逻辑跑两轮：第一轮说名字，第二轮问名字（把 config 写对）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from chat_cli import chat
+
+cfg = {'configurable': {'session_id': 'p4'}}
 print(chat.invoke({'input': '我叫阿青，在杭州。'}, config=cfg).content)
 print(chat.invoke({'input': '我在哪个城市？'}, config=cfg).content)</pre></div></details>
-<details><summary>p5 · 换一个 session_id 再问「我在哪个城市」，确认它不知道</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>cfg2 = {'configurable': {'session_id': 'p5'}}
+<details><summary>p5 · 换一个 session_id 再问「我在哪个城市」，确认它不知道</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from chat_cli import chat
+
+cfg2 = {'configurable': {'session_id': 'p5'}}
 print(chat.invoke({'input': '我在哪个城市？'}, config=cfg2).content)</pre></div></details>
 <details><summary>p6 · 给 chat_cli 加 /system 命令：打印当前 system 提示词</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>if user == '/system':
     print('  ' + SYSTEM)
     continue</pre></div></details>
-<details><summary>p7 · 给 chat_cli 加「轮数上限 20」：超过就提示用户 /clear</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>if len(get_history(sid).messages) &gt;= 40:
-    print('（对话很长了，建议 /clear 重开）')</pre></div></details>
+<details><summary>p7 · 给 chat_cli 加「轮数上限 20」：超过就提示用户 /clear</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># ① main() 开头加一个独立计数器：turns = 0
+# ② /clear 分支里归零：turns = 0
+# ③ 在 chat.invoke 之前加：
+        turns += 1
+        if turns &gt; 20:
+            print('（已聊 %d 轮，早期内容已被窗口裁掉，建议 /clear 重开）' % turns)</pre></div><p>为什么不用 <code>len(get_history(sid).messages) &gt;= 40</code>？窗口只有 12 条，裁完长度永远 ≤ 12，<b>永远到不了 40</b>——「聊了几轮」要自己数，不能看被裁过的列表长度。</p></details>
 <details><summary>p8 · 用假摘要函数把 10 条历史压成 1 条摘要 + 4 条最近消息，打印条数与总字数</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>hist = [{'role': 'user' if i % 2 == 0 else 'assistant', 'content': '第%d条内容' % i} for i in range(10)]
 new, s = summarize_old(hist, keep_last=4)
 print(len(new), sum(len(m['content']) for m in new), s)</pre></div></details>
