@@ -126,8 +126,8 @@
 <div class="timeline">
 <div class="tl"><b>0:00–0:25</b><span>为什么要切分：整篇塞进去的三个问题（超窗 / 贵 / 召回不准）；chunk_size 大小怎么取舍</span></div>
 <div class="tl"><b>0:25–1:05</b><span><b>Document Loader 三件套</b>：PDF（pypdf）、Word（python-docx）、Markdown / txt；统一成 Document(page_content, metadata)</span></div>
-<div class="tl"><b>1:05–1:45</b><span><b>TextSplitter 参数</b>：chunk_size / chunk_overlap / separators；中文分隔符怎么配；RecursiveCharacterTextSplitter 原理</span></div>
-<div class="tl"><b>1:45–2:25</b><span><b>手写递归切分器</b>（本机实测）：40 行看懂「按分隔符递归切 + 合并到 size」</span></div>
+<div class="tl"><b>1:05–1:45</b><span><b>手写递归切分器</b>（本机实测）：40 行看懂「按分隔符递归切 + 合并到 size」；顺手把三份文档落盘到 data/</span></div>
+<div class="tl"><b>1:45–2:25</b><span><b>TextSplitter 参数</b>：chunk_size / chunk_overlap / separators；中文分隔符怎么配；RecursiveCharacterTextSplitter 原理</span></div>
 <div class="tl"><b>2:25–3:20</b><span><b>今天的交付 <code>chunk_stats.py</code></b>：把 3 份文档切成 chunks，统计长度分布（min / max / 均值 / 中位数 / 直方图 / 超长块）</span></div>
 <div class="tl"><b>3:20–3:45</b><span>四个坑：扫描版 PDF 抽不出字、PDF 断行、字符数 ≠ token 数、overlap 过大</span></div>
 <div class="tl"><b>3:45–4:00</b><span>加练 8 道 + 写 <code>day54-note.md</code></span></div>
@@ -164,11 +164,11 @@
 <tr><td>Markdown / txt</td><td><code>Path.read_text()</code> 直接读</td><td>标准库</td><td>最简单，保留标题层级可帮助切分</td></tr>
 <tr><td>网页 / CSV 等</td><td><code>WebBaseLoader</code> / <code>CSVLoader</code></td><td>按需</td><td>D056 用不到，了解即可</td></tr>
 </table>
-<p>在 <code>day54/</code> 下装依赖（复用 day52 的虚拟环境）：</p>
+<p>在 <code>day54/</code> 下装依赖（复用共享虚拟环境；<code>langchain-text-splitters</code> 装 langchain 时通常已带上，重跑无害）：</p>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day54
-source ../day52/.venv/bin/activate
+source ~/python-learn/.venv/bin/activate
 pip install pypdf python-docx langchain-text-splitters</pre></div>
-<p><b>三个加载函数</b>（<b>应该看到</b>：打印每份文档的段数 / 页数与前 80 字）：</p>
+<p><b>三个加载函数</b>（本段<b>只定义函数、运行没有输出</b>——加载器只负责返回 <code>[Document, ...]</code>；等第 3 节把三份文档写进 <code>data/</code> 后，在 day54 下 <code>from loaders import load_md; print(load_md('data/购书规则.md')[0]['metadata'])</code> 验证，应看到 <code>{'source': '购书规则.md'}</code>）。</p>
 <div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre># loaders.py
 from pathlib import Path
 from pypdf import PdfReader
@@ -193,36 +193,8 @@ def load_md(path):
 </section>
 
 <section>
-  <h2><span class="n">3</span>TextSplitter：按分隔符递归切，再合并到 chunk_size</h2>
-<p>LangChain 的 <code>RecursiveCharacterTextSplitter</code> 来自独立包 <code>langchain-text-splitters</code>（不装整个 langchain 也能用）。它的策略是：<b>先按最粗的分隔符（段落）切，块还超长就换下一级分隔符（换行 → 句号 → 逗号），直到每个块 ≤ chunk_size</b>。</p>
-<table>
-<tr><th>参数</th><th>含义</th><th>中文文档建议</th></tr>
-<tr><td><code>chunk_size</code></td><td>每块最大长度（默认按<b>字符数</b>算，<code>len()</code>）</td><td>300–800 起步，按文档试</td></tr>
-<tr><td><code>chunk_overlap</code></td><td>相邻块重叠字符数</td><td>chunk_size 的 10%–20%</td></tr>
-<tr><td><code>separators</code></td><td>分隔符优先级列表（从粗到细）</td><td><code>["\n\n", "\n", "。", "；", "，", " ", ""]</code></td></tr>
-<tr><td><code>length_function</code></td><td>怎么量长度</td><td>默认 <code>len</code>；要按 token 就传 <code>token_counter</code>（如 tiktoken）</td></tr>
-<tr><td><code>keep_separator</code></td><td>分隔符留不留在块里</td><td>默认 <code>True</code>，保留句号更利于模型理解</td></tr>
-</table>
-<p><b>用 LangChain 版切同一份文档</b>（<b>应该看到</b>；注意 <code>length_function=len</code> 量的是字符）：</p>
-<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_text_splitters import RecursiveCharacterTextSplitter
-
-text = Path('data/购书规则.md').read_text(encoding='utf-8')
-splitter = RecursiveCharacterTextSplitter(
-    chunk_size=150,
-    chunk_overlap=20,
-    separators=['\n\n', '\n', '。', '；', '，', ' ', ''],
-    keep_separator=True,
-)
-chunks = splitter.split_text(text)
-print('块数:', len(chunks))
-for i, c in enumerate(chunks, 1):
-    print('[%d] %d 字: %s' % (i, len(c), c[:24].replace('\n', ' ')))</pre></div>
-<p>它的输出结构和我们下一节手写的版本一致（块数、每块长度会因 overlap 略有不同）。<b>先用纯 Python 手写一遍，再看框架版，参数就不会记混。</b></p>
-</section>
-
-<section>
-  <h2><span class="n">4</span>手写递归切分器（本机实测）：40 行看懂原理</h2>
-<p><b>本机实测</b>：下面这段不依赖任何第三方库。核心两步：<b>① 按分隔符切小段，把相邻小段合并到不超过 size；② 合并后还超长的块，换下一级分隔符再递归切</b>。先用三份「青柠书店」规则文档试切：</p>
+  <h2><span class="n">3</span>手写递归切分器（本机实测）：40 行看懂原理</h2>
+<p><b>本机实测</b>：下面这段不依赖任何第三方库。核心两步：<b>① 按分隔符切小段，把相邻小段合并到不超过 size；② 合并后还超长的块，换下一级分隔符再递归切</b>。把整段保存为 <code>split_demo.py</code> 再运行（后面的练习直接 <code>from split_demo import DOCS, SEPS, split_text</code>），先用三份「青柠书店」规则文档试切：</p>
 <div class="codebox run act" data-run="本机实测 · python3"><button class="copy">复制</button><pre>DOCS = {
     '购书规则': (
         '青柠书店购书规则\n\n'
@@ -277,17 +249,18 @@ def split_text(text, separators, size):
     return [text[i:i + size] for i in range(0, len(text), size)]
 
 SEPS = ['\n\n', '\n', '。', '；', '，', ' ', '']
-all_lens = []
-for name, text in DOCS.items():
-    chunks = split_text(text, SEPS, 150)
-    lens = [len(c) for c in chunks]
-    all_lens.extend(lens)
-    print('%-6s 总字数 %d | 块数 %d | min %d max %d mean %.1f' % (
-        name, len(text), len(chunks), min(lens), max(lens), sum(lens) / len(lens)))
-print('合并 9 块，长度直方图（每 50 字一档）:')
-for lo in range(0, 150, 50):
-    n = sum(1 for x in all_lens if lo &lt;= x &lt; lo + 50 or (lo == 100 and x == 150))
-    print('  %3d-%3d 字: %s %d' % (lo, lo + 50, '#' * n, n))</pre></div>
+if __name__ == '__main__':
+    all_lens = []
+    for name, text in DOCS.items():
+        chunks = split_text(text, SEPS, 150)
+        lens = [len(c) for c in chunks]
+        all_lens.extend(lens)
+        print('%-6s 总字数 %d | 块数 %d | min %d max %d mean %.1f' % (
+            name, len(text), len(chunks), min(lens), max(lens), sum(lens) / len(lens)))
+    print('合并 9 块，长度直方图（每 50 字一档）:')
+    for lo in range(0, 150, 50):
+        n = sum(1 for x in all_lens if lo &lt;= x &lt; lo + 50 or (lo == 100 and x == 150))
+        print('  %3d-%3d 字: %s %d' % (lo, lo + 50, '#' * n, n))</pre></div>
 <pre class="out act">购书规则   总字数 367 | 块数 3 | min 103 max 140 mean 122.3
 退换货政策  总字数 332 | 块数 3 | min 53 max 148 mean 110.7
 会员权益   总字数 343 | 块数 3 | min 107 max 118 mean 114.3
@@ -296,17 +269,64 @@ for lo in range(0, 150, 50):
    50-100 字: # 1
   100-150 字: ######## 8</pre>
 <p>看输出：<b>三份文档各切成 3 块、9 块全部 ≤ 150 字、没有超长块</b>。切点落在「。」「；」这些句读上——<b>而不是硬生生在 150 字处剪断</b>，这就是「递归按分隔符切」比「按固定长度切」好的地方。</p>
-<details><summary>想更省事？按固定长度硬切的反例（对照看差别）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>text = DOCS['购书规则']
+<details><summary>想更省事？按固定长度硬切的反例（对照看差别）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from split_demo import DOCS
+
+text = DOCS['购书规则']
 hard = [text[i:i + 150] for i in range(0, len(text), 150)]
 for c in hard:
     print(len(c), c[-12:].replace('\n', ' '), '||', c[:12].replace('\n', ' '))</pre></div></details>
+<p>跑完把三份文档落盘到 <code>data/</code>，下一节（以及交付脚本）都读这个目录。先把上面整段保存为 <code>split_demo.py</code> 并 <code>python split_demo.py</code> 看输出，再存下面这个 <code>write_data.py</code> 运行：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from pathlib import Path
+from split_demo import DOCS
+
+Path('data').mkdir(exist_ok=True)
+for name, text in DOCS.items():
+    (Path('data') / (name + '.md')).write_text(text, encoding='utf-8')
+print('已写入 data/:', sorted(p.name for p in Path('data').glob('*.md')))</pre></div>
+<p><b>应该看到</b>：<code>已写入 data/: [&#39;会员权益.md&#39;, &#39;购书规则.md&#39;, &#39;退换货政策.md&#39;]</code>（按文件名排序）。后面 p4 / p5 / p6 都依赖这个目录。</p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>TextSplitter：按分隔符递归切，再合并到 chunk_size</h2>
+<p>LangChain 的 <code>RecursiveCharacterTextSplitter</code> 来自独立包 <code>langchain-text-splitters</code>（不装整个 langchain 也能用）。它的策略是：<b>先按最粗的分隔符（段落）切，块还超长就换下一级分隔符（换行 → 句号 → 逗号），直到每个块 ≤ chunk_size</b>。</p>
+<table>
+<tr><th>参数</th><th>含义</th><th>中文文档建议</th></tr>
+<tr><td><code>chunk_size</code></td><td>每块最大长度（默认按<b>字符数</b>算，<code>len()</code>）</td><td>300–800 起步，按文档试</td></tr>
+<tr><td><code>chunk_overlap</code></td><td>相邻块重叠字符数</td><td>chunk_size 的 10%–20%</td></tr>
+<tr><td><code>separators</code></td><td>分隔符优先级列表（从粗到细）</td><td><code>["\n\n", "\n", "。", "；", "，", " ", ""]</code></td></tr>
+<tr><td><code>length_function</code></td><td>怎么量长度</td><td>默认 <code>len</code>；要按 token 就传 <code>token_counter</code>（如 tiktoken）</td></tr>
+<tr><td><code>keep_separator</code></td><td>分隔符留不留在块里</td><td>默认 <code>True</code>，保留句号更利于模型理解</td></tr>
+</table>
+<p><b>用 LangChain 版切刚写进 <code>data/</code> 的同一份文档</b>（注意 <code>length_function=len</code> 量的是字符）：</p>
+<div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from pathlib import Path
+
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+text = Path('data/购书规则.md').read_text(encoding='utf-8')
+splitter = RecursiveCharacterTextSplitter(
+    chunk_size=150,
+    chunk_overlap=20,
+    separators=['\n\n', '\n', '。', '；', '，', ' ', ''],
+    keep_separator=True,
+)
+chunks = splitter.split_text(text)
+print('块数:', len(chunks))
+for i, c in enumerate(chunks, 1):
+    print('[%d] %d 字: %s' % (i, len(c), c[:24].replace('\n', ' ')))</pre></div>
+<pre class="out">块数: 3
+[1] 140 字: 青柠书店购书规则  一、配送范围：全国大陆地区均
+[2] 122 字: 三、发货时间：现货图书在下单后 24 小时内发出
+[3] 101 字: 五、发票说明：发票在订单完成后 3 个工作日内开</pre>
+<p><b>应该看到</b>（<code>langchain-text-splitters</code> 1.2.0 实测；版本不同可能差 1–2 字）：块数同样是 3 块，但每块略短——框架版把块尾的空白（<code>\n\n</code>）剪掉了，手写版把分隔符留在了块里。</p>
+<p>对照上一节手写版：块数一致（3 / 3 / 3），每块长度差 0–2 字。<b>先用纯 Python 手写一遍，再看框架版，参数就不会记混。</b></p>
 </section>
 
 <section>
   <h2><span class="n">5</span>今天的交付：chunk_stats.py（3 份文档 → chunks → 长度分布）</h2>
-<p>把上面的切分器升级成完整脚本：<b>读 3 份文档（PDF 优先，没有就放 Markdown）→ 切分 → 输出 chunks 明细 CSV + 长度分布统计</b>。先用 <code>day54/data/</code> 下的三份规则文档（把第 4 节 <code>DOCS</code> 写成三个 <code>.md</code> 文件），再换你手头的 3 份 PDF 跑一遍。</p>
+<p>把上面的切分器升级成完整脚本：<b>读 3 份文档（PDF 优先，没有就放 Markdown）→ 切分 → 输出 chunks 明细 CSV + 长度分布统计</b>。先用第 3 节写进 <code>day54/data/</code> 的三份规则文档跑通，再换你手头的 3 份 PDF 跑一遍。</p>
 <div class="tree">day54/
-├── .venv/                ← 复用 day52 的
+├── split_demo.py         ← 第 3 节手写切分器（练习 import 它）
+├── （不建 .venv）         ← 复用共享的 ~/python-learn/.venv
 ├── data/
 │   ├── 购书规则.md        ← 教材给的三份规则文档（先跑通）
 │   ├── 退换货政策.md
@@ -394,7 +414,7 @@ def main():
 
     lens = [r['length'] for r in rows]
     lines = ['文件数: %d  总块数: %d  平均长度: %.1f' % (len(files), len(rows), statistics.mean(lens)),
-             'min: %d  max: %d  中位数: %d' % (min(lens), max(lens), statistics.median(lens)),
+             'min: %d  max: %d  中位数: %s' % (min(lens), max(lens), statistics.median(lens)),
              '超长块(&gt; %d): %d' % (SIZE, sum(1 for x in lens if x &gt; SIZE)),
              '长度直方图（每 %d 字一档）:' % (SIZE // 3)]
     step = max(1, SIZE // 3)
@@ -409,7 +429,7 @@ if __name__ == '__main__':
     main()</pre></div>
 <p>先把三份 <code>.md</code> 放进 <code>data/</code>，跑一次：</p>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>cd ~/python-learn/02_practice_and_note/day54
-source ../day52/.venv/bin/activate
+source ~/python-learn/.venv/bin/activate
 python chunk_stats.py
 cat output/stats.txt
 head -5 output/chunks.csv</pre></div>
@@ -442,7 +462,10 @@ cat output/stats.txt</pre></div>
 
 <section>
   <h2><span class="n">7</span>八道练习（先自己写，再点开答案）</h2>
-<details><summary>p1 · 把第 4 节的 split_text 改成支持 overlap（相邻块重叠 N 字符）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def add_overlap(chunks, overlap):
+<p>都在 <code>day54/</code> 下、激活共享 venv 后运行。p1 / p2 / p3 / p7 / p8 先 <code>from split_demo import DOCS, SEPS, split_text</code>（<code>split_demo.py</code> 就是第 3 节那份）；p5 先把自己的 PDF 放进 <code>pdfs/</code> 并把文件名换成实际的。</p>
+<details><summary>p1 · 把第 3 节的 split_text 改成支持 overlap（相邻块重叠 N 字符）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from split_demo import DOCS, SEPS, split_text
+
+def add_overlap(chunks, overlap):
     if overlap &lt;= 0 or len(chunks) &lt;= 1:
         return chunks
     res = [chunks[0]]
@@ -454,6 +477,7 @@ chunks = split_text(DOCS['会员权益'], SEPS, 150)
 ov = add_overlap(chunks, 20)
 print([len(c) for c in chunks], '-&gt;', [len(c) for c in ov])</pre></div></details>
 <details><summary>p2 · 统计函数：给一个 chunks 列表返回 min / max / mean / median</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import statistics
+from split_demo import DOCS, SEPS, split_text
 
 def stats(chunks):
     lens = [len(c) for c in chunks]
@@ -461,7 +485,9 @@ def stats(chunks):
             'mean': round(statistics.mean(lens), 1), 'median': statistics.median(lens)}
 
 print(stats(split_text(DOCS['购书规则'], SEPS, 150)))</pre></div></details>
-<details><summary>p3 · 直方图函数：按 50 字一档打印 # 柱状图</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>def hist(lens, step=50):
+<details><summary>p3 · 直方图函数：按 50 字一档打印 # 柱状图</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from split_demo import DOCS, SEPS, split_text
+
+def hist(lens, step=50):
     top = max(lens)
     for lo in range(0, top + 1, step):
         n = sum(1 for x in lens if lo &lt;= x &lt; lo + step)
@@ -487,15 +513,27 @@ def load_pdf(path):
 docs = load_pdf('pdfs/示例.pdf')
 print(len(docs), docs[0]['metadata'], docs[0]['page_content'][:40])</pre></div></details>
 <details><summary>p6 · 把切分后的块写成 chunks.json（含完整 text）</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import json
+from pathlib import Path
+from split_demo import DOCS, SEPS, split_text
 
+Path('output').mkdir(exist_ok=True)
 chunks = split_text(DOCS['退换货政策'], SEPS, 150)
 json.dump([{'text': c, 'length': len(c)} for c in chunks],
           open('output/chunks.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
 print('已写', len(chunks), '块')</pre></div></details>
-<details><summary>p7 · 对比 chunk_size=100 与 400 的块数、平均长度</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>for size in (100, 400):
+<details><summary>p7 · 对比 chunk_size=100 与 400 的块数、平均长度</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>import statistics
+from split_demo import DOCS, SEPS, split_text
+
+def stats(chunks):          # 与 p2 相同，p7 单独跑时带上
+    lens = [len(c) for c in chunks]
+    return {'n': len(lens), 'min': min(lens), 'max': max(lens),
+            'mean': round(statistics.mean(lens), 1), 'median': statistics.median(lens)}
+
+for size in (100, 400):
     cs = split_text(DOCS['会员权益'], SEPS, size)
     print(size, stats(cs))</pre></div></details>
-<details><summary>p8 · 用 RecursiveCharacterTextSplitter 切同一份文档，对比手写版块数</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from langchain_text_splitters import RecursiveCharacterTextSplitter
+<details><summary>p8 · 用 RecursiveCharacterTextSplitter 切同一份文档，对比手写版块数</summary><div class="codebox run py" data-run="保存为文件 · 终端运行"><button class="copy">复制</button><pre>from split_demo import DOCS, SEPS, split_text
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 sp = RecursiveCharacterTextSplitter(chunk_size=150, chunk_overlap=0, separators=SEPS, keep_separator=True)
 lc = sp.split_text(DOCS['会员权益'])
@@ -539,7 +577,7 @@ print([len(c) for c in mine])</pre></div></details>
 - 字符 vs token：
 - overlap 过大：</pre></div>
 <ul class="task">
-<li>day54 的 <code>chunk_stats.py</code> 能跑：先用 3 份 .md 跑通，再换 3 份 PDF</li>
+<li><code>split_demo.py</code> 与 <code>chunk_stats.py</code> 都能跑：先用 3 份 .md 跑通，再换 3 份 PDF</li>
 <li><code>output/chunks.csv</code> 与 <code>output/stats.txt</code> 已生成，块数 > 0、超长块 = 0</li>
 <li>手写 <code>split_text</code> 实测块与教材输出一致（3 份各 3 块、9 块 ≤ 150 字）</li>
 <li>能说出 chunk_size 太小 / 太大各有什么问题，以及 overlap 为什么要设 10%–20%</li>

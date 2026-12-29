@@ -69,7 +69,7 @@ def main():
                 print('  [%s] %s' % (type(m).__name__.replace('Message', ''), m.content[:60]))
             continue
         turns += 1
-        if turns > 2:    # p7 · 给 chat_cli 加「轮数上限 20」：超过就提示用户 /clear
+        if turns > 20:    # p7 · 给 chat_cli 加「轮数上限 20」：超过就提示用户 /clear
             print('（已聊 %d 轮，早期内容已被窗口裁掉，建议 /clear 重开）' % turns)
         resp = chat.invoke({'input': user}, config={'configurable': {'session_id': sid}})
         print('小柠>', resp.content)
