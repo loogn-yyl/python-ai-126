@@ -1,5 +1,5 @@
 # 1. 第一次（含 /history 4 条）
-‘’‘
+```
 python chat_cli.py 
 sys:1: LangChainDeprecationWarning: RunnableWithMessageHistory is deprecated. Use LangGraph's built-in persistence instead.
 小柠已上线。命令：/history 看历史，/clear 清空，/exit 退出
@@ -15,7 +15,7 @@ sys:1: LangChainDeprecationWarning: RunnableWithMessageHistory is deprecated. Us
   [Human] 我叫什么名字？
   [AI] 你叫小林。
 你> /exit
-’‘’
+```
 
 # 2. 第二次（7 轮裁剪 + /clear）
 ```

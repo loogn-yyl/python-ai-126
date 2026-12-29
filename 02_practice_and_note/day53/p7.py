@@ -5,6 +5,7 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.chat_history import InMemoryChatMessageHistory
 from langchain_core.runnables.history import RunnableWithMessageHistory
 
+WINDOW = 12     # 最多保留最近 12 条历史消息（6 轮）
 SYSTEM = '你是青柠书店的客服助手「小柠」。回答简洁、先结论后依据；不知道就说不确定。'
 
 # 读 day50/.env 里的 Key（不依赖 python-dotenv）
@@ -35,7 +36,10 @@ store = {}
 def get_history(session_id):
     if session_id not in store:
         store[session_id] = InMemoryChatMessageHistory()
-    return store[session_id]
+    h = store[session_id]
+    if len(h.messages) > WINDOW:
+        h.messages = h.messages[-WINDOW:]    # 窗口记忆：只留最近 WINDOW 条 
+    return h
 
 chat = RunnableWithMessageHistory(chain, get_history,
                                   input_messages_key='input',
@@ -43,6 +47,7 @@ chat = RunnableWithMessageHistory(chain, get_history,
 
 def main():
     sid = 'cli'
+    turns = 0
     print('小柠已上线。命令：/history 看历史，/clear 清空，/exit 退出')
     while True:
         try:
@@ -50,7 +55,6 @@ def main():
         except (EOFError, KeyboardInterrupt):
             print()
             break
-        turns = 0
         if not user:
             continue
         if user in ('/exit', '/quit'):
@@ -65,7 +69,7 @@ def main():
                 print('  [%s] %s' % (type(m).__name__.replace('Message', ''), m.content[:60]))
             continue
         turns += 1
-        if turns > 20:    # p7 · 给 chat_cli 加「轮数上限 20」：超过就提示用户 /clear
+        if turns > 2:    # p7 · 给 chat_cli 加「轮数上限 20」：超过就提示用户 /clear
             print('（已聊 %d 轮，早期内容已被窗口裁掉，建议 /clear 重开）' % turns)
         resp = chat.invoke({'input': user}, config={'configurable': {'session_id': sid}})
         print('小柠>', resp.content)
