@@ -419,7 +419,8 @@ def main():
              '长度直方图（每 %d 字一档）:' % (SIZE // 3)]
     step = max(1, SIZE // 3)
     for lo in range(0, SIZE, step):
-        n = sum(1 for x in lens if lo &lt;= x &lt; lo + step)
+        hi = SIZE + 1 if lo + step &gt;= SIZE else lo + step
+        n = sum(1 for x in lens if lo &lt;= x &lt; hi)
         lines.append('  %3d-%3d: %s %d' % (lo, lo + step, '#' * n, n))
     (out_dir / 'stats.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     print('\n'.join(lines))
@@ -444,7 +445,15 @@ min: 53  max: 290  中位数: 183.5
 <p>再把 3 份你手头的 PDF 放进 <code>pdfs/</code>（比如电子书章节、论文、产品说明书），<b>同一脚本自动优先读 PDF</b>：</p>
 <div class="codebox run mac" data-run="Mac 终端"><button class="copy">复制</button><pre>python chunk_stats.py
 cat output/stats.txt</pre></div>
-<p><b>应该看到</b>：块数变成几百（取决于 PDF 长度）；<b>注意两种意外</b>：① 块数 = 0 或极少 → PDF 可能是扫描版（图片型），<code>extract_text()</code> 抽不出字（见坑一）；② 每页文本断行很奇怪 → PDF 换行保留在文本里，可在切分前做 <code>text.replace('\n', '')</code> 合并再切。</p>
+<p><b>应该看到</b>（用配套的 3 份青柠书店说明 PDF 实测；<b>换成你自己的 PDF 后数字全变，块数几十到几百都正常</b>）：</p>
+<pre class="out">文件数: 3  总块数: 15  平均长度: 231.5
+min: 16  max: 300  中位数: 291
+超长块(&gt; 300): 0
+长度直方图（每 100 字一档）:
+    0-100: ## 2
+  100-200: # 1
+  200-300: ############ 12</pre>
+<p>三个观察：① <b>块数 15 ≠ 直方图里的 2 + 1 + 12？</b>——正好相等，说明各档加起来必须等于总块数：<code>200-300</code> 这一档把长度<b>正好 300</b> 的块也算进去了（7 块），否则会凭空少 7 块；② <code>min: 16</code> 是 PDF 按页切、页尾留下的短余块（正常）；③ 两次运行数字不同——PDF 读的是 <code>pdfs/</code>，md 读的是 <code>data/</code>。<b>注意两种意外</b>：① 块数 = 0 或极少 → PDF 可能是扫描版（图片型），<code>extract_text()</code> 抽不出字（见坑一）；② 每页文本断行很奇怪 → PDF 换行保留在文本里，可在切分前做 <code>text.replace('\n', '')</code> 合并再切。</p>
 <div class="note"><b>把三份文档换成 PDF 的意义：</b>D056 的最小 RAG 直接读 <code>output/chunks.csv</code> 的 <code>text</code> 列——脚本已经把完整 <code>text</code> 写进 CSV（<code>preview</code> 只是给人看的前 40 字），换 PDF 后重跑一遍，D056 就能直接用。</div>
 </section>
 

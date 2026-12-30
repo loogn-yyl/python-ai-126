@@ -45,3 +45,6 @@ test*.db
 
 # ===== Jupyter 检查点 =====
 .ipynb_checkpoints/
+
+# ===== D054 练习用 PDF（二进制，不进仓库） =====
+02_practice_and_note/day54/pdfs/
