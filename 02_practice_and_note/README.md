@@ -73,6 +73,7 @@
 - [x] [D051] Prompt工程与模板库
 - [x] [D052] LangChain入门与LCEL管道
 - [x] [D053] LangChain记忆与多轮对话
+- [x] [D054] 文档加载与文本切分
 
 ## 目录
 
@@ -131,3 +132,4 @@
 | day51 | Prompt工程与模板库 |
 | day52 | LangChain入门与LCEL管道 |
 | day53 | LangChain记忆与多轮对话 |
+| day54 | 文档加载与文本切分 |
